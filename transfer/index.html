@@ -317,6 +317,19 @@ body{font-weight:500}
 
 .head{padding:40px 28px 24px}.view{padding:28px 28px 80px}
 @media(max-width:720px){.head{padding:32px 18px 20px}.view{padding:24px 18px 64px}}
+
+/* phone: tables become cards, nothing may widen the page */
+main{overflow-x:clip}
+.tt td{overflow-wrap:anywhere}
+@media(max-width:720px){
+ .tt thead{display:none}
+ .tt,.tt tbody,.tt tr,.tt td{display:block;width:100%}
+ .tt tr{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+ .tt td{border:0;padding:4px 0}
+ .tt td[data-k]::before{content:attr(data-k);display:block;font-size:12px;font-weight:600;color:var(--faint);margin-bottom:1px}
+ .plist div{grid-template-columns:1fr;gap:2px}
+}
+@media(max-width:720px){.oparts .m{display:none}.oparts div:last-child span{left:auto;right:0;text-align:right}}
 </style>
 </head>
 <body>
@@ -668,7 +681,7 @@ document.addEventListener('click', e => { const o = e.target.closest('[data-open
   el.innerHTML = h;
 })();
 
-$('toeic').innerHTML = (D.toeic||[]).map(t => `<tr><td><b style="color:var(--ink)">${esc(t.date)}</b></td><td>${esc(t.reg)}</td><td>${esc(t.result)}</td><td>${esc(t.use||'')}</td></tr>`).join('');
+$('toeic').innerHTML = (D.toeic||[]).map(t => `<tr><td data-k="시험일"><b style="color:var(--ink)">${esc(t.date)}</b></td><td data-k="접수">${esc(t.reg)}</td><td data-k="성적 발표"><b style="color:var(--ink)">${esc(t.result)}</b></td><td data-k="이번 편입에 쓸 수 있는지">${esc(t.use||'')}</td></tr>`).join('');
 $('toeicNote').textContent = D.toeic_note || '';
 $('check').innerHTML = (D.checklist||[]).map(c => `<li>${esc(c)}</li>`).join('');
 $('excl').innerHTML = (D.excluded||[]).filter(c => !/화학·생물 (필기|시험)|영어·수학|영어 필기|필기 없음/.test(c) || /미모집/.test(c)).map(c => `<li>${esc(c)}</li>`).join('');
