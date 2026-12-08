@@ -7,7 +7,7 @@
 <meta name="description" content="2027학년도 편입학 의학·치의학·한의학·약학·한약학·수의학과 및 일반학과 화학·생물 전형 — 원서접수, 필기시험, 모집인원, 경쟁률, 공인영어, 선수과목">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
-:root{--ink:#111827;--ink2:#374151;--mute:#6b7280;--faint:#9ca3af;--line:#e5e7eb;--line2:#f1f3f5;--bg:#ffffff;--soft:#f7f8fa;
+:root{--ink:#111827;--ink2:#1f2937;--mute:#4b5563;--faint:#6b7280;--line:#dde1e7;--line2:#e8ebef;--bg:#ffffff;--soft:#f7f8fa;
  --brand:#1f3a68;--brand-soft:#eef3fb;--gold:#a8842c;--green:#16a34a;--amber:#d97706;--gray:#9ca3af;--red:#dc2626;
  --chem:#1f3a68;--org:#e4604e;--navH:56px;--tabH:50px}
 *{margin:0;padding:0;box-sizing:border-box}
@@ -221,6 +221,56 @@ footer b{color:var(--gold);letter-spacing:.14em;font-weight:700;margin-right:10p
 }
 .agenda .ad{padding:14px 0;border-bottom:1px solid var(--line)}
 .agenda .ad h4{font-size:15px;font-weight:700;margin-bottom:6px}
+
+/* readability: larger type, darker secondary text, schools as bordered cards */
+body{font-size:16px}
+.sub{font-size:15px;color:var(--mute)}
+.notice{font-size:15px}
+.seg button{font-size:15px;padding:8px 15px}
+.chip{font-size:14px;padding:7px 13px;color:var(--mute)}
+.search,select{font-size:15px}
+.wrap{max-width:1280px}
+.lh,.lr{grid-template-columns:140px 150px 135px 104px minmax(0,1fr) 124px 80px 14px}
+.lh{font-size:13px;font-weight:700;color:var(--ink2);background:#f6f7f9;border:1px solid var(--line);border-bottom:2px solid var(--ink2);border-radius:10px 10px 0 0;padding:12px 18px;margin-bottom:10px}
+.school{border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden;background:#fff}
+.school .lr{border-radius:0;padding:18px 18px}
+.lr.sep{border-top:1px solid var(--line)}
+.lr:hover{background:#f8fafc}
+.u{font-size:17px}
+.u small{font-size:13px;color:var(--faint);margin-top:3px}
+.dept{font-size:15px}
+.dl{font-size:15px}
+.dday{display:inline-block;margin:5px 0 0 14px;padding:1px 8px;border-radius:6px;font-size:12.5px;font-weight:700;background:#fdecec;color:#b91c1c}
+.dday.soon{background:#fff4e0;color:#b45309}
+.dday.closed{background:#eef0f3;color:var(--faint)}
+.lr .m{font-size:13px;color:var(--mute)}
+.q b{font-size:15px}
+.ex{font-size:15px}
+.subj{font-size:14px;color:var(--mute);margin-top:3px}
+.big{font-size:19px}
+.chev{font-size:18px}
+.detail{margin:0;border-radius:0;border-top:1px solid var(--line);background:#f8fafc;padding:24px 26px}
+.f .k{font-size:13px;color:var(--faint)}
+.f .v{font-size:15px;color:var(--ink2)}
+.tl .k{font-size:13px}.tl .v{font-size:15px}
+.grp{font-size:20px;padding:30px 4px 12px}
+.closedrow>div:not(.u){opacity:.55}
+.cal .dw{font-size:13px;color:var(--ink2);background:#f6f7f9}
+.cal .n{font-size:14px}
+.ev{font-size:13px;color:var(--mute)}
+.ev.e-exam{font-size:13.5px}
+.ev.e-end b{color:var(--ink)}
+.rr{font-size:15px;padding:16px 10px}
+.rh{font-size:13px;font-weight:700;color:var(--ink2);background:#f6f7f9}
+.ar{font-size:15px}.ar.h{font-size:13px;color:var(--ink2)}
+.gbox p,.tt,ul.ul li{font-size:15px}
+.plist div{font-size:15px}
+@media(max-width:1000px){
+ .lh{display:none}
+ .school .lr{padding:16px 16px}
+ .lr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .lr [data-k]::before{font-size:12px;color:var(--faint)}
+}
 </style>
 </head>
 <body>
