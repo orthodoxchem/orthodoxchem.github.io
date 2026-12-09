@@ -332,10 +332,10 @@ main{overflow-x:clip}
 @media(max-width:720px){.oparts .m{display:none}.oparts div:last-child span{left:auto;right:0;text-align:right}}
 /* detail values: numbered points, one per line */
 .f .v{white-space:normal;line-height:1.65}
-.f .v ol.items{margin:0;padding-left:1.35em}
-.f .v ol.items li{margin:0 0 4px;padding-left:3px}
+.f .v ol.items{list-style:none;margin:0;padding:0;counter-reset:it}
+.f .v ol.items li{counter-increment:it;position:relative;padding-left:27px;margin:0 0 5px}
 .f .v ol.items li:last-child{margin-bottom:0}
-.f .v ol.items li::marker{color:var(--brand);font-weight:700}
+.f .v ol.items li::before{content:counter(it);position:absolute;left:0;top:calc(.825em - 9px);width:18px;height:18px;box-sizing:border-box;border:1.5px solid var(--brand);border-radius:50%;color:var(--brand);font-size:11px;font-weight:700;line-height:15px;text-align:center}
 .f .v .tv{margin-bottom:10px}.f .v .tv:last-child{margin-bottom:0}
 .f .v .tv .tp{display:block;margin-bottom:2px}
 .f .v .pq{font-weight:600;color:var(--ink);margin-bottom:4px}
