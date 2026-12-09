@@ -332,10 +332,12 @@ main{overflow-x:clip}
 @media(max-width:720px){.oparts .m{display:none}.oparts div:last-child span{left:auto;right:0;text-align:right}}
 /* detail values: numbered points, one per line */
 .f .v{white-space:normal;line-height:1.65}
-.f .v ol.items{list-style:none;margin:0;padding:0;counter-reset:it}
-.f .v ol.items li{counter-increment:it;position:relative;padding-left:27px;margin:0 0 5px}
+.f .v ol.items{list-style:none;margin:0;padding:0}
+.f .v ol.items li{display:flex;align-items:flex-start;gap:var(--ng,8px);margin:0 0 6px}
 .f .v ol.items li:last-child{margin-bottom:0}
-.f .v ol.items li::before{content:counter(it);position:absolute;left:0;top:calc(.825em - 9px);width:18px;height:18px;box-sizing:border-box;border:1.5px solid var(--brand);border-radius:50%;color:var(--brand);font-size:11px;font-weight:700;line-height:15px;text-align:center}
+.f .v ol.items .n{flex:0 0 var(--nd,16px);height:var(--nd,16px);margin-top:calc(.825em + var(--nt,1px) - var(--nd,16px) / 2);border-radius:50%;background:var(--brand);display:flex;align-items:center;justify-content:center}
+.f .v ol.items .n b{display:block;color:#fff;font-size:var(--nf,10px);font-weight:700;line-height:1;transform:translateY(var(--np,0px));font-feature-settings:"tnum"}
+.f .v ol.items .t{flex:1 1 auto;min-width:0}
 .f .v .tv{margin-bottom:10px}.f .v .tv:last-child{margin-bottom:0}
 .f .v .tv .tp{display:block;margin-bottom:2px}
 .f .v .pq{font-weight:600;color:var(--ink);margin-bottom:4px}
@@ -474,7 +476,7 @@ const DEPTS = Object.entries(depts).map(([k, rs]) => {
 });
 const same = (rs, f) => rs.every(r => (r[f]||'') === (rs[0][f]||''));
 // a value with line breaks is a list of points: show it numbered, one point per line
-function fmt(v){ const ls = String(v == null ? '' : v).split('\n').map(x => x.trim()).filter(Boolean); if (!ls.length) return '-'; return ls.length > 1 ? `<ol class="items">${ls.map(l => `<li>${esc(l)}</li>`).join('')}</ol>` : esc(ls[0]); }
+function fmt(v){ const ls = String(v == null ? '' : v).split('\n').map(x => x.trim()).filter(Boolean); if (!ls.length) return '-'; return ls.length > 1 ? `<ol class="items">${ls.map((l, i) => `<li><span class="n"><b>${i + 1}</b></span><span class="t">${esc(l)}</span></li>`).join('')}</ol>` : esc(ls[0]); }
 const perType = (rs, html) => html.every(x => x === html[0]) ? html[0] : rs.map((r,i) => `<div class="tv"><span class="tp">${esc(r._tl)}</span>${html[i]}</div>`).join('');
 function byType(rs, f){ return perType(rs, rs.map(r => fmt(r[f]))); }
 const confLabel = c => c === '작년요강' ? '작년 요강 참고' : c === '기본계획' ? '기본계획' : c === '학원' ? '학원 자료' : '요강 발표 전';
