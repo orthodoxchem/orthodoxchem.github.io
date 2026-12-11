@@ -764,14 +764,14 @@ if (['list','cal','ratio','pharm','guide'].includes(h0)) show(h0);
 .wz-btn{border:0;border-radius:999px;background:#c9577a;color:#fff;font-size:13px;font-weight:700;padding:6px 14px;white-space:nowrap}
 .wz-btn:disabled{opacity:.35;cursor:default}
 .wz-msg{min-height:18px;font-size:12px;color:#b8406a;margin:5px 2px 6px}
-.wz-envs{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;max-height:360px;overflow-y:auto;padding:2px 2px 4px}
+.wz-envs{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;align-items:start;max-height:360px;overflow-y:auto;padding:2px 2px 4px}
 .wz-env{position:relative;border:0;padding:0;border-radius:7px;min-height:54px;background:var(--pc);box-shadow:0 2px 6px rgba(90,60,30,.12);cursor:pointer;text-align:left;overflow:hidden;transition:transform .15s}
 .wz-env:hover{transform:translateY(-2px)}
 .wz-env .flap{position:absolute;left:0;right:0;top:0;height:58%;background:rgba(0,0,0,.06);clip-path:polygon(0 0,100% 0,50% 100%)}
 .wz-env .seal{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f07a8f,#c23a55);color:#fff;font:700 9px/18px serif;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.25)}
 .wz-env time{position:absolute;right:6px;bottom:3px;font-size:9.5px;color:rgba(70,50,40,.45)}
-.wz-env .txt{display:none;padding:9px 12px 18px;font-family:'Gaegu',Pretendard,sans-serif;font-weight:700;font-size:16px;line-height:1.3;color:#3a2f2a;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
-.wz-env.open{grid-column:1/-1;background:#fffdf7}
+.wz-env .txt{display:none;padding:7px 8px 16px;font-family:'Gaegu',Pretendard,sans-serif;font-weight:700;font-size:13.5px;line-height:18px;color:#3a2f2a;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
+.wz-env.open{background:#fffdf6 repeating-linear-gradient(transparent 0 17px,rgba(201,160,120,.28) 17px 18px) 0 6px;box-shadow:0 2px 6px rgba(90,60,30,.14),inset 0 3px 0 var(--pc)}
 .wz-env.open .flap,.wz-env.open .seal{display:none}
 .wz-env.open .txt{display:block}
 .wz-empty{grid-column:1/-1;color:var(--faint);font-size:13px;padding:8px 2px;text-align:center}
@@ -943,12 +943,20 @@ const FLOOR = y => { const k = (y - 170) / 130 * 60; return [60 - k + 12, 320 + 
 const clampFloor = (x, y) => { y = Math.max(186, Math.min(292, y)); const [a, b] = FLOOR(y); return [Math.max(a, Math.min(b, x)), y]; };
 const sizeAt = y => 7.5 + (y - 180) / 112 * 4.5;   // 뒤쪽은 작게, 앞쪽은 크게 (% of room)
 function seatOf(id){ const ids = Object.keys(people).filter(k => !people[k].free).sort((a, b) => (a === sid ? -1 : b === sid ? 1 : a < b ? -1 : 1)); const i = ids.indexOf(id); return SEATS[i >= 0 && i < SEATS.length ? i : SEATS.length - 1]; }
+// 지금 화면에 그려진 실제 위치(걷는 도중이면 중간 지점). 이전 목적지로 거리를 재면 걷다가 방향을 바꿀 때 갑자기 빨라짐
+function curPos(o){
+  const r = room.getBoundingClientRect(); if (!r.width) return o.pos;
+  const cs = getComputedStyle(o.el), l = parseFloat(cs.left), t = parseFloat(cs.top);
+  return isNaN(l) || isNaN(t) ? o.pos : [l / r.width * 380, t / r.height * 300 - 1];
+}
+const SPEED = 70;   // 걷는 속도 (viewBox 단위/초, 어디서 출발하든 같음)
 function place(id, instant){
   const o = people[id]; if (!o) return;
   const [x, y] = o.free ? [o.x, o.y] : seatOf(id);
-  const dist = Math.hypot(x - o.pos[0], y - o.pos[1]);
-  const sec = instant ? 0 : Math.max(.3, dist / 70);
-  if (!instant && dist > 1){ o.el.classList.toggle('flip', x < o.pos[0]); o.el.classList.add('walking'); clearTimeout(o.tw); o.tw = setTimeout(() => { o.el.classList.remove('walking'); if (id === sid) checkNear(); }, sec * 1000); }
+  const [cx, cy] = instant ? o.pos : curPos(o);
+  const dist = Math.hypot(x - cx, y - cy);
+  const sec = instant ? 0 : Math.max(.3, dist / SPEED);
+  if (!instant && dist > 1){ o.el.classList.toggle('flip', x < cx); o.el.classList.add('walking'); clearTimeout(o.tw); o.tw = setTimeout(() => { o.el.classList.remove('walking'); if (id === sid) checkNear(); }, sec * 1000); }
   o.el.style.transitionDuration = sec + 's';
   o.el.style.left = (x / 380 * 100) + '%'; o.el.style.top = ((y + 1) / 300 * 100) + '%';
   o.el.style.width = sizeAt(y) + '%'; o.el.style.aspectRatio = '1'; o.el.style.zIndex = String(2 + Math.round(y));
