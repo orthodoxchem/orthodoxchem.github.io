@@ -711,7 +711,7 @@ const h0 = location.hash.slice(1);
 if (['list','cal','ratio','pharm','guide'].includes(h0)) show(h0);
 })();
 </script>
-<!-- '합격 기원' 메뉴 (준비 가이드 옆 작은 탭): 3D 느낌의 작은 법당 + 합격 기원하기 + 비밀 편지함(익명 방명록) + 방문자 수.
+<!-- '합격 기원' 메뉴 (준비 가이드 옆 아주 작은 탭): 3D 느낌의 작은 법당 + 찰떡이 이동 + 합격 기원하기 + 소원함(익명 편지) + 방문 수.
      make_page.py 가 </body> 앞에 넣습니다. 저장소: Firebase Realtime Database (extra.json 의 "firebase"). -->
 <style>
 .tab.tab-wish{font-family:'Gaegu',Pretendard,sans-serif;font-size:9px;font-weight:700;color:#dcbcc6;letter-spacing:0;align-self:center;padding:0 2px}
@@ -722,7 +722,7 @@ if (['list','cal','ratio','pharm','guide'].includes(h0)) show(h0);
 .wz-title{font-family:'Gaegu',Pretendard,sans-serif;font-weight:700;font-size:19px;color:#5a4038}
 .wz-online{font-size:12px;color:var(--faint)}
 .wz-online b{color:#c9577a}
-.wz-room{position:relative;width:100%;aspect-ratio:380/300;border-radius:18px;overflow:hidden;box-shadow:0 14px 30px rgba(90,55,25,.18),inset 0 0 0 1px rgba(120,80,40,.12);user-select:none;background:#f1e2c9}
+.wz-room{position:relative;width:100%;aspect-ratio:380/300;border-radius:18px;overflow:hidden;box-shadow:0 14px 30px rgba(90,55,25,.18),inset 0 0 0 1px rgba(120,80,40,.12);user-select:none;background:#f1e2c9;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .wz-room>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .wz-lamp{transform-box:fill-box;transform-origin:50% 0;animation:wzSway 3.6s ease-in-out infinite}
 .wz-lamp.b{animation-duration:4.3s;animation-delay:-1.4s}
@@ -732,28 +732,31 @@ if (['list','cal','ratio','pharm','guide'].includes(h0)) show(h0);
 .wz-smoke{animation:wzSmoke 4s ease-in-out infinite}
 .wz-smoke.b{animation-delay:-2s}
 @keyframes wzSmoke{0%{opacity:0;transform:translateY(4px)}30%{opacity:.55}100%{opacity:0;transform:translateY(-14px)}}
-.wz-mail{position:absolute;left:79%;top:36%;width:15%;aspect-ratio:60/78;border:0;padding:0;background:none;cursor:pointer;z-index:3;animation:wzBounce 4s ease-in-out infinite}
-.wz-mail svg{width:100%;height:100%;display:block;filter:drop-shadow(0 4px 4px rgba(80,40,20,.25))}
-.wz-mail:hover{animation:none;transform:translateY(-3px) scale(1.04)}
-.wz-mail .dot{position:absolute;right:-6%;top:-4%;width:24%;aspect-ratio:1;border-radius:50%;background:#e84a5f;border:2px solid #fff;display:none}
-.wz-mail.new .dot{display:block}
-@keyframes wzBounce{0%,82%,100%{transform:none}88%{transform:translateY(-5px)}94%{transform:translateY(0)}}
-.wz-ch{position:absolute;transform:translate(-50%,-100%);pointer-events:none;z-index:2}
+.wz-box{position:absolute;transform:translate(-50%,-100%);width:14%;aspect-ratio:64/70;border:0;padding:0;background:none;cursor:pointer;z-index:1}
+.wz-box svg{width:100%;height:100%;display:block;filter:drop-shadow(0 4px 4px rgba(80,40,20,.28))}
+.wz-box .lbl{position:absolute;left:50%;top:-14px;transform:translateX(-50%);white-space:nowrap;font-family:'Gaegu',sans-serif;font-weight:700;font-size:11px;color:#8a5a3a;background:rgba(255,250,240,.85);border-radius:6px;padding:0 5px;line-height:14px}
+.wz-box.near svg{filter:drop-shadow(0 0 6px rgba(255,214,120,.95)) drop-shadow(0 4px 4px rgba(80,40,20,.28))}
+.wz-box .dot{position:absolute;right:-4%;top:6%;width:18%;aspect-ratio:1;border-radius:50%;background:#e84a5f;border:2px solid #fff;display:none}
+.wz-box.new .dot{display:block}
+.wz-ch{position:absolute;transform:translate(-50%,-100%);pointer-events:none;transition-property:left,top,width;transition-timing-function:linear}
 .wz-ch .bd{width:100%;height:100%;transform-origin:50% 100%}
+.wz-ch.walking .bd{animation:wzBob .42s ease-in-out infinite alternate}
+.wz-ch.flip .bd svg{transform:scaleX(-1)}
 .wz-ch.bow .bd{animation:wzBow 1s ease-in-out}
+@keyframes wzBob{to{transform:translateY(-6%)}}
 @keyframes wzBow{0%{transform:none}35%,60%{transform:translateY(8%) scale(1.14,.74)}100%{transform:none}}
 .wz-ch .me{position:absolute;left:50%;top:-13px;transform:translateX(-50%);font-size:9px;font-weight:800;color:#fff;background:#c9577a;border-radius:999px;padding:0 5px;line-height:13px}
-.wz-plus{position:absolute;transform:translate(-50%,-100%);font-family:'Gaegu',sans-serif;font-weight:700;font-size:16px;color:#c9577a;pointer-events:none;animation:wzUp 1.1s ease-out forwards;z-index:4;white-space:nowrap;text-shadow:0 1px 0 #fff}
+.wz-plus{position:absolute;transform:translate(-50%,-100%);font-family:'Gaegu',sans-serif;font-weight:700;font-size:16px;color:#c9577a;pointer-events:none;animation:wzUp 1.1s ease-out forwards;z-index:9;white-space:nowrap;text-shadow:0 1px 0 #fff}
 @keyframes wzUp{0%{opacity:0;margin-top:0}20%{opacity:1}100%{opacity:0;margin-top:-30px}}
 .wz-pray{display:block;margin:12px auto 0;border:0;border-radius:999px;background:linear-gradient(#d86a8a,#c2506f);color:#fff;font-size:14px;font-weight:700;padding:9px 26px;box-shadow:0 4px 10px rgba(194,80,111,.3)}
 .wz-pray:active{transform:translateY(1px) scale(.98)}
 .wz-foot{margin-top:8px;text-align:center;font-size:12px;color:var(--faint)}
 .wz-foot b{color:#c9577a;font-weight:700}
-.wz-letters{margin-top:16px;background:#fffaf4;border:1px solid #eedfcc;border-radius:16px;padding:14px;animation:wzOpen .35s ease}
+.wz-letters{margin-top:14px;background:#fffaf4;border:1px solid #eedfcc;border-radius:16px;padding:12px;animation:wzOpen .35s ease}
 @keyframes wzOpen{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-.wz-lhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
-.wz-lhead b{font-family:'Gaegu',Pretendard,sans-serif;font-size:18px;color:#5a4038}
-.wz-lhead button{border:0;background:none;color:var(--faint);font-size:12.5px}
+.wz-lhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.wz-lhead b{font-family:'Gaegu',Pretendard,sans-serif;font-size:17px;color:#5a4038}
+.wz-lhead span{font-size:11.5px;color:var(--faint)}
 .wz-form{display:flex;gap:8px;align-items:flex-end;background:#fff;border:1px solid #eadfd3;border-radius:12px;padding:8px 8px 8px 12px}
 .wz-form textarea{flex:1;border:0;outline:0;resize:none;font:inherit;font-size:14px;line-height:1.5;color:var(--ink);background:transparent}
 .wz-form .r{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
@@ -761,18 +764,18 @@ if (['list','cal','ratio','pharm','guide'].includes(h0)) show(h0);
 .wz-btn{border:0;border-radius:999px;background:#c9577a;color:#fff;font-size:13px;font-weight:700;padding:6px 14px;white-space:nowrap}
 .wz-btn:disabled{opacity:.35;cursor:default}
 .wz-msg{min-height:18px;font-size:12px;color:#b8406a;margin:5px 2px 6px}
-.wz-envs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.wz-env{position:relative;border:0;padding:0;border-radius:8px;min-height:64px;background:var(--pc);box-shadow:0 3px 8px rgba(90,60,30,.12);cursor:pointer;text-align:left;overflow:hidden;transition:transform .2s}
+.wz-envs{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;max-height:360px;overflow-y:auto;padding:2px 2px 4px}
+.wz-env{position:relative;border:0;padding:0;border-radius:7px;min-height:54px;background:var(--pc);box-shadow:0 2px 6px rgba(90,60,30,.12);cursor:pointer;text-align:left;overflow:hidden;transition:transform .15s}
 .wz-env:hover{transform:translateY(-2px)}
 .wz-env .flap{position:absolute;left:0;right:0;top:0;height:58%;background:rgba(0,0,0,.06);clip-path:polygon(0 0,100% 0,50% 100%)}
-.wz-env .seal{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f07a8f,#c23a55);color:#fff;font:700 11px/22px serif;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.25)}
-.wz-env time{position:absolute;right:8px;bottom:5px;font-size:10px;color:rgba(70,50,40,.45)}
-.wz-env .txt{display:none;padding:10px 12px 18px;font-family:'Gaegu',Pretendard,sans-serif;font-weight:700;font-size:16px;line-height:1.3;color:#3a2f2a;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
-.wz-env.open{background:#fffdf7;cursor:default}
+.wz-env .seal{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f07a8f,#c23a55);color:#fff;font:700 9px/18px serif;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.wz-env time{position:absolute;right:6px;bottom:3px;font-size:9.5px;color:rgba(70,50,40,.45)}
+.wz-env .txt{display:none;padding:9px 12px 18px;font-family:'Gaegu',Pretendard,sans-serif;font-weight:700;font-size:16px;line-height:1.3;color:#3a2f2a;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
+.wz-env.open{grid-column:1/-1;background:#fffdf7}
 .wz-env.open .flap,.wz-env.open .seal{display:none}
 .wz-env.open .txt{display:block}
 .wz-empty{grid-column:1/-1;color:var(--faint);font-size:13px;padding:8px 2px;text-align:center}
-.wz-more{grid-column:1/-1;background:none;border:1px dashed #e2cfb8;border-radius:10px;color:var(--mute);font-size:12px;padding:6px}
+.wz-hint{margin-top:6px;text-align:center;font-size:11.5px;color:#b89a86}
 .ox-visits{display:block;margin-top:8px;font-size:12px;color:var(--faint)}
 </style>
 
@@ -785,7 +788,7 @@ const ON = Boolean(CFG) || MOCK;
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 const $ = id => document.getElementById(id);
 
-/* ---------- 작은 메뉴와 화면 ---------- */
+/* ---------- 아주 작은 메뉴와 화면 ---------- */
 if (!document.getElementById('gwFont')){ const l = document.createElement('link'); l.id = 'gwFont'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Gaegu:wght@700&display=swap'; document.head.appendChild(l); }
 const guideTab = document.querySelector('.tab[data-v="guide"]');
 const guideView = document.getElementById('v-guide');
@@ -799,7 +802,7 @@ sec.innerHTML = `<div class="wz">
   <button type="button" class="wz-pray" id="wzPray">합격 기원하기</button>
   <p class="wz-foot" id="wzFoot"></p>
   <div class="wz-letters" id="wzLetters" hidden>
-    <div class="wz-lhead"><b>비밀 편지함</b><button type="button" id="wzLClose">닫기</button></div>
+    <div class="wz-lhead"><b>소원함</b><span id="wzCount"></span></div>
     <form class="wz-form" id="wzForm" autocomplete="off">
       <textarea id="wzText" rows="2" maxlength="80" placeholder="익명으로 합격 기원 편지를 넣어 주세요"></textarea>
       <div class="r"><span class="wz-len" id="wzLen">0 / 80</span><button class="wz-btn" id="wzSend" type="submit" disabled>넣기</button></div>
@@ -832,15 +835,11 @@ async function countVisit(){
   const [t, td] = await Promise.all([d.get(d.ref(db, 'visits/total')), d.get(d.ref(db, 'visits/days/' + day))]);
   return {total: t.val() || 0, today: td.val() || 0};
 }
-async function listWishes(beforeAt){
-  if (MOCK){ const all = mockGet('wish', []); const i = beforeAt ? all.findIndex(w => w.at < beforeAt) : 0; const items = i < 0 ? [] : all.slice(i, i + 12); return {items, more: i >= 0 && i + 12 < all.length}; }
-  const s = await rt(); if (!s) return {items: [], more: false}; const {d, db} = s;
-  const base = d.ref(db, 'guestbook');
-  const q = beforeAt ? d.query(base, d.orderByChild('at'), d.endBefore(beforeAt), d.limitToLast(13)) : d.query(base, d.orderByChild('at'), d.limitToLast(13));
-  const snap = await d.get(q); const arr = [];
-  snap.forEach(c => { arr.push(c.val()); });
-  arr.reverse();
-  return {items: arr.slice(0, 12), more: arr.length > 12};
+async function listAll(){   // 지금까지 넣은 편지 전부 (최신순, 최대 500통)
+  if (MOCK) return mockGet('wish', []);
+  const s = await rt(); if (!s) return []; const {d, db} = s;
+  const snap = await d.get(d.query(d.ref(db, 'guestbook'), d.orderByChild('at'), d.limitToLast(500)));
+  const arr = []; snap.forEach(c => { arr.push(c.val()); }); return arr.reverse();
 }
 async function latestAt(){
   if (MOCK){ const all = mockGet('wish', []); return all.length ? all[0].at : 0; }
@@ -856,9 +855,9 @@ async function addWish(text){
 
 /* ---------- 법당 그리기 (원근감 · 빛과 그림자로 입체감) ---------- */
 const VPY = 95, planks = Array.from({length: 9}, (_, i) => { const xb = 60 + i * 32.5, xf = 190 + (xb - 190) * ((300 - VPY) / (170 - VPY)); return `<line x1="${xb}" y1="170" x2="${xf}" y2="300"/>`; }).join('');
-// 방석 자리: [x, y(viewBox), 앞줄 여부]
-const SEATS = [[160, 272, 1], [228, 272, 1], [190, 222, 0], [128, 222, 0], [252, 222, 0], [96, 272, 1], [292, 272, 1]];
-const cushion = ([x, y, f], i) => { const rx = f ? 25 : 20, ry = f ? 7.5 : 5.5, h = f ? 4 : 3; const c = [['#e9806e', '#b84a37'], ['#e5b25a', '#b88430'], ['#a98bd0', '#7a5fa3']][i % 3];
+// 방석 자리 [x, y] (viewBox 380x300)
+const SEATS = [[160, 272], [228, 272], [190, 222], [128, 222], [252, 222], [96, 272], [292, 272]];
+const cushion = ([x, y], i) => { const f = y > 250, rx = f ? 25 : 20, ry = f ? 7.5 : 5.5, h = f ? 4 : 3; const c = [['#e9806e', '#b84a37'], ['#e5b25a', '#b88430'], ['#a98bd0', '#7a5fa3']][i % 3];
   return `<ellipse cx="${x}" cy="${y + h + 2}" rx="${rx + 2}" ry="${ry + 1}" fill="rgba(90,55,25,.18)"/><path d="M${x - rx} ${y}v${h}a${rx} ${ry} 0 0 0 ${2 * rx} 0v-${h}z" fill="${c[1]}"/><ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#gCush${i % 3})"/>`; };
 const scene = `<svg viewBox="0 0 380 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 <defs>
@@ -893,7 +892,7 @@ const scene = `<svg viewBox="0 0 380 300" preserveAspectRatio="xMidYMid slice" a
 <g filter="url(#fSoft)"><rect x="171" y="55" width="38" height="60" rx="2" fill="#fffdf6"/><rect x="167" y="52" width="46" height="5" rx="2.5" fill="#9a6338"/><rect x="167" y="113" width="46" height="5" rx="2.5" fill="#9a6338"/></g>
 <text x="190" y="80" text-anchor="middle" font-family="serif" font-size="15" font-weight="700" fill="#c9476a">合</text><text x="190" y="102" text-anchor="middle" font-family="serif" font-size="15" font-weight="700" fill="#c9476a">格</text>
 <line x1="108" y1="40" x2="108" y2="60" stroke="#6b4430"/><line x1="272" y1="40" x2="272" y2="60" stroke="#6b4430"/>
-<g class="wz-lamp"><line x1="108" y1="46" x2="108" y2="60" stroke="none"/><ellipse cx="108" cy="70" rx="11" ry="12" fill="url(#gLampP)"/><rect x="104" y="57" width="8" height="3" rx="1" fill="#8a4b2a"/><path d="M104 81l-1 8M108 82v9M112 81l1 8" stroke="#e0728f" stroke-width="1.2"/></g>
+<g class="wz-lamp"><ellipse cx="108" cy="70" rx="11" ry="12" fill="url(#gLampP)"/><rect x="104" y="57" width="8" height="3" rx="1" fill="#8a4b2a"/><path d="M104 81l-1 8M108 82v9M112 81l1 8" stroke="#e0728f" stroke-width="1.2"/></g>
 <g class="wz-lamp b"><ellipse cx="272" cy="70" rx="11" ry="12" fill="url(#gLampY)"/><rect x="268" y="57" width="8" height="3" rx="1" fill="#8a4b2a"/><path d="M268 81l-1 8M272 82v9M276 81l1 8" stroke="#e0a83a" stroke-width="1.2"/></g>
 <ellipse cx="190" cy="171" rx="78" ry="6" fill="rgba(90,55,25,.22)"/>
 <polygon points="130,126 250,126 260,137 120,137" fill="url(#gTop)"/><rect x="120" y="137" width="140" height="10" fill="url(#gFront)"/>
@@ -908,24 +907,28 @@ const scene = `<svg viewBox="0 0 380 300" preserveAspectRatio="xMidYMid slice" a
 <ellipse cx="220" cy="128" rx="13" ry="3.5" fill="#f3e8da"/><circle cx="214" cy="123" r="5.5" fill="url(#gMochi)"/><circle cx="226" cy="123" r="5.5" fill="url(#gMochi)"/><circle cx="220" cy="117" r="5.5" fill="url(#gMochi)"/></g>
 ${SEATS.map(cushion).join('')}
 </svg>`;
-const mailbox = `<svg viewBox="0 0 60 78" aria-hidden="true"><defs>
-  <linearGradient id="gMailF" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d84a43"/><stop offset=".5" stop-color="#f06a5f"/><stop offset="1" stop-color="#c33a33"/></linearGradient>
-  <linearGradient id="gMailS" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a62e29"/><stop offset="1" stop-color="#8c2420"/></linearGradient></defs>
-  <rect x="25" y="52" width="8" height="24" fill="#8a5a33"/><ellipse cx="29" cy="76" rx="12" ry="2.5" fill="rgba(80,40,20,.25)"/>
-  <path d="M44 14l10-6v34l-10 6z" fill="url(#gMailS)"/>
-  <path d="M6 22a19 14 0 0 1 38-8v34H6z" fill="url(#gMailF)"/><path d="M6 22a19 14 0 0 1 38-8l10-6a19 14 0 0 0-38 6z" fill="#f48b80"/>
-  <rect x="13" y="26" width="24" height="4" rx="2" fill="#5a1d1a"/>
-  <path d="M16 27l9-7 10 7z" fill="#fffdf6" stroke="#e8d9c4" stroke-width=".8"/>
-  <text x="25" y="42" text-anchor="middle" font-family="Gaegu,sans-serif" font-weight="700" font-size="8" fill="#fff">비밀 편지</text>
-  <rect x="46" y="18" width="3" height="14" fill="#f6c443"/><path d="M49 18h7v6h-7z" fill="#f6c443"/></svg>`;
+// 소원함: 절에 있는 나무 함 (願 = 바랄 원)
+const BOX = [300, 207];   // 소원함 바닥 위치 (viewBox)
+const wishBox = `<svg viewBox="0 0 64 70" aria-hidden="true"><defs>
+  <linearGradient id="gBoxF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9783f"/><stop offset="1" stop-color="#8f5427"/></linearGradient>
+  <linearGradient id="gBoxS" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a4520"/><stop offset="1" stop-color="#673817"/></linearGradient>
+  <linearGradient id="gBoxT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d79a5e"/><stop offset="1" stop-color="#c3844a"/></linearGradient>
+  <linearGradient id="gBrass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d27a"/><stop offset="1" stop-color="#b8892f"/></linearGradient></defs>
+  <ellipse cx="30" cy="67" rx="27" ry="3" fill="rgba(80,40,20,.22)"/>
+  <path d="M6 24h42v40H6z" fill="url(#gBoxF)"/><path d="M48 24l10-8v40l-10 8z" fill="url(#gBoxS)"/><path d="M6 24l10-8h42l-10 8z" fill="url(#gBoxT)"/>
+  <path d="M20 20.5l6-4.6h18l-6 4.6z" fill="#3e2112"/><path d="M27 19.6l4-6 7 1.2-3 4.8z" fill="#fffdf6" stroke="#e5d6bf" stroke-width=".6"/>
+  <rect x="15" y="31" width="24" height="26" rx="2" fill="#f7e6c4" stroke="url(#gBrass)" stroke-width="2"/>
+  <text x="27" y="50" text-anchor="middle" font-family="serif" font-size="17" font-weight="700" fill="#b2263c">願</text>
+  <path d="M6 24h5v5H6zM43 24h5v5h-5zM6 59h5v5H6zM43 59h5v5h-5z" fill="url(#gBrass)"/></svg>`;
 const room = $('wzRoom');
-room.innerHTML = scene + `<button type="button" class="wz-mail" id="wzMail" title="비밀 편지함 열기" aria-label="비밀 편지함 열기">${mailbox}<span class="dot"></span></button>`;
+room.innerHTML = scene + `<button type="button" class="wz-box" id="wzBox" style="left:${BOX[0] / 380 * 100}%;top:${BOX[1] / 300 * 100}%" title="소원함" aria-label="소원함으로 가기">${wishBox}<span class="lbl">소원함</span><span class="dot"></span></button>`;
 
-/* ---------- 찰떡이 (들어와 있는 사람마다 방석에 하나씩) ---------- */
+/* ---------- 찰떡이 (들어와 있는 사람마다 하나씩, 바닥을 누르면 그곳으로 걸어감) ---------- */
 const COLORS = [['#ffffff', '#f6b2bd'], ['#ffeef3', '#f39fb0'], ['#eefaf2', '#f3a6b3'], ['#eef4ff', '#f2a3b4'], ['#fff6dd', '#f5a9b6'], ['#f5f0ff', '#f0a2b6'], ['#fff0e6', '#f2a0a8']];
 function mochi(ci){   // 찰떡이: 수험생에게 '붙으라고' 주는 찹쌀떡
   const [body, blush] = COLORS[ci % COLORS.length]; const g = 'gM' + ci % COLORS.length;
   return `<svg viewBox="0 0 40 40" width="100%" height="100%"><defs><radialGradient id="${g}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="${body}"/><stop offset="1" stop-color="#ddcbb6"/></radialGradient></defs>
+    <ellipse cx="20" cy="37.6" rx="12" ry="2.2" fill="rgba(90,55,25,.18)"/>
     <path d="M20 9.5c-.4-3.4-2.6-5.4-5.4-5.8.8 3.2 2.8 5.2 5.4 5.8z" fill="#7cbb73"/><path d="M20 9.5c.4-3.4 2.6-5.4 5.4-5.8-.8 3.2-2.8 5.2-5.4 5.8z" fill="#9fd196"/>
     <path d="M6 30c0-11 6.3-20 14-20s14 9 14 20c0 4.4-6.3 6.5-14 6.5S6 34.4 6 30z" fill="url(#${g})"/>
     <ellipse cx="14" cy="17" rx="3" ry="2" fill="#fff" opacity=".8"/>
@@ -936,91 +939,122 @@ function mochi(ci){   // 찰떡이: 수험생에게 '붙으라고' 주는 찹쌀
 }
 const sid = localStorage.getItem('ox_sid') || (() => { const v = Math.random().toString(36).slice(2, 12).padEnd(10, '0'); localStorage.setItem('ox_sid', v); return v; })();
 const myColor = (() => { let h = 0; for (const c of sid) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % COLORS.length; })();
-const people = {};   // id -> {el, c, a}
-function seatAll(){
-  const ids = Object.keys(people).sort((a, b) => (a === sid ? -1 : b === sid ? 1 : a < b ? -1 : 1));
-  ids.forEach((id, i) => { const o = people[id]; const s = SEATS[i];
-    if (!s){ o.el.style.display = 'none'; return; }
-    const [x, y, f] = s, w = f ? 11 : 9;   // 너비(% of room)
-    o.el.style.display = ''; o.el.style.left = (x / 380 * 100) + '%'; o.el.style.top = ((y + 1) / 300 * 100) + '%'; o.el.style.width = w + '%'; o.el.style.aspectRatio = '1';
-    o.el.style.zIndex = f ? 3 : 2; });
+const people = {};   // id -> {el, a, x, y, pos:[x,y]}  (x,y: viewBox 좌표, 0~1 로 저장)
+const FLOOR = y => { const k = (y - 170) / 130 * 60; return [60 - k + 12, 320 + k - 12]; };   // 그 높이에서 걸을 수 있는 x 범위
+const clampFloor = (x, y) => { y = Math.max(186, Math.min(292, y)); const [a, b] = FLOOR(y); return [Math.max(a, Math.min(b, x)), y]; };
+const sizeAt = y => 7.5 + (y - 180) / 112 * 4.5;   // 뒤쪽은 작게, 앞쪽은 크게 (% of room)
+function seatOf(id){ const ids = Object.keys(people).filter(k => !people[k].free).sort((a, b) => (a === sid ? -1 : b === sid ? 1 : a < b ? -1 : 1)); const i = ids.indexOf(id); return SEATS[i >= 0 && i < SEATS.length ? i : SEATS.length - 1]; }
+function place(id, instant){
+  const o = people[id]; if (!o) return;
+  const [x, y] = o.free ? [o.x, o.y] : seatOf(id);
+  const dist = Math.hypot(x - o.pos[0], y - o.pos[1]);
+  const sec = instant ? 0 : Math.max(.3, dist / 70);
+  if (!instant && dist > 1){ o.el.classList.toggle('flip', x < o.pos[0]); o.el.classList.add('walking'); clearTimeout(o.tw); o.tw = setTimeout(() => { o.el.classList.remove('walking'); if (id === sid) checkNear(); }, sec * 1000); }
+  o.el.style.transitionDuration = sec + 's';
+  o.el.style.left = (x / 380 * 100) + '%'; o.el.style.top = ((y + 1) / 300 * 100) + '%';
+  o.el.style.width = sizeAt(y) + '%'; o.el.style.aspectRatio = '1'; o.el.style.zIndex = String(2 + Math.round(y));
+  o.pos = [x, y];
 }
+function placeAll(){ Object.keys(people).forEach(id => { if (!people[id].free) place(id); }); }
 function upsert(id, p){
-  let o = people[id];
-  if (!o){ const el = document.createElement('div'); el.className = 'wz-ch'; el.innerHTML = `<div class="bd">${mochi(p.c || 0)}</div>` + (id === sid ? '<span class="me">나</span>' : ''); room.appendChild(el); o = people[id] = {el, a: 'rest'}; seatAll(); }
+  let o = people[id], isNew = false;
+  if (!o){ const el = document.createElement('div'); el.className = 'wz-ch'; el.innerHTML = `<div class="bd">${mochi(p.c || 0)}</div>` + (id === sid ? '<span class="me">나</span>' : ''); room.appendChild(el); o = people[id] = {el, a: 'rest', pos: [190, 292]}; isNew = true; }
+  const free = p.a === 'walk' || (p.a === 'pray' && p.x !== .5);
+  o.free = free; if (free){ o.x = p.x * 380; o.y = p.y * 300; }
   if (p.a === 'pray' && o.a !== 'pray') bow(o);
   o.a = p.a;
+  if (isNew){ place(id, true); placeAll(); } else place(id);
 }
 function bow(o){ o.el.classList.remove('bow'); void o.el.offsetWidth; o.el.classList.add('bow'); }
 function plus(o, text){ const p = document.createElement('div'); p.className = 'wz-plus'; p.textContent = text; p.style.left = o.el.style.left; p.style.top = `calc(${o.el.style.top} - 15%)`; room.appendChild(p); setTimeout(() => p.remove(), 1100); }
 function online(n){ $('wzOnline').innerHTML = `지금 <b>${n}명</b>이 함께 있어요`; }
 
-let pushMine = () => {}, started = false;
+/* 내 찰떡이 */
+let mine = {a: 'rest', x: .5, y: .5, c: myColor}, pushMine = () => {};
+function setMine(p){ mine = Object.assign({}, mine, p); upsert(sid, mine); pushMine(); }
+room.addEventListener('click', e => {
+  if (e.target.closest('.wz-box')) return;
+  const r = room.getBoundingClientRect();
+  const [x, y] = clampFloor((e.clientX - r.left) / r.width * 380, (e.clientY - r.top) / r.height * 300);
+  setMine({a: 'walk', x: x / 380, y: y / 300});
+});
+$('wzBox').addEventListener('click', () => { setMine({a: 'walk', x: (BOX[0] - 34) / 380, y: (BOX[1] + 14) / 300}); });
+
+/* 소원함 가까이 가면 편지가 보임 */
+let lettersLoaded = false;
+function checkNear(){
+  const o = people[sid]; if (!o) return;
+  const near = Math.hypot(o.pos[0] - BOX[0], (o.pos[1] - BOX[1]) * 1.6) < 62;
+  $('wzBox').classList.toggle('near', near);
+  if (near && $('wzLetters').hidden){
+    $('wzLetters').hidden = false; loadAll();
+    localStorage.setItem('ox_letters_seen', String(Date.now())); $('wzBox').classList.remove('new');
+    setTimeout(() => $('wzLetters').scrollIntoView({behavior: 'smooth', block: 'nearest'}), 60);
+  } else if (!near && !$('wzLetters').hidden && document.activeElement !== $('wzText')) {
+    $('wzLetters').hidden = true;
+  }
+}
+
+/* 동시 접속 */
+let started = false;
 async function startRoom(){
   if (started) return; started = true;
-  upsert(sid, {a: 'rest', c: myColor}); online(1);
+  upsert(sid, mine); online(1);
   if (!ON) return;
   if (MOCK){
-    const fake = {a1: {a: 'rest', c: 2}, b2: {a: 'rest', c: 4}, c3: {a: 'rest', c: 5}};
+    const fake = {a1: {a: 'rest', x: .5, y: .5, c: 2}, b2: {a: 'rest', x: .5, y: .5, c: 4}, c3: {a: 'walk', x: .35, y: .78, c: 5}};
     Object.entries(fake).forEach(([id, p]) => upsert(id, p)); online(4);
-    setInterval(() => { const ids = Object.keys(fake); const id = ids[Math.floor(Math.random() * ids.length)]; upsert(id, {a: 'pray'}); setTimeout(() => upsert(id, {a: 'rest'}), 1200); }, 3500);
+    setInterval(() => { const ids = Object.keys(fake); const id = ids[Math.floor(Math.random() * ids.length)]; const p = fake[id];
+      if (Math.random() < .5){ p.a = 'walk'; const [x, y] = clampFloor(60 + Math.random() * 260, 190 + Math.random() * 100); p.x = x / 380; p.y = y / 300; upsert(id, p); }
+      else { upsert(id, Object.assign({}, p, {a: 'pray'})); setTimeout(() => upsert(id, p), 1200); } }, 3000);
     return;
   }
   const s = await rt(); if (!s) return; const {d, db} = s;
   const myRef = d.ref(db, 'presence/' + sid);
-  let myA = 'rest';
-  pushMine = a => { myA = a || myA; return d.set(myRef, {a: myA, x: .5, y: .5, c: myColor, t: d.serverTimestamp()}).catch(() => {}); };
-  d.onValue(d.ref(db, '.info/connected'), snap => { if (snap.val() === true){ d.onDisconnect(myRef).remove(); pushMine(); } });
+  let lastPush = 0, later = null;
+  const send = () => d.set(myRef, {a: mine.a, x: Math.round(mine.x * 1000) / 1000, y: Math.round(mine.y * 1000) / 1000, c: mine.c, t: d.serverTimestamp()}).catch(() => {});
+  pushMine = () => { clearTimeout(later); const now = Date.now(); if (now - lastPush > 600){ lastPush = now; send(); } else later = setTimeout(() => { lastPush = Date.now(); send(); }, 650); };
+  d.onValue(d.ref(db, '.info/connected'), snap => { if (snap.val() === true){ d.onDisconnect(myRef).remove(); send(); } });
   d.onValue(d.query(d.ref(db, 'presence'), d.limitToLast(40)), snap => {
     const all = snap.val() || {}; const ids = new Set(Object.keys(all)); ids.add(sid);
     Object.entries(all).forEach(([id, p]) => { if (id !== sid && p) upsert(id, p); });
     let gone = false; Object.keys(people).forEach(id => { if (!ids.has(id)){ people[id].el.remove(); delete people[id]; gone = true; } });
-    if (gone) seatAll();
+    if (gone) placeAll();
     online(ids.size);
   });
 }
 
-/* ---------- 합격 기원하기 ---------- */
+/* ---------- 합격 기원하기 (지금 있는 자리에서 꾸벅) ---------- */
 let cheers = 0, lastCheer = 0;
 $('wzPray').addEventListener('click', async () => {
   const o = people[sid]; if (o){ bow(o); setTimeout(() => plus(o, '+1 합격 기원'), 300); }
   if (!ON || Date.now() - lastCheer < 1200) return; lastCheer = Date.now();
   if (MOCK){ cheers = mockGet('cheers', 0) + 1; mockSet('cheers', cheers); foot(); return; }
-  pushMine('pray'); setTimeout(() => pushMine('rest'), 1300);
+  const prev = mine.a; mine.a = 'pray'; pushMine(); setTimeout(() => { mine.a = prev; pushMine(); }, 1300);
   const s = await rt(); if (!s) return; const {d, db} = s;
   d.set(d.ref(db, 'cheers'), d.increment(1)).catch(() => {});
 });
 
-/* ---------- 비밀 편지함 (익명 방명록) ---------- */
+/* ---------- 소원함 편지 (익명 방명록, 지금까지 넣은 편지 전부) ---------- */
 const PAPER = ['#fff1c9', '#ffe1ea', '#dcf2e4', '#e0ecff', '#efe6ff', '#ffe8d4'];
-let oldest = null;
 const md = t => { const x = new Date(t); return `${x.getMonth() + 1}.${x.getDate()}`; };
 function envelope(w, i){
   const b = document.createElement('button'); b.type = 'button'; b.className = 'wz-env'; b.style.setProperty('--pc', PAPER[i % PAPER.length]);
-  b.innerHTML = '<span class="flap"></span><span class="seal">合</span><time></time><div class="txt"></div>';
+  b.innerHTML = '<span class="flap"></span><span class="seal">願</span><time></time><div class="txt"></div>';
   b.querySelector('time').textContent = md(w.at); b.querySelector('.txt').textContent = w.text;
-  b.addEventListener('click', () => b.classList.add('open'));
+  b.addEventListener('click', () => b.classList.toggle('open'));   // 한 번 더 누르면 다시 봉투로
   return b;
 }
-async function loadWall(more){
+async function loadAll(){
   const W = $('wzWall');
   if (!ON){ W.innerHTML = '<div class="wz-empty">곧 편지를 넣을 수 있어요.</div>'; return; }
   try {
-    const r = await listWishes(more ? oldest : null);
-    if (!more) W.replaceChildren(); const old = W.querySelector('.wz-more'); if (old) old.remove();
-    const base = W.querySelectorAll('.wz-env').length;
-    r.items.forEach((w, i) => { W.appendChild(envelope(w, base + i)); oldest = w.at; });
-    if (!W.querySelector('.wz-env')) W.innerHTML = '<div class="wz-empty">아직 편지가 없어요. 첫 편지를 넣어 주세요.</div>';
-    if (r.more){ const m = document.createElement('button'); m.type = 'button'; m.className = 'wz-more'; m.textContent = '편지 더 보기'; m.onclick = () => loadWall(true); W.appendChild(m); }
+    const all = await listAll();
+    W.replaceChildren(); all.forEach((w, i) => W.appendChild(envelope(w, i)));
+    $('wzCount').textContent = all.length ? `편지 ${all.length.toLocaleString()}통` : '';
+    if (!all.length) W.innerHTML = '<div class="wz-empty">아직 편지가 없어요. 첫 편지를 넣어 주세요.</div>';
   } catch (e) { W.innerHTML = '<div class="wz-empty">편지를 불러오지 못했어요.</div>'; }
 }
-function openLetters(){
-  $('wzLetters').hidden = false; loadWall(false);
-  localStorage.setItem('ox_letters_seen', String(Date.now())); $('wzMail').classList.remove('new');
-  setTimeout(() => $('wzLetters').scrollIntoView({behavior: 'smooth', block: 'nearest'}), 50);
-}
-$('wzMail').addEventListener('click', () => { if ($('wzLetters').hidden) openLetters(); else $('wzLetters').hidden = true; });
-$('wzLClose').addEventListener('click', () => { $('wzLetters').hidden = true; });
 const BAN = /(시발|씨발|ㅅㅂ|병신|ㅂㅅ|개새|좆|지랄|꺼져|죽어|https?:|www\.|\.com|\.kr|카톡|오픈채팅|텔레그램)/i;
 const clean = s => s.replace(/\r/g, '').split('\n').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 2).join('\n');
 $('wzText').addEventListener('input', () => { $('wzLen').textContent = `${$('wzText').value.length} / 80`; $('wzSend').disabled = !ON || clean($('wzText').value).length < 2; });
@@ -1030,7 +1064,7 @@ $('wzForm').addEventListener('submit', async e => {
   if (BAN.test(v)){ $('wzMsg').textContent = '욕설·링크·연락처는 넣을 수 없어요.'; return; }
   if (Date.now() - (+localStorage.getItem('ox_gw_last') || 0) < 60000){ $('wzMsg').textContent = '편지는 1분에 한 번 넣을 수 있어요.'; return; }
   $('wzSend').disabled = true; $('wzMsg').textContent = '';
-  try { await addWish(v); localStorage.setItem('ox_gw_last', String(Date.now())); localStorage.setItem('ox_letters_seen', String(Date.now() + 1000)); $('wzText').value = ''; $('wzLen').textContent = '0 / 80'; $('wzMsg').textContent = '편지를 넣었어요. 꼭 합격하세요!'; loadWall(false); }
+  try { await addWish(v); localStorage.setItem('ox_gw_last', String(Date.now())); localStorage.setItem('ox_letters_seen', String(Date.now() + 1000)); $('wzText').value = ''; $('wzLen').textContent = '0 / 80'; $('wzMsg').textContent = '소원함에 편지를 넣었어요. 꼭 합격하세요!'; loadAll(); }
   catch (err) { $('wzMsg').textContent = '넣지 못했어요. 잠시 뒤에 다시 해 주세요.'; $('wzSend').disabled = false; }
 });
 if (!ON){ $('wzText').disabled = true; }
@@ -1047,7 +1081,7 @@ if (ON){
   countVisit().then(v => { V = v; foot(); }).catch(() => {});   // transfer 페이지에 들어오기만 해도 셈
   if (MOCK){ cheers = mockGet('cheers', 0); foot(); }
   else rt().then(s => { if (s) s.d.onValue(s.d.ref(s.db, 'cheers'), snap => { cheers = snap.val() || 0; foot(); }); }).catch(() => {});
-  latestAt().then(at => { if (at && at > (+localStorage.getItem('ox_letters_seen') || 0)) $('wzMail').classList.add('new'); }).catch(() => {});
+  latestAt().then(at => { if (at && at > (+localStorage.getItem('ox_letters_seen') || 0)) $('wzBox').classList.add('new'); }).catch(() => {});
   startRoom();
 } else { $('wzFoot').textContent = '곧 열려요.'; }
 
