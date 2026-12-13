@@ -150,6 +150,7 @@ select{border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-siz
 .htb .hb{font-weight:700;color:var(--ink)}
 .htb .hz{color:var(--gray)}
 .hf{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:10px;font-size:13px}
+.hf .lk,.qc .lk{white-space:normal;max-width:100%;line-height:1.45;overflow-wrap:anywhere}  /* 출처 이름이 길면 줄을 바꿔 휴대폰에서 잘리지 않게 */
 .hnote2{font-size:13px;color:var(--mute);margin-top:8px;line-height:1.6}
 #hnone .desc{font-size:13.5px;color:var(--mute);margin:-4px 0 10px}
 /* 정성평가 분석 */
@@ -778,9 +779,18 @@ function histTable(h){
   add('충원', y => hasD(y) ? '' : y.extra || '');
   add('합격 성적', y => hasD(y) ? '' : y.scores || '');
   // 해마다 조금씩 다르게 쓴 항목 이름('40점'·'40점만점', 띄어쓰기)은 한 줄로 합친다
+  // 괄호 안만 해마다 다른 이름(예: '예비순위(4차 …, 2026.2.19 기준)')은 괄호 앞 이름으로 한 줄로 합치고, 괄호 내용은 그 해 값 옆에 붙인다
   const lk = l => String(l).replace(/\s+/g, '').replace(/만점/g, '');
-  const labels = []; ys.forEach(y => (y.details || []).forEach(d => { if (d && d.label && !labels.some(x => lk(x) === lk(d.label))) labels.push(d.label); }));
-  labels.forEach(l => add(l, y => dval(((y.details || []).find(d => d && d.label && lk(d.label) === lk(l)) || {}).value)));
+  const base = l => String(l).replace(/\s*\(.*\)\s*$/, '').trim() || String(l);
+  const all = []; ys.forEach(y => (y.details || []).forEach(d => { if (d && d.label) all.push(d.label); }));
+  const groups = [];  // [표시 이름, 비교 함수]
+  all.forEach(l => {
+    if (groups.some(g => g[1](l))) return;
+    const sameBase = all.filter(x => base(x) === base(l)), merge = new Set(sameBase.map(lk)).size > 1 && base(l) !== l;
+    groups.push(merge ? [base(l), x => base(x) === base(l)] : [l, x => lk(x) === lk(l)]);
+  });
+  groups.forEach(([name, hit]) => add(name, y => { const d = (y.details || []).find(d => d && d.label && hit(d.label)); if (!d || !dval(d.value)) return '';
+    const extra = name !== d.label && lk(name) !== lk(d.label) ? String(d.label).slice(String(name).length).trim() : ''; return dval(d.value) + (extra ? ' ' + extra : ''); }));
   const notes = ys.map(y => y.note || '');
   if (!(notes.every(n => n && n === notes[0]))) add('참고', y => y.note || '');  // 해마다 같은 문장은 표 아래 한 번만
   return `<div class="hx"><table class="htb" style="min-width:${122 + ys.length * 96}px"><thead><tr><th></th>${ys.map(y => `<th>${esc(String(y.year))}학년도</th>`).join('')}</tr></thead><tbody>${rows.map(([l, v, c]) => `<tr><th>${esc(l)}</th>${v.map(x => `<td class="${c}">${x ? esc(x) : '<span class="hz">-</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
