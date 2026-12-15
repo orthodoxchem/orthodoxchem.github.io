@@ -107,20 +107,6 @@ select{border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-siz
 .cal .dy.sun .n{color:var(--red)}.cal .dy.sat .n{color:#2563eb}
 .cal .dy.today .n span:first-child{background:var(--ink);color:#fff;border-radius:999px;padding:0 7px}
 .warn{font-size:11px;font-weight:600;color:var(--red)}
-.ev{display:flex;gap:6px;align-items:baseline;font-size:12px;line-height:1.45;color:var(--mute);padding:2px 0;cursor:pointer}
-.ev.e-exam{background:var(--brand);color:#dbe4f3;border-radius:6px;padding:5px 8px;margin:2px 0 4px;font-size:12.5px}
-.ev.e-exam .kd{color:#fff}
-.ev.e-exam b{color:#fff}
-.ev.e-int{background:#f3effd;border-radius:6px;padding:4px 8px;margin:2px 0 3px;color:#4c1d95}
-.ev.e-int b{color:#3b0764}
-.ev.e-end b{font-weight:600;color:var(--ink2)}
-.cal .dy.has-exam{background:#f6f8fd}
-.ev:hover{color:var(--ink)}
-.ev .kd{flex-shrink:0;font-weight:700;font-size:11px}
-.ev b{font-weight:700;color:var(--ink)}
-.leg{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mute);margin:-6px 0 14px}
-.leg .sw{display:inline-block;width:26px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
-.k-end{color:var(--red)}.k-exam{color:var(--brand)}.k-int{color:#7c3aed}.k-ann{color:var(--mute)}.k-start{color:var(--green)}
 .agenda{display:none}
 .panel{margin-top:32px}
 .panel h3{font-size:17px;font-weight:700;margin-bottom:10px}
@@ -317,9 +303,6 @@ body{font-size:16px}
 .closedrow>div:not(.u){opacity:.55}
 .cal .dw{font-size:13px;color:var(--ink2);background:#f6f7f9}
 .cal .n{font-size:14px}
-.ev{font-size:13px;color:var(--mute)}
-.ev.e-exam{font-size:13.5px}
-.ev.e-end b{color:var(--ink)}
 .rr{font-size:15px;padding:16px 10px}
 .rh{font-size:13px;font-weight:700;color:var(--ink2);background:#f6f7f9}
 .ar{font-size:15px}.ar.h{font-size:13px;color:var(--ink2)}
@@ -370,7 +353,6 @@ body{font-weight:500}
 .seg{background:#eef1f5}.seg button{color:#475569}.seg button.on{color:#0f172a}
 .tab{color:#64748b}.tab.on{color:#0f172a}
 .f .k{color:#475569}.f .v{color:#0f172a;font-weight:500}
-.ev{color:#334155}.ev.e-end b{color:#0f172a}
 .cal .dy{border-color:#cbd3dc}.cal{border-color:#cbd3dc}
 .rr{color:#1e293b}.gbox p,.tt td,ul.ul li,.plist div{color:#1e293b}
 .notice{background:#fdeceb}
@@ -403,23 +385,31 @@ main{overflow-x:clip}
 .f .v .pq{font-weight:600;color:var(--ink);margin-bottom:4px}
 .ctag{display:inline-block;min-width:48px;margin-right:8px;font-size:12px;font-weight:700;color:var(--brand)}
 .nwh{font-size:14px;color:var(--mute);margin-top:3px}
-/* 서류 제출은 응시 단계와 도착·소인 기준을 함께 확인한다. */
+/* 일정별 색을 필터, 월간 달력, 모바일 목록에서 공유한다. */
 :root{--doc:#0f766e;--doc-bg:#ecfaf6;--doc-line:#b8e6d9}
-#v-cal .chip[data-k="서류마감"].on{background:var(--doc-bg);border-color:#69b6a5;color:#105c53}
-#v-cal .chip:not(.on){border-style:dashed;color:var(--faint)}
-#v-cal .chip:not(.on) .dot{opacity:.2}
-#v-cal .leg{row-gap:6px}
-.ev>span:last-child{min-width:0;overflow-wrap:anywhere}
-.ev.e-doc{width:100%;display:block;border:0;text-align:left;margin:3px 0;padding:5px 7px;border-radius:6px;background:var(--doc-bg);color:#164c46;overflow-wrap:anywhere;box-shadow:inset 3px 0 var(--doc)}
-.e-doc .kd{color:var(--doc);margin-right:5px}
-.ev.e-doc b{color:#103e3a}
-.ev.e-doc:hover{background:#d6f4ed}
-.ev.e-doc:focus-visible,#v-cal button:focus-visible,.doc-modal button:focus-visible{outline:2px solid var(--doc);outline-offset:2px}
-.e-doc small{display:block;font-size:12px;line-height:1.5;color:#25665e}
-.cal .e-doc .doc-preview{display:none}
-.agenda .e-doc{padding:10px 12px}
-.agenda .e-doc .doc-preview{font-size:13px;line-height:1.55;margin-top:4px}
-.agenda .e-doc .doc-units{display:inline;margin-left:6px}
+#v-cal .e-end{--accent:#d83a54;--tint:#fff0f2;--edge:#f5bfc8;--tone:#9e1735;--title:#66132b}
+#v-cal .e-doc{--accent:var(--doc);--tint:var(--doc-bg);--edge:var(--doc-line);--tone:#10665a;--title:#103e3a}
+#v-cal .e-exam{--accent:#2563d5;--tint:#eaf2ff;--edge:#bbd4fb;--tone:#194da8;--title:#15356a}
+#v-cal .e-int{--accent:#8050cb;--tint:#f4efff;--edge:#dcd0f8;--tone:#6532a6;--title:#421974}
+#v-cal .e-ann{--accent:#64748b;--tint:#f1f5f9;--edge:#cbd5e1;--tone:#475569;--title:#1e293b}
+#v-cal .ev,#v-cal .chip.on{background:var(--tint);color:var(--tone);border:1px solid var(--edge);border-left:3px solid var(--accent);border-radius:7px}
+#v-cal .chip{border-radius:7px;font-weight:650;justify-content:center;padding:7px 12px}
+#v-cal .chip:not(.on){border:1px dashed #a5b2c1;border-left-width:3px;color:#586577;background:#fff}
+#v-cal .ev{display:block;width:100%;min-width:0;text-align:left;padding:6px 8px;font-size:13px;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+#v-cal .ev+.ev{margin-top:5px}
+#v-cal .ev .kd{display:inline-block;font-size:12px;font-weight:700;white-space:nowrap;margin-right:6px}
+#v-cal .ev b{font-weight:750;color:var(--title)}
+#v-cal .ev .ev-units{display:block;font-size:12px;line-height:1.45;margin-top:1px}
+#v-cal .ev:hover,#v-cal .chip:hover{border-color:var(--accent);box-shadow:0 1px 3px #0f172a14}
+#v-cal button:focus-visible,.doc-modal button:focus-visible{outline:2px solid var(--accent,var(--doc));outline-offset:2px}
+#v-cal .cal-help{font-size:13px;line-height:1.55;color:var(--mute);margin:-5px 0 14px;word-break:keep-all}
+#v-cal .cal-help b{color:var(--doc)}
+#v-cal .cal .doc-preview{display:none}
+#v-cal .agenda .ev{padding:10px 12px;min-height:44px;font-size:15px}
+#v-cal .agenda .ev+.ev{margin-top:7px}
+#v-cal .agenda .ev .kd{font-size:13px;margin-right:8px}
+#v-cal .agenda .ev .ev-units{display:inline;margin-left:6px;font-size:13px}
+#v-cal .agenda .doc-preview{display:block;font-size:13px;line-height:1.55;margin-top:4px}
 .doc-modal{position:fixed;inset:0;margin:auto;width:min(560px,calc(100vw - 32px));max-height:85vh;max-height:85dvh;border:1px solid var(--line2);border-radius:18px;background:#fff;padding:0;color:var(--ink);box-shadow:0 18px 64px #0f172a33;overscroll-behavior:contain}
 .doc-modal::backdrop{background:rgba(15,23,42,.43)}
 .doc-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 22px 15px;border-bottom:1px solid var(--line2);position:sticky;top:0;background:#fff}
@@ -444,8 +434,11 @@ main{overflow-x:clip}
  #v-cal .cal{display:none}#v-cal .agenda{display:block}
 }
 @media(max-width:720px){
- #v-cal .right{gap:6px}
- #v-cal .chip{padding:7px 10px;font-size:13px}
+ #v-cal .right{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #v-cal .chip,#v-cal #calCat{width:100%;min-width:0;min-height:40px;padding:7px 3px;font-size:13px}
+ #v-cal #calCat{padding-left:7px}
+ #v-cal #months{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #v-cal #months button{font-size:14px;padding:8px 2px}
  .doc-heading{padding:16px}
  .doc-content{padding:0 16px 16px}
  .doc-rule strong{font-size:15px}
@@ -500,15 +493,15 @@ main{overflow-x:clip}
   <div class="bar">
     <div class="seg" id="months"></div>
     <div class="right">
-      <button type="button" class="chip on" data-k="원서마감" aria-pressed="true"><span class="dot" style="background:var(--red)"></span>원서 마감</button>
-      <button type="button" class="chip on" data-k="서류마감" aria-pressed="true"><span class="dot" style="background:var(--doc)"></span>서류 제출 마감</button>
-      <button type="button" class="chip on" data-k="필기" aria-pressed="true"><span class="dot" style="background:var(--brand)"></span>필기</button>
-      <button type="button" class="chip on" data-k="면접" aria-pressed="true"><span class="dot" style="background:#7c3aed"></span>면접</button>
-      <button type="button" class="chip" data-k="발표" aria-pressed="false"><span class="dot" style="background:var(--mute)"></span>합격 발표</button>
+      <button type="button" class="chip e-end on" data-k="원서마감" aria-pressed="true">원서 마감</button>
+      <button type="button" class="chip e-doc on" data-k="서류마감" aria-pressed="true">서류 마감</button>
+      <button type="button" class="chip e-exam on" data-k="필기" aria-pressed="true">필기시험</button>
+      <button type="button" class="chip e-int on" data-k="면접" aria-pressed="true">면접</button>
+      <button type="button" class="chip e-ann" data-k="발표" aria-pressed="false">합격 발표</button>
       <select id="calCat" aria-label="달력 계열 선택"></select>
     </div>
   </div>
-  <div class="leg"><span><span class="sw" style="background:var(--brand)"></span>필기시험</span><span><span class="sw" style="background:#f3effd;border:1px solid #ddd6fe"></span>면접</span><span><b style="color:var(--red)">원서 마감</b></span><span><span class="sw" style="background:var(--doc-bg);border:1px solid var(--doc-line);border-left:3px solid var(--doc)"></span><b style="color:var(--doc)">서류 마감</b>을 누르면 제출 대상과 마감 시각, 우편 기준을 볼 수 있습니다.</span></div>
+  <p class="cal-help">일정을 누르면 상세 정보가 열립니다. <b>서류 마감</b>에서는 제출 대상과 마감 시각, 우편 기준을 확인할 수 있습니다.</p>
   <div class="cal" id="cal"></div>
   <div class="agenda" id="agenda"></div>
   <dialog class="doc-modal" id="docModal" aria-labelledby="docTitle">
@@ -764,13 +757,13 @@ $('calCat').innerHTML = CATS.filter(c => c[0] !== 'all').reduce((h,[k,l]) => h +
 $('calCat').addEventListener('change', e => { calCat = e.target.value; renderCal(); });
 const byId = Object.fromEntries(D.rows.map(r => [r.id, r]));
 const keyOf = r => r.cat + '|' + r.univ + '|' + r.unit_short;
-const KIND = {'원서마감':['원서 마감','k-end'],'원서시작':['원서 시작','k-start'],'필기':['필기','k-exam'],'면접':['면접','k-int'],'1단계발표':['1단계 발표','k-ann'],'최종발표':['최종 발표','k-ann']};
+const KIND = {'원서마감':'원서 마감','서류마감':'서류 마감','원서시작':'원서 시작','필기':'필기시험','면접':'면접','1단계발표':'1단계 발표','최종발표':'최종 발표'};
 const examCount = {}; D.events.forEach(ev => { if (ev.kind === '필기' && ev.cb) examCount[ev.date] = (examCount[ev.date]||0) + 1; });
 function evOk(ev){
   const k = /발표/.test(ev.kind) ? '발표' : ev.kind; if (!(k in kOn) || !kOn[k]) return false;
   return calCat === 'all' || ev.ids.some(i => byId[i] && byId[i].cat === calCat);
 }
-const ECLS = {'필기':'e-exam','면접':'e-int','원서마감':'e-end','원서시작':'e-end','1단계발표':'e-ann','최종발표':'e-ann'};
+const ECLS = {'필기':'e-exam','면접':'e-int','원서마감':'e-end','서류마감':'e-doc','원서시작':'e-end','1단계발표':'e-ann','최종발표':'e-ann'};
 const EORD = {'필기':0,'면접':1,'원서마감':2,'서류마감':3,'원서시작':4,'1단계발표':5,'최종발표':6};
 const eventRows = ev => ev.ids.map(id => byId[id]).filter(r => r && (calCat === 'all' || r.cat === calCat));
 function docGroups(ev){
@@ -790,16 +783,18 @@ function evHtml(ev){
   if (!rows.length) return '';
   const units = [...new Set(rows.map(r => r.unit_short))];
   const unitText = units.length > 3 ? units.slice(0,2).join('·') + ' 외 ' + (units.length-2) + '개 학과' : units.join('·');
+  let action = `data-id="${esc(rows[0].id)}"`, tag = '', preview = '';
   if (ev.kind === '서류마감'){
     const groups = docGroups(ev);
     const summary = groups.length === 1 ? groups[0].detail : '학과·전형별 제출 기준 ' + groups.length + '건 보기';
-    const tag = groups.length !== 1 ? '' : /편의제공|편의 제공/.test(summary) ? '편의 신청' :
+    tag = groups.length !== 1 ? '' : /편의제공|편의 제공/.test(summary) ? '편의 신청' :
       /등록자|최종합격|최초합격/.test(summary) ? '합격 후' :
       /1단계 합격|2단계 대상/.test(summary) ? '1단계 통과' :
       /예정자|해당자|보완|추가 제출/.test(summary) ? '해당자' : '';
-    return `<button type="button" class="ev e-doc" data-doc="${D.events.indexOf(ev)}" aria-haspopup="dialog" title="${esc(summary)}"><span class="kd">서류 마감</span><b>${esc(ev.univ)}</b><small class="doc-units">${esc(unitText)}${tag ? ' · '+tag : ''}</small><small class="doc-preview">${esc(summary)}</small></button>`;
+    action = `data-doc="${D.events.indexOf(ev)}" aria-haspopup="dialog" title="${esc(summary)}"`;
+    preview = `<small class="doc-preview">${esc(summary)}</small>`;
   }
-  return `<div class="ev ${ECLS[ev.kind]}" data-id="${esc(rows[0].id)}"><span class="kd ${KIND[ev.kind][1]}">${KIND[ev.kind][0]}</span><span><b>${esc(ev.univ)}</b> ${esc(unitText)}</span></div>`;
+  return `<button type="button" class="ev ${ECLS[ev.kind]}" ${action}><span class="kd">${KIND[ev.kind]}</span> <b>${esc(ev.univ)}</b> <small class="ev-units">${esc(unitText)}${tag ? ' · '+tag : ''}</small>${preview}</button>`;
 }
 function showDocuments(ev){
   $('docDate').textContent = ev.date.slice(0,4) + '년 ' + md(ev.date);
