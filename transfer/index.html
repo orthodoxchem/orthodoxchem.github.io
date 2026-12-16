@@ -108,6 +108,15 @@ select{border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-siz
 .cal .dy.today .n span:first-child{background:var(--ink);color:#fff;border-radius:999px;padding:0 7px}
 .warn{font-size:11px;font-weight:600;color:var(--red)}
 .agenda{display:none}
+.calm+.calm{margin-top:30px}
+.totoday{font:inherit;font-size:13px;font-weight:700;color:var(--brand);background:none;border:0;border-bottom:1px dotted var(--brand);padding:0;margin-left:4px;cursor:pointer}
+#cal-today,.agenda .ad{scroll-margin-top:calc(var(--navH) + var(--tabH) + 12px)}
+.calmh{font-size:18px;font-weight:700;letter-spacing:-.02em;margin:0 0 10px}
+.agenda .calmh{margin:26px 0 4px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+.agenda .calmh:first-child{margin-top:4px}
+.cal .dy.past{background:#fbfbfc}
+.cal .dy.past .ev,.agenda .ad.past{opacity:.55}
+.agenda .tdy{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--ink);border-radius:999px;padding:1px 7px;vertical-align:2px}
 .panel{margin-top:32px}
 .panel h3{font-size:17px;font-weight:700;margin-bottom:10px}
 .plist{border-top:1px solid var(--ink)}
@@ -257,7 +266,7 @@ footer b{color:var(--gold);letter-spacing:.14em;font-weight:700;margin-right:10p
  h1{font-size:23px}
  .sub i{display:none}.sub>span{display:block}
  .nav-links{display:none}
- .cal{display:none}.agenda{display:block}
+ .calwrap{display:none}.agenda{display:block}
  .search{width:100%}
  .right{width:100%}
  .ar{grid-template-columns:96px minmax(0,1fr) 62px}.ar>span:nth-child(2),.ar>span:nth-child(3){display:none}
@@ -430,15 +439,15 @@ main{overflow-x:clip}
 .doc-dates ul{margin:6px 0 0;padding:0}
 .doc-dates time{font-weight:700;color:#115951}
 .doc-foot{font-size:13px;color:var(--mute);margin-top:14px;line-height:1.6}
-@media(min-width:721px) and (max-width:1000px){
- #v-cal .cal{display:none}#v-cal .agenda{display:block}
+@media(min-width:721px) and (max-width:1000px){  /* 좁은 화면에서도 달력은 그대로, 글자만 조금 작게 */
+ #v-cal .cal .dy{min-height:96px;padding:6px 5px 8px}
+ #v-cal .cal .ev{font-size:12px;padding:4px 5px}
+ #v-cal .cal .ev .ev-units{font-size:11px}
 }
 @media(max-width:720px){
  #v-cal .right{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  #v-cal .chip,#v-cal #calCat{width:100%;min-width:0;min-height:40px;padding:7px 3px;font-size:13px}
  #v-cal #calCat{padding-left:7px}
- #v-cal #months{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}
- #v-cal #months button{font-size:14px;padding:8px 2px}
  .doc-heading{padding:16px}
  .doc-content{padding:0 16px 16px}
  .doc-rule strong{font-size:15px}
@@ -491,7 +500,6 @@ main{overflow-x:clip}
 
 <section class="view wrap" id="v-cal">
   <div class="bar">
-    <div class="seg" id="months"></div>
     <div class="right">
       <button type="button" class="chip e-end on" data-k="원서마감" aria-pressed="true">원서 마감</button>
       <button type="button" class="chip e-doc on" data-k="서류마감" aria-pressed="true">서류 마감</button>
@@ -501,8 +509,8 @@ main{overflow-x:clip}
       <select id="calCat" aria-label="달력 계열 선택"></select>
     </div>
   </div>
-  <p class="cal-help">일정을 누르면 상세 정보가 열립니다. <b>서류 마감</b>에서는 제출 대상과 마감 시각, 우편 기준을 확인할 수 있습니다.</p>
-  <div class="cal" id="cal"></div>
+  <p class="cal-help">12월부터 2월까지 모든 일정을 차례로 보여 드립니다. 일정을 누르면 상세 정보가 열리고, <b>서류 마감</b>에서는 제출 대상과 마감 시각, 우편 기준을 확인할 수 있습니다. <button type="button" class="lnk totoday" id="toToday">오늘 일정으로 이동 ↓</button></p>
+  <div class="calwrap" id="cal"></div>
   <div class="agenda" id="agenda"></div>
   <dialog class="doc-modal" id="docModal" aria-labelledby="docTitle">
     <div class="doc-heading"><div><p id="docDate"></p><h3 id="docTitle"></h3></div><button type="button" id="docClose" class="doc-close" autofocus>닫기</button></div>
@@ -743,10 +751,7 @@ function openDept(key){
 
 const months = [...new Set(['2026-12','2027-01','2027-02',...D.events.map(e => e.date.slice(0,7))])].sort();
 const MONTHS = months.map(s => [+s.slice(0,4), +s.slice(5)-1]);
-let curM = Math.max(0, months.indexOf(TODAY.slice(0,7)));
 const kOn = {'원서마감':true,'서류마감':true,'필기':true,'면접':true,'발표':false}; let calCat = 'all';
-$('months').innerHTML = MONTHS.map(([y,m],i) => `<button class="${i===curM?'on':''}" data-m="${i}">${y}년 ${m+1}월</button>`).join('');
-$('months').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; curM = +b.dataset.m; $('months').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderCal(); });
 document.querySelectorAll('#v-cal .chip[data-k]').forEach(c => c.addEventListener('click', () => {
   const on = kOn[c.dataset.k] = !kOn[c.dataset.k];
   c.classList.toggle('on', on);
@@ -826,25 +831,40 @@ $('docModal').addEventListener('click', e => {
     openDept(keyOf(byId[btn.dataset.dept]));
   } else if (e.target === $('docModal')) $('docModal').close();
 });
-function renderCal(){
-  const [y,m] = MONTHS[curM];
+// 모든 달(12월~2월 …)을 위에서 아래로 차례로 보여 준다(달을 눌러 바꾸지 않음). 컴퓨터는 달력, 휴대폰은 날짜별 목록
+function monthCells(y, m, by){
   const first = new Date(y, m, 1), start = new Date(y, m, 1 - first.getDay());
-  const by = {}; D.events.filter(evOk).forEach(ev => (by[ev.date] = by[ev.date] || []).push(ev));
-  Object.values(by).forEach(l => l.sort((a,b) => EORD[a.kind] - EORD[b.kind] || a.univ.localeCompare(b.univ,'ko')));
   let h = DOW.map(x => `<div class="dw">${x}</div>`).join('');
   for (let i = 0; i < 42; i++){
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
     if (i >= 35 && d.getMonth() !== m) break;
+    if (i % 7 === 0 && i >= 28 && d.getMonth() !== m) break;
     const k = iso(d), out = d.getMonth() !== m, list = out ? [] : (by[k] || []);
     const warn = !out && examCount[k] >= 2 ? `<span class="warn">필기 ${examCount[k]}곳</span>` : '';
-    h += `<div class="dy${out?' out':''}${list.some(x => x.kind === '필기') ? ' has-exam' : ''}${k===TODAY?' today':''}${d.getDay()===0?' sun':''}${d.getDay()===6?' sat':''}"><div class="n"><span>${d.getDate()}</span>${warn}</div>${list.map(evHtml).join('')}</div>`;
+    h += `<div class="dy${out?' out':''}${!out && k < TODAY ? ' past' : ''}${list.some(x => x.kind === '필기') ? ' has-exam' : ''}${k===TODAY?' today':''}${d.getDay()===0?' sun':''}${d.getDay()===6?' sat':''}"${k===TODAY?' id="cal-today"':''}><div class="n"><span>${out ? '' : d.getDate()}</span>${warn}</div>${list.map(evHtml).join('')}</div>`;
   }
-  $('cal').innerHTML = h;
-  const ks = Object.keys(by).filter(k => k.startsWith(y + '-' + String(m+1).padStart(2,'0'))).sort();
-  $('agenda').innerHTML = ks.length ? ks.map(k => `<div class="ad"><h4>${md(k)}${examCount[k] >= 2 ? ` <span class="warn">필기 ${examCount[k]}곳</span>` : ''}</h4>${by[k].map(evHtml).join('')}</div>`).join('') : '<p class="empty">이 달에는 일정이 없습니다.</p>';
+  return h;
+}
+function renderCal(){
+  const by = {}; D.events.filter(evOk).forEach(ev => (by[ev.date] = by[ev.date] || []).push(ev));
+  Object.values(by).forEach(l => l.sort((a,b) => EORD[a.kind] - EORD[b.kind] || a.univ.localeCompare(b.univ,'ko')));
+  let grid = '', ag = '';
+  MONTHS.forEach(([y, m]) => {
+    const pre = y + '-' + String(m + 1).padStart(2, '0'), title = `${y}년 ${m + 1}월`;
+    grid += `<section class="calm"><h3 class="calmh">${title}</h3><div class="cal">${monthCells(y, m, by)}</div></section>`;
+    const ks = Object.keys(by).filter(k => k.startsWith(pre)).sort();
+    ag += `<h3 class="calmh">${title}</h3>` + (ks.length ? ks.map(k => `<div class="ad${k < TODAY ? ' past' : ''}${k === TODAY ? ' today' : ''}"><h4>${md(k)}${k === TODAY ? ' <span class="tdy">오늘</span>' : ''}${examCount[k] >= 2 ? ` <span class="warn">필기 ${examCount[k]}곳</span>` : ''}</h4>${by[k].map(evHtml).join('')}</div>`).join('') : '<p class="empty">이 달에는 일정이 없습니다.</p>');
+  });
+  $('cal').innerHTML = grid;
+  $('agenda').innerHTML = ag;
+  $('toToday').hidden = !(TODAY >= iso(new Date(MONTHS[0][0], MONTHS[0][1], 1)) && TODAY <= iso(new Date(MONTHS[MONTHS.length - 1][0], MONTHS[MONTHS.length - 1][1] + 1, 0)));
   const clash = Object.keys(examCount).filter(k => examCount[k] >= 2 && k >= TODAY).sort();
   $('clash').innerHTML = clash.length ? clash.map(k => `<div><b>${md(k)}</b><span>${D.events.filter(ev => ev.date === k && ev.kind === '필기' && ev.cb).map(ev => esc(ev.univ + ' ' + (ev.units.length > 3 ? ev.units.slice(0,2).join('·') + ' 외 ' + (ev.units.length - 2) + '개 학과' : ev.units.join('·')))).join(' / ')}</span></div>`).join('') : '<div><span>없음</span></div>';
 }
+$('toToday').addEventListener('click', () => {  // 휴대폰은 목록, 컴퓨터는 달력에서 오늘(없으면 다음 일정) 위치로
+  const t = getComputedStyle($('cal')).display !== 'none' ? $('cal-today') : (document.querySelector('#agenda .ad.today') || document.querySelector('#agenda .ad:not(.past)'));
+  if (t) t.scrollIntoView({behavior: 'smooth', block: 'start'});
+});
 document.addEventListener('click', e => { const ev = e.target.closest('.ev[data-id]'); if (ev){ const r = byId[ev.dataset.id]; if (r) openDept(keyOf(r)); } });
 
 let rcat = '약학', rq = '', rsort = 'desc';
