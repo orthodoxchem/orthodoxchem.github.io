@@ -602,7 +602,7 @@ main{overflow-x:clip}
   <div class="pnote">
     <b>읽는 법</b> · 필기 학교는 <b>2027 최종 경쟁률(없으면 2026)</b>과 학교가 공개한 작년 추가합격 순번으로 "지원자 중 상위 몇 % 안에 들어야 하는지"를 계산하고, 내가 고른 필기 실력과 견주어 <span class="pg g1">안정</span> <span class="pg g2">적정</span> <span class="pg g3">소신</span> <span class="pg g4">도전</span>으로 보여 드립니다. 필기 실력은 대략 고른 값이고 학교마다 지원자 수준이 달라 <b>어림값</b>입니다. 서류·면접 중심 학교는 점수로 등급을 내지 않습니다. 작년 합격자 성적은 학교가 공개한 곳만 보여 드립니다. 지원 자격은 요강 요약에서 숫자로 확인할 수 있는 것만 판정하며, 나머지는 반드시 요강을 확인하세요. 예측은 참고 자료이며 합격을 보장하지 않습니다.
   </div>
-  <p class="pnote" style="margin-top:-8px"><b>모의지원</b> · 학교 옆 '모의지원'을 누르면 내 점수(평점·백분율·영어·필기 수준)만 이름 없이 저장되고, 같은 학교에 모의지원한 사람들 사이에서 내 위치를 보여 드립니다. 다시 누르면 새 점수로 바뀝니다.</p>
+  <p class="pnote" id="mockNote" hidden style="margin-top:-8px"><b>모의지원</b> · 학교 옆 '모의지원'을 누르면 내 점수(평점·백분율·영어·필기 수준)만 이름 없이 저장되고, 같은 학교에 모의지원한 사람들 사이에서 내 위치를 보여 드립니다. 다시 누르면 새 점수로 바뀝니다.</p>
   <div class="psum" id="psum"></div>
   <div id="plist"></div>
   </div>
@@ -1048,6 +1048,7 @@ document.addEventListener('click', e => {
   const PREVIEW = /[?&]pred=dev\b/.test(location.search);
   if (!D.pred_ready && !PREVIEW) return;  // 완성 전에는 안내만 보임
   $('predSoon').hidden = true; $('predApp').hidden = false;
+  if (D.mock_ready) $('mockNote').hidden = false;
   document.querySelectorAll('.tab[data-v="pred"] .soon').forEach(x => x.textContent = '베타');
   const KEY = 'ox_pred_v1';
   try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.keys(saved).forEach(k => { if (F.elements[k]) F.elements[k].value = saved[k]; }); } catch (e) {}
