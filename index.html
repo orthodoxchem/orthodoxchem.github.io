@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ORTHODOX SCIENCE | 탁원T</title>
-<meta name="description" content="편입·고등 과학 ORTHODOX SCIENCE. 홈페이지에서 시험을 보고, 바로 채점하고, 틀린 문항을 다시 풉니다.">
+<meta name="description" content="편입·내신·수능 과학 ORTHODOX SCIENCE. 화학, 생물, 통합과학을 원리부터 가르칩니다. 탁원T">
+<meta name="theme-color" content="#0c0c0d">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
@@ -12,85 +13,78 @@
 <link rel="stylesheet" href="main.css">
 </head>
 <body>
-<a class="skip" href="#main">본문으로 건너뛰기</a>
-
-<header class="top">
-  <a class="mark" href="/" aria-label="ORTHODOX SCIENCE 처음 화면">ORTHODOX <span>SCIENCE</span></a>
-  <nav aria-label="주 메뉴">
-    <a href="#tests" id="to-tests" hidden>시험지</a>
-    <a href="#try">맛보기 시험</a>
-    <a href="#class">수업</a>
-    <a href="/transfer/">편입 정보</a>
-    <a href="#ask">문의</a>
-  </nav>
-  <a class="btn main" href="app/">시험 보기</a>
-</header>
-
-<main id="main">
-  <section class="hero" aria-labelledby="hero-title">
-    <div class="hero-text">
-      <h1 id="hero-title">합격을 위한<br>최적의 촉매</h1>
-      <p>넘어야 할 벽을 낮추는 과학 수업, 탁원T</p>
+<a class="skip" href="#about">본문으로 건너뛰기</a>
+<div class="shell">
+  <aside class="side">
+    <a class="mark" href="/" aria-label="ORTHODOX SCIENCE 처음 화면">ORTHODOX <span>SCIENCE</span></a>
+    <div class="art" id="art"></div>
+    <div class="enter">
+      <h1><span>합격을 위한</span> <span>최적의 촉매</span></h1>
+      <div class="tabs" id="tabs" role="group" aria-label="무엇을 준비하나요">
+        <button type="button" data-track="transfer" aria-pressed="true">편입</button>
+        <button type="button" data-track="school" aria-pressed="false">내신</button>
+        <button type="button" data-track="csat" aria-pressed="false">수능</button>
+      </div>
+      <a class="go-in" id="go-in" href="app/">
+        <svg id="g-mark" viewBox="0 0 48 48" aria-hidden="true" hidden><path fill="#EA4335" d="M24 9.5c3.5 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.600c0-1.600-.2-3.100-.4-4.600H24v9h12.900c-.6 3-2.200 5.500-4.800 7.200l7.700 6C44.400 38 47 31.800 47 24.600z"/><path fill="#FBBC05" d="M10.500 28.600a14.500 14.500 0 0 1 0-9.200l-8-6.200a24 24 0 0 0 0 21.600l8-6.200z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.400-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>
+        <span id="go-text">로그인</span>
+      </a>
+      <div class="under">
+        <a id="by-number" href="app/" hidden>학생번호로 로그인</a>
+        <button type="button" id="parent" aria-expanded="false" aria-controls="parent-say">학부모 성적 보기</button>
+      </div>
+      <p class="say" id="parent-say" hidden>매달 문자로 보내 드리는 주소를 누르면 성적 리포트가 열립니다. 문자를 못 찾으시면 전화 주세요.</p>
     </div>
-    <figure class="curve" id="curve">
-      <svg role="img" aria-label="활성화 에너지 그래프. 혼자 넘는 길보다 오소독스와 함께 넘는 길의 봉우리가 낮습니다."></svg>
-    </figure>
-  </section>
+    <p class="tel"><a href="tel:010-2842-1881">010-2842-1881</a>수강 문의 · 평일 10:00–22:00</p>
+  </aside>
 
-  <nav class="rows" aria-label="바로가기">
-    <a href="app/"><b>시험 보기</b><span>화면에서 풀고, 내면 바로 채점됩니다</span></a>
-    <a href="app/#homework" data-live hidden><b>과제 내기</b><span>푼 종이를 찍어 올리면 끝</span></a>
-    <a href="app/#wrong" data-live hidden><b>틀린 문항 다시 풀기</b><span>두 번 이어서 맞히면 정복</span></a>
-    <a href="app/#growth" data-live hidden><b>성적 보기</b><span>점수, 단원별 정답률, 전체 해설</span></a>
-    <a href="/transfer/"><b>편입 정보</b><span>2027학년도 화학·생물 지원 가능 대학</span></a>
-    <a href="#ask"><b>수강 문의</b><span>평일 10:00–22:00</span></a>
-  </nav>
+  <main id="main">
+    <nav class="menu" id="menu" aria-label="주 메뉴">
+      <a href="#about">소개</a><a href="#class">수업</a><a href="#books">교재</a><a href="#week">한 주</a><a href="#tests" id="to-tests" hidden>시험지</a><a href="#transfer">편입 정보</a>
+    </nav>
 
-  <section class="tests" id="tests" aria-labelledby="tests-title" hidden>
-    <h2 id="tests-title">시험지</h2>
-    <div class="pick" id="tests-pick" role="group" aria-label="반 고르기"></div>
-    <ol class="papers" id="tests-list"></ol>
-  </section>
+    <section id="about">
+      <h2>탁원T</h2>
+      <p class="lead">공식을 외우기 전에 왜 그렇게 되는지부터 설명합니다. 화학, 생물, 통합과학을 가르칩니다.</p>
+      <div class="cv">
+        <dl><div><dt>현</dt><dd>해커스편입학원 일반화학·일반생물</dd><dd>대치명인학원 통합과학·화학</dd></div><div><dt>전</dt><dd>목동사과나무학원 통합과학·화학</dd></div></dl>
+        <dl><div><dt>학력</dt><dd>중앙대학교 화학과 졸업</dd><dd>고려대학교 대학원 생물교육 석사 재</dd></div><div><dt>강의</dt><dd>과학고·영재교, AP Chemistry, 올림피아드, MCAT·DAT</dd></div></dl>
+      </div>
+    </section>
 
-  <section class="try" id="try" aria-labelledby="try-title">
-    <div class="try-text">
-      <h2 id="try-title">세 문항만 <br>풀어 보세요</h2>
-      <p>실제 시험도 이렇게 봅니다. 고르면 채점하고, 틀린 문항은 따로 모아 다시 풀게 합니다.</p>
-      <ol class="marks" id="marks" aria-label="채점 결과"></ol>
-    </div>
-    <div class="sheet" id="sheet" aria-live="polite"></div>
-  </section>
+    <section id="class">
+      <h2>수업</h2>
+      <div class="lines" id="classes">
+        <div class="row" data-track="transfer"><h3>편입</h3><div><b>일반화학, 유기화학, 일반생물</b><p>주 1회 3시간. 이론 6개월, 단원별 문제풀이 3개월, 실전 모의고사 3개월로 1년을 채웁니다.</p></div><div class="trio" data-covers="gc1 oc1 gb1"></div></div>
+        <div class="row" data-track="school"><h3>내신</h3><div><b>통합과학, 화학</b><p>안법고·화성고 예비 고1 겨울특강 9주. 매주 테스트를 보고 성적분석서를 받습니다.</p></div><div class="trio" data-covers="is1"></div></div>
+        <div class="row" data-track="csat"><h3>수능</h3><div><b>통합과학, 화학</b><p>개념 완성 교재 다음에 문제풀이교재로 넘어갑니다. 반과 시간은 문의해 주세요.</p></div><div class="trio" data-covers="is2"></div></div>
+      </div>
+    </section>
 
-  <section class="class" id="class" aria-labelledby="class-title">
-    <h2 id="class-title">수업</h2>
-    <ul class="elements" id="elements">
-      <li><button type="button" aria-expanded="false"><b>Gc</b><i>편입</i><strong>일반화학</strong><span>통합이론 1·2권<br>17단원</span></button><template><div><h4>통합이론 1권</h4><ol start="1"><li>물질과 측정</li><li>원자, 분자, 이온</li><li>화학식, 화학 반응식, 몰</li><li>수용액에서의 반응들</li><li>양자론과 원자 구조</li><li>주기적 성질, 이온 결합과 주족 원소</li><li>공유결합과 분자구조</li><li>열역학: 화학에너지</li><li>화학평형</li><li>반응의 자발성, 엔트로피, 자유에너지</li></ol></div><div><h4>통합이론 2권</h4><ol start="11"><li>기체의 성질과 행동</li><li>액체, 고체, 상태변화</li><li>물리 평형</li><li>화학반응 속도론</li><li>전이원소와 배위화학</li><li>전기화학</li><li>수용액에서의 평형: 산과 염기</li></ol></div></template></li>
-      <li><button type="button" aria-expanded="false"><b>Oc</b><i>편입</i><strong>유기화학</strong><span>통합이론 1·2권<br>17단원</span></button><template><div><h4>통합이론 1권</h4><ol start="1"><li>유기화학에 대한 기본 개요</li><li>유기화합물의 특성</li><li>Alkane의 구조</li><li>Alkane과 Cycloalkane의 입체배열</li><li>Alkane의 제조 및 반응</li><li>입체화학</li><li>Alkene 및 Alkyne의 구조와 제조</li><li>Alkene 및 Alkyne의 반응</li><li>Alkyl Halide (할로젠화 알킬)</li><li>벤젠과 방향족 화합물</li></ol></div><div><h4>통합이론 2권</h4><ol start="11"><li>Alcohol, Phenol, Ether, Thiol과 황화물</li><li>Aldehyde와 Ketone</li><li>카복실산과 그 유도체</li><li>카보닐 알파 치환반응, 축합반응</li><li>아민</li><li>Pericyclic Reaction</li><li>분광학</li></ol></div></template></li>
-      <li><button type="button" aria-expanded="false"><b>Gb</b><i>편입</i><strong>일반생물</strong><span>통합이론<br>29단원</span></button><template><div><h4>세포와 물질대사</h4><ol start="1"><li>생명의 특성</li><li>고분자</li><li>세포</li><li>효소</li><li>광합성</li><li>세포호흡</li><li>세포분열</li></ol></div><div><h4>유전과 분자생물학</h4><ol start="8"><li>유전학</li><li>DNA 성질과 복제</li><li>RNA 전사 및 단백질 번역</li><li>유전자 발현 조절</li><li>유전공학</li><li>돌연변이</li><li>바이러스와 세균</li></ol></div><div><h4>동물생리</h4><ol start="15"><li>동물의 4조직</li><li>신경계</li><li>근육계</li><li>내분비계</li><li>순환계</li><li>호흡계</li><li>배설계</li><li>소화계</li><li>면역</li><li>생식계</li><li>발생</li></ol></div><div><h4>식물, 생태, 진화</h4><ol start="26"><li>식물</li><li>생태</li><li>진화</li><li>분류</li></ol></div></template></li>
-      <li><button type="button" aria-expanded="false"><b>Ch</b><i>내신</i><strong>화학</strong><span>개념 완성 이론교재<br>문제집 문제편·정답편</span></button><template><div><h4>화학 개념 완성</h4><ol start="1"><li>화학의 언어</li><li>물질의 구조와 성질</li><li>화학 평형</li><li>역동적인 화학 반응</li></ol></div></template></li>
-      <li><button type="button" aria-expanded="false"><b>Is</b><i>내신 · 수능</i><strong>통합과학</strong><span>개념 완성 이론교재<br>문제풀이교재 문제편·정답편</span></button><template><div><h4>통합과학 1</h4><ol start="1"><li>과학의 기초</li><li>물질과 규칙성</li><li>시스템과 상호작용</li></ol></div><div><h4>통합과학 2</h4><ol start="4"><li>변화와 다양성</li><li>환경과 에너지</li><li>과학과 미래 사회</li></ol></div></template></li>
-    </ul>
-    <div class="units" id="class-units" aria-live="polite" hidden></div>
-  </section>
+    <section id="books">
+      <h2>교재</h2>
+      <div class="lines" id="shelf"></div>
+    </section>
 
-  <a class="transfer" href="/transfer/">
-    <strong>2027 편입</strong>
-    <span>화학·생물로 지원할 수 있는 대학을 모두 정리했습니다</span>
-    <em>의대 · 치대 · 한의대 · 약대 · 한약대 · 수의대 · 일반학과</em>
-  </a>
+    <section id="week">
+      <h2>한 주</h2>
+      <p class="lead">테스트로 시작해 새 단원을 배우고, 낸 답안은 바로 채점합니다. 성적분석표에서 약한 단원을 찾아 틀린 문항만 다시 풉니다.</p>
+      <div class="flow" id="flow"></div>
+    </section>
 
-  <section class="ask" id="ask" aria-labelledby="ask-title">
-    <h2 id="ask-title">수강 문의</h2>
-    <a class="phone" href="tel:010-2842-1881">010-2842-1881</a>
-    <p>평일 10:00–22:00</p>
-  </section>
-</main>
+    <section id="tests" hidden>
+      <h2>시험지</h2>
+      <div class="pick" id="tests-pick" role="group" aria-label="반 고르기"></div>
+      <ol class="papers" id="tests-list"></ol>
+    </section>
 
-<footer class="foot">
-  <span>© 2026 ORTHODOX SCIENCE</span>
-  <a href="app/?to=admin">선생님</a>
-</footer>
+    <section id="transfer">
+      <a class="far" href="/transfer/"><span>2027 화학·생물 편입, 지원할 수 있는 대학 모두 보기</span><span aria-hidden="true">→</span></a>
+    </section>
 
-<script src="main.js" defer></script>
+    <footer class="foot"><span>© 2026 ORTHODOX SCIENCE</span><a href="app/?to=admin">선생님</a></footer>
+  </main>
+</div>
+<script type="module" src="main.js"></script>
 </body>
 </html>

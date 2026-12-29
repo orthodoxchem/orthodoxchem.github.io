@@ -8,7 +8,8 @@
   }
   /** 갈 수 있으면 옮겨 가고 true, 아니면 false. */
   async function enter(place) {
-    const path = PLACES[place] || PLACES.test;
+    const track = new URLSearchParams(location.search).get('track');                    // 첫 화면에서 고른 편입·내신·수능을 가져간다
+    const path = (PLACES[place] || PLACES.test) + (place === 'test' && /^(transfer|school|csat)$/.test(track) ? `?track=${track}` : '');
     if (!outside) { location.replace(path + location.hash); return true; }
     try {
       const {url} = await (await fetch('/connect.json', {cache: 'no-store'})).json();
