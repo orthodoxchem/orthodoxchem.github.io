@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>구글로 들어가기 | ORTHODOX SCIENCE</title>
+<link rel="stylesheet" href="../site.css">
+<style>main{min-height:70dvh;display:grid;place-content:center;justify-items:start;gap:26px;padding:0 var(--side)}h1{font-size:clamp(34px,6vw,64px);font-weight:900}#button{min-height:44px}</style>
+</head>
+<body>
+<header class="top"><a class="mark" href="../">ORTHODOX <span>SCIENCE</span></a></header>
+<main id="app"><h1>구글로 들어가기</h1><div id="button"></div><p id="note">구글 비밀번호는 구글에만 적습니다. 이 홈페이지에는 이름과 이메일만 옵니다.</p></main>
+<script>
+// 학생 화면의 주소는 켤 때마다 바뀌는데 구글은 정해 둔 주소에서만 로그인을 받는다. 그래서 로그인만 이 고정된 화면에서 하고 돌려보낸다.
+// 돌려보낼 곳은 주소창의 값이 아니라 우리가 올린 connect.json 에서만 읽는다.
+(async () => {
+  const nonce = location.hash.slice(1), note = document.querySelector('#note'), here = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  history.replaceState(null, '', location.pathname);
+  const stop = text => { note.textContent = text; };
+  try {
+    const {url, google: id} = await (await fetch('/connect.json', {cache: 'no-store'})).json(), back = here ? location.origin : url;
+    if (!/^[0-9a-f]{64}$/.test(nonce)) return location.replace('./');
+    if (!id || !(here || /^https:\/\/[a-z0-9.-]+$/.test(back))) return stop('지금은 구글 로그인이 닫혀 있습니다. 잠시 뒤에 다시 열어 주세요.');
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.onerror = () => stop('구글에 연결하지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.');
+    script.onload = () => {
+      google.accounts.id.initialize({client_id: id, nonce, callback: got => { stop('들어가는 중입니다'); location.replace(`${back}/test/#google/${got.credential}`); }});
+      google.accounts.id.renderButton(document.querySelector('#button'), {type: 'standard', theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'rectangular', width: 320, locale: 'ko'});
+    };
+    document.head.append(script);
+  } catch { stop('지금은 들어갈 수 없습니다. 잠시 뒤에 다시 열어 주세요.'); }
+})();
+</script>
+</body>
+</html>

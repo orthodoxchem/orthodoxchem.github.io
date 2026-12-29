@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>학습 리포트 | ORTHODOX SCIENCE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../report.css">
+<style>main{padding:clamp(20px,4vw,48px) var(--side) 80px}.wait{color:var(--faint)}.acts{max-width:760px;margin:36px auto 0;display:flex;gap:10px;flex-wrap:wrap}@media print{.top,.acts{display:none}main{padding:0}}</style>
+</head>
+<body>
+<header class="top"><a class="mark" href="https://oxchem.co.kr">ORTHODOX <span>SCIENCE</span></a></header>
+<main id="app"><p class="wait">리포트를 불러오는 중입니다</p></main>
+<div id="toasts" aria-live="polite"></div>
+<script src="../connect.js"></script>
+<script>
+if (OXCONNECT.outside) OXCONNECT.enter('parent').then(done => {
+  if (!done) document.querySelector('#app').innerHTML = '<h1>지금은 열 수 없습니다</h1><p style="margin-top:14px">선생님 컴퓨터가 꺼져 있습니다. 조금 뒤에 다시 열어 주세요. 받은 주소는 그대로 쓸 수 있습니다.</p>';
+}); else { const add = document.createElement('script'); add.type = 'module'; add.src = 'parent.js'; document.body.append(add); }
+</script>
+</body>
+</html>

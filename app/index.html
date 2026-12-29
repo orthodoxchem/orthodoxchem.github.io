@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>들어가는 중 | ORTHODOX SCIENCE</title>
+<link rel="stylesheet" href="../site.css">
+<style>main{min-height:70dvh;display:grid;place-content:center;justify-items:start;gap:18px;padding:0 var(--side)}h1{font-size:clamp(34px,6vw,64px);font-weight:900}</style>
+</head>
+<body>
+<header class="top"><a class="mark" href="../">ORTHODOX <span>SCIENCE</span></a></header>
+<main id="app"><h1>들어가는 중입니다</h1></main>
+<script src="../connect.js"></script>
+<script>
+const place = new URLSearchParams(location.search).get('to') || 'test';
+OXCONNECT.enter(place).then(done => {
+  if (done) return;
+  if (place === 'test' && location.hash.length < 2) return location.replace('/test/');          // 선생님 컴퓨터가 꺼져 있으면 지금까지 쓰던 시험 화면으로 간다
+  document.querySelector('#app').innerHTML = '<h1>지금은 닫혀 있습니다</h1><p>선생님 컴퓨터가 켜져 있을 때 열립니다. 잠시 뒤에 다시 열어 주세요.</p><a class="btn" href="/">처음 화면</a>';
+});
+</script>
+</body>
+</html>

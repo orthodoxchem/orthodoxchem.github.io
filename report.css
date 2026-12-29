@@ -1,0 +1,30 @@
+/* 한 달 리포트 한 장. 화면과 A4 인쇄가 같은 모양이다. */
+.rp { max-width: 760px; margin: 0 auto; }
+.rp header { border-bottom: 3px solid var(--ink); padding-bottom: 18px; }
+.rp header p { color: var(--soft); }
+.rp h1 { font-size: clamp(30px, 6vw, 46px); font-weight: 900; letter-spacing: -.05em; margin-top: 4px; }
+.rp h1 span { color: var(--red); white-space: nowrap; }
+.rp h2 { font-size: 20px; font-weight: 900; margin-bottom: 12px; }
+.rp section { padding: 26px 0 0; }
+.rp-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding: 22px 0; border-bottom: 1px solid var(--line); }
+.rp-top b { display: block; font-size: clamp(30px, 7vw, 48px); line-height: 1; font-weight: 900; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.rp-top span { display: block; margin-top: 8px; font-size: 14px; color: var(--soft); line-height: 1.4; }
+.rp-say p { white-space: pre-wrap; font-size: 18px; line-height: 1.75; }
+.rp table { width: 100%; border-collapse: collapse; margin-top: 10px; font-variant-numeric: tabular-nums; }
+.rp th { font-size: 13px; font-weight: 500; color: var(--soft); border-bottom: 1px solid var(--ink); }
+.rp th, .rp td { padding: 9px 8px; text-align: right; }
+/* 점수는 한 줄로 */
+.rp td.one, .rp th { white-space: nowrap; }
+.rp-rest { margin-top: 16px; color: var(--soft); font-size: 15px; }
+.rp td { border-bottom: 1px solid var(--line); }
+.rp th:first-child, .rp td:first-child { text-align: left; padding-left: 0; }
+.rp-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px 36px; }
+.rp-bars > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-content: start; }
+.rp-bars i { grid-column: 1 / -1; height: 9px; background: #ededed; border-radius: 0 4px 4px 0; overflow: hidden; }
+.rp-bars i::before { content: ""; display: block; height: 100%; width: var(--rate); background: var(--ink); }
+.rp-bars .weak i::before { background: var(--red); }
+.rp-bars small { grid-column: 1 / -1; color: var(--faint); font-size: 13px; }
+.rp-row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rp-row b { text-align: right; }
+.printonly { display: none; }
+@media print { .printonly { display: block; } @page { size: A4; margin: 14mm; } .rp { max-width: none; } .rp section { break-inside: avoid; padding-top: 18px; } .rp-top { padding: 16px 0; } }

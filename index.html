@@ -1,403 +1,96 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ORTHODOX SCIENCE | 탁원T</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Serif+KR:wght@300;400;500;600;700&family=Cormorant+Garamond:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-:root{
-  --bg:#0A0A0A;--bg2:#111;--card:#151515;--accent:#D4AF37;--accent-l:#E2C254;
-  --txt:#FFFFFF;--body:#D0D0D0;--mid:#A0A0A0;--sub:#777;--border:#222;--border2:#2A2A2A;
-}
-*{margin:0;padding:0;box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--txt);line-height:1.8;-webkit-font-smoothing:antialiased}
-::selection{background:rgba(212,175,55,0.25);color:#fff}
-
-/* NAV */
-nav{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(10,10,10,0.92);backdrop-filter:blur(16px);border-bottom:1px solid var(--border);transition:.3s}
-nav.scrolled{border-bottom-color:rgba(212,175,55,0.15);box-shadow:0 2px 40px rgba(0,0,0,0.5)}
-.nav-inner{max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;padding:16px 40px}
-.nav-left{display:flex;align-items:center;gap:16px;text-decoration:none}
-.nav-brand{font-family:'Noto Sans KR',sans-serif;font-size:18px;font-weight:700;color:var(--accent);letter-spacing:3px;white-space:nowrap}
-.nav-links{display:flex;gap:32px;list-style:none}
-.nav-links a{text-decoration:none;color:var(--sub);font-size:15px;font-weight:500;transition:color .3s}
-.nav-links a:hover{color:var(--accent)}
-
-/* HERO */
-.hero{min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:140px 40px 100px;position:relative;overflow:hidden}
-.hero-bg{position:absolute;inset:0;background:radial-gradient(ellipse 700px 500px at 50% 45%,rgba(212,175,55,0.04) 0%,transparent 65%)}
-.hero-content{position:relative;z-index:1;max-width:800px}
-.hero-emblem{margin:0 auto 48px}
-.hero h1{font-family:'Noto Serif KR','Playfair Display',serif;font-size:72px;font-weight:400;color:#fff;line-height:1.3;margin-bottom:32px;letter-spacing:0px}
-.hero-brand{font-family:'Cormorant Garamond',serif;font-size:28px;color:var(--accent);letter-spacing:6px;font-weight:500;display:inline-block;border:1px solid rgba(212,175,55,0.4);padding:14px 36px;margin-top:8px}
-.scroll-ind{position:absolute;bottom:36px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--sub);font-size:10px;letter-spacing:3px;animation:pulse 2.5s ease-in-out infinite}
-@keyframes pulse{0%,100%{opacity:.3}50%{opacity:.8}}
-.scroll-ind .line{width:1px;height:32px;background:linear-gradient(to bottom,var(--accent),transparent)}
-
-/* SECTIONS */
-section{padding:120px 40px}
-.container{max-width:1200px;margin:0 auto}
-.sec-hd{margin-bottom:60px}
-.sec-label{font-size:13px;letter-spacing:5px;color:var(--accent);text-transform:uppercase;margin-bottom:16px;font-weight:600}
-.sec-title{font-family:'Noto Sans KR',sans-serif;font-size:42px;font-weight:800;margin-bottom:18px;color:#fff;letter-spacing:-0.5px}
-.sec-desc{font-size:18px;color:var(--mid);max-width:560px;font-weight:300;line-height:1.9}
-.gold-line{width:48px;height:2px;background:var(--accent);margin-top:20px}
-
-/* LEARNING SYSTEM */
-.learning{background:var(--bg);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
-.learning-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:24px;max-width:900px;margin:0 auto}
-.lc{background:var(--card);border:1px solid var(--border2);border-radius:6px;padding:48px 36px;position:relative;overflow:hidden;transition:.3s;height:100%}
-.lc-link{text-decoration:none;display:block;cursor:pointer}
-.lc-link .lc:hover{border-color:var(--accent);transform:translateY(-4px)}
-.lc.pending{background:#0F0F0F;border-color:#1F1F1F;cursor:not-allowed}
-.lc-corner{position:absolute;top:0;right:0;width:80px;height:80px;background:linear-gradient(135deg,transparent 50%,var(--accent) 50%);opacity:.15}
-.lc.pending .lc-corner{background:linear-gradient(135deg,transparent 50%,#444 50%);opacity:.2}
-.lc-num{font-family:'Cormorant Garamond',serif;color:var(--accent);font-size:13px;letter-spacing:4px;margin-bottom:20px}
-.lc.pending .lc-num{color:var(--sub)}
-.lc h3{font-family:'Noto Sans KR',sans-serif;font-weight:800;font-size:28px;color:#fff;margin-bottom:16px;letter-spacing:-.3px}
-.lc.pending h3{color:var(--mid)}
-.lc p{color:var(--body);font-size:15px;line-height:1.8;margin-bottom:28px;font-weight:300}
-.lc.pending p{color:#888}
-.lc-cta{display:inline-flex;align-items:center;gap:10px;color:var(--accent);font-weight:600;font-size:14px;letter-spacing:1px}
-.lc-pending-tag{display:inline-flex;color:var(--sub);font-weight:600;font-size:14px;letter-spacing:1px;border:1px solid #333;padding:8px 18px;border-radius:20px}
-
-/* TRANSFER BANNER */
-.transfer-banner{padding:80px 40px 0;background:var(--bg)}
-.tb{display:flex;align-items:center;justify-content:space-between;gap:32px;max-width:900px;margin:0 auto;text-decoration:none;background:linear-gradient(120deg,#151515 0%,#1a1608 100%);border:1px solid rgba(212,175,55,.35);border-radius:6px;padding:40px 44px;transition:.3s;position:relative;overflow:hidden}
-.tb:hover{border-color:var(--accent);transform:translateY(-4px)}
-.tb .sec-label{margin-bottom:10px}
-.tb-title{font-size:26px;font-weight:800;color:#fff;letter-spacing:-.3px;margin-bottom:10px}
-.tb p{color:var(--body);font-size:15px;font-weight:300;line-height:1.8}
-.tb-cta{flex-shrink:0;color:#0A0A0A;background:var(--accent);font-weight:700;font-size:15px;padding:14px 26px;letter-spacing:.5px}
-@media(max-width:768px){.transfer-banner{padding:60px 24px 0}.tb{flex-direction:column;align-items:flex-start;padding:32px 26px}.tb-title{font-size:21px}}
-
-/* CURRICULUM */
-.cur-tabs{display:flex;gap:12px;margin-bottom:36px;flex-wrap:wrap}
-.cur-tab{padding:12px 28px;border:1px solid var(--border);color:var(--sub);font-size:16px;cursor:pointer;transition:.3s;background:transparent;font-family:inherit;font-weight:500}
-.cur-tab.active{border-color:var(--accent);color:var(--accent);background:rgba(212,175,55,0.06)}
-.cur-tab:hover{border-color:rgba(212,175,55,0.4);color:var(--body)}
-.cur-panel{display:none}
-.cur-panel.active{display:block}
-.cur-card{background:var(--card);border:1px solid var(--border);padding:48px 40px}
-.cur-card .badge{display:inline-block;padding:6px 18px;border:1px solid rgba(212,175,55,0.3);color:var(--accent);font-size:12px;letter-spacing:2px;margin-bottom:18px;font-weight:600}
-.cur-card h3{font-size:32px;font-weight:800;color:#fff;margin-bottom:30px;letter-spacing:-0.3px}
-.cur-textbook{display:flex;align-items:center;gap:18px;padding:22px 26px;background:var(--bg);border:1px solid var(--border2);border-radius:4px;margin-bottom:28px}
-.cur-textbook .b-icon{width:44px;height:56px;flex-shrink:0;border-radius:2px;display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;color:#fff;font-size:14px;font-weight:600;letter-spacing:1px}
-.cur-textbook.pending .b-icon{background:#1f1f1f;color:#555;border:1px solid var(--border2)}
-.cur-textbook .tb-info{flex:1}
-.cur-textbook .tb-label{font-size:11px;letter-spacing:2px;color:var(--sub);font-weight:600;margin-bottom:4px}
-.cur-textbook .tb-name{font-size:16px;color:var(--body);font-weight:600}
-.cur-textbook.pending .tb-name{color:var(--sub)}
-.cur-detail{padding:40px 0 0;border-top:1px solid var(--border);color:var(--mid);font-size:15px;line-height:1.9}
-.cur-detail .label{font-size:11px;letter-spacing:2px;color:var(--accent);font-weight:600;margin-bottom:12px}
-
-/* CONTACT */
-.contact{background:var(--bg2);text-align:center;border-top:1px solid var(--border);position:relative;overflow:hidden}
-.contact::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 600px 300px at 50% 70%,rgba(212,175,55,0.03) 0%,transparent 70%)}
-.contact .sec-hd{text-align:center}
-.contact .sec-desc{margin-left:auto;margin-right:auto}
-.contact-methods{display:flex;gap:32px;justify-content:center;flex-wrap:wrap;position:relative;z-index:1}
-.contact-card{background:rgba(212,175,55,0.04);border:1px solid rgba(212,175,55,0.15);padding:40px 52px;min-width:260px;transition:.4s;cursor:pointer}
-.contact-card:hover{background:rgba(212,175,55,0.08);border-color:rgba(212,175,55,0.35);transform:translateY(-3px)}
-.contact-card .icon{font-size:28px;margin-bottom:18px}
-.contact-card h4{color:#fff;font-size:18px;font-weight:700;margin-bottom:8px}
-.contact-card p{color:var(--mid);font-size:16px;font-weight:400}
-.contact-card .contact-val{color:#fff;font-size:20px;font-weight:700;margin-top:8px}
-
-/* FOOTER */
-footer{background:var(--bg);padding:48px 40px;text-align:center;border-top:1px solid var(--border)}
-.footer-logo{font-size:14px;color:rgba(212,175,55,0.35);letter-spacing:5px;margin-bottom:12px;font-weight:600}
-footer p{font-size:13px;color:rgba(255,255,255,0.2)}
-
-/* MOBILE */
-@media(max-width:768px){
-  .nav-links{display:none}
-  .nav-brand{font-size:13px;letter-spacing:2px}
-  .hero h1{font-size:38px}
-  .hero-brand{font-size:18px;letter-spacing:4px;padding:10px 22px}
-  .sec-title{font-size:30px}
-  .cur-card{padding:32px 24px}
-  .cur-card h3{font-size:24px}
-  .cur-textbook{padding:18px 20px;gap:14px}
-  section{padding:80px 24px}
-  .nav-inner{padding:14px 16px;gap:8px}
-  .contact-card{padding:32px 36px;min-width:auto;flex:1}
-  .learning-cards{grid-template-columns:1fr}
-  .lc{padding:36px 28px}
-}
-@media(max-width:380px){
-  .nav-brand{font-size:11px;letter-spacing:1.5px}
-}
-
-/* ANIM */
-@keyframes fadeUp{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:translateY(0)}}
-.hero-content>*{animation:fadeUp .8s ease-out both}
-.hero-emblem{animation-delay:0s}
-.hero h1{animation-delay:.2s}
-.hero-brand{animation-delay:.3s}
-</style>
+<meta name="description" content="편입·고등 과학 ORTHODOX SCIENCE. 홈페이지에서 시험을 보고, 바로 채점하고, 틀린 문항을 다시 풉니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="main.css">
 </head>
 <body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
 
-<!-- NAV -->
-<nav id="nav">
-<div class="nav-inner">
-  <a href="#" class="nav-left">
-    <svg viewBox="0 0 38 42" width="38" height="42">
-      <rect x="2" y="2" width="34" height="38" rx="2" fill="none" stroke="#D4AF37" stroke-width="1"/>
-      <rect x="4" y="4" width="30" height="34" rx="1" fill="none" stroke="#D4AF37" stroke-width="0.3" opacity="0.25"/>
-      <text x="8" y="12" font-family="Georgia,serif" font-size="7" fill="#D4AF37" opacity="0.5">79</text>
-      <text x="19" y="28" text-anchor="middle" font-family="Georgia,serif" font-size="18" fill="#D4AF37" font-weight="400">Ox</text>
-      <text x="19" y="36" text-anchor="middle" font-family="Georgia,serif" font-size="4.5" fill="#D4AF37" letter-spacing="1.5" opacity="0.5">ORTHODOX</text>
-    </svg>
-    <span class="nav-brand">ORTHODOX SCIENCE</span>
+<header class="top">
+  <a class="mark" href="/" aria-label="ORTHODOX SCIENCE 처음 화면">ORTHODOX <span>SCIENCE</span></a>
+  <nav aria-label="주 메뉴">
+    <a href="#tests" id="to-tests" hidden>시험지</a>
+    <a href="#try">맛보기 시험</a>
+    <a href="#class">수업</a>
+    <a href="/transfer/">편입 정보</a>
+    <a href="#ask">문의</a>
+  </nav>
+  <a class="btn main" href="app/">시험 보기</a>
+</header>
+
+<main id="main">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-text">
+      <h1 id="hero-title">합격을 위한<br>최적의 촉매</h1>
+      <p>넘어야 할 벽을 낮추는 과학 수업, 탁원T</p>
+    </div>
+    <figure class="curve" id="curve">
+      <svg role="img" aria-label="활성화 에너지 그래프. 혼자 넘는 길보다 오소독스와 함께 넘는 길의 봉우리가 낮습니다."></svg>
+    </figure>
+  </section>
+
+  <nav class="rows" aria-label="바로가기">
+    <a href="app/"><b>시험 보기</b><span>화면에서 풀고, 내면 바로 채점됩니다</span></a>
+    <a href="app/#homework" data-live hidden><b>과제 내기</b><span>푼 종이를 찍어 올리면 끝</span></a>
+    <a href="app/#wrong" data-live hidden><b>틀린 문항 다시 풀기</b><span>두 번 이어서 맞히면 정복</span></a>
+    <a href="app/#growth" data-live hidden><b>성적 보기</b><span>점수, 단원별 정답률, 전체 해설</span></a>
+    <a href="/transfer/"><b>편입 정보</b><span>2027학년도 화학·생물 지원 가능 대학</span></a>
+    <a href="#ask"><b>수강 문의</b><span>평일 10:00–22:00</span></a>
+  </nav>
+
+  <section class="tests" id="tests" aria-labelledby="tests-title" hidden>
+    <h2 id="tests-title">시험지</h2>
+    <div class="pick" id="tests-pick" role="group" aria-label="반 고르기"></div>
+    <ol class="papers" id="tests-list"></ol>
+  </section>
+
+  <section class="try" id="try" aria-labelledby="try-title">
+    <div class="try-text">
+      <h2 id="try-title">세 문항만<br>풀어 보세요</h2>
+      <p>실제 시험도 이렇게 봅니다. 고르면 채점하고, 틀린 문항은 따로 모아 다시 풀게 합니다.</p>
+      <ol class="marks" id="marks" aria-label="채점 결과"></ol>
+    </div>
+    <div class="sheet" id="sheet" aria-live="polite"></div>
+  </section>
+
+  <section class="class" id="class" aria-labelledby="class-title">
+    <h2 id="class-title">수업</h2>
+    <ul class="elements" id="elements">
+      <li><button type="button" aria-expanded="false"><b>Gc</b><i>편입</i><strong>일반화학</strong><span>통합이론 1·2권<br>17단원</span></button><template><div><h4>통합이론 1권</h4><ol start="1"><li>물질과 측정</li><li>원자, 분자, 이온</li><li>화학식, 화학 반응식, 몰</li><li>수용액에서의 반응들</li><li>양자론과 원자 구조</li><li>주기적 성질, 이온 결합과 주족 원소</li><li>공유결합과 분자구조</li><li>열역학: 화학에너지</li><li>화학평형</li><li>반응의 자발성, 엔트로피, 자유에너지</li></ol></div><div><h4>통합이론 2권</h4><ol start="11"><li>기체의 성질과 행동</li><li>액체, 고체, 상태변화</li><li>물리 평형</li><li>화학반응 속도론</li><li>전이원소와 배위화학</li><li>전기화학</li><li>수용액에서의 평형: 산과 염기</li></ol></div></template></li>
+      <li><button type="button" aria-expanded="false"><b>Oc</b><i>편입</i><strong>유기화학</strong><span>통합이론 1·2권<br>17단원</span></button><template><div><h4>통합이론 1권</h4><ol start="1"><li>유기화학에 대한 기본 개요</li><li>유기화합물의 특성</li><li>Alkane의 구조</li><li>Alkane과 Cycloalkane의 입체배열</li><li>Alkane의 제조 및 반응</li><li>입체화학</li><li>Alkene 및 Alkyne의 구조와 제조</li><li>Alkene 및 Alkyne의 반응</li><li>Alkyl Halide (할로젠화 알킬)</li><li>벤젠과 방향족 화합물</li></ol></div><div><h4>통합이론 2권</h4><ol start="11"><li>Alcohol, Phenol, Ether, Thiol과 황화물</li><li>Aldehyde와 Ketone</li><li>카복실산과 그 유도체</li><li>카보닐 알파 치환반응, 축합반응</li><li>아민</li><li>Pericyclic Reaction</li><li>분광학</li></ol></div></template></li>
+      <li><button type="button" aria-expanded="false"><b>Gb</b><i>편입</i><strong>일반생물</strong><span>통합이론<br>29단원</span></button><template><div><h4>세포와 물질대사</h4><ol start="1"><li>생명의 특성</li><li>고분자</li><li>세포</li><li>효소</li><li>광합성</li><li>세포호흡</li><li>세포분열</li></ol></div><div><h4>유전과 분자생물학</h4><ol start="8"><li>유전학</li><li>DNA 성질과 복제</li><li>RNA 전사 및 단백질 번역</li><li>유전자 발현 조절</li><li>유전공학</li><li>돌연변이</li><li>바이러스와 세균</li></ol></div><div><h4>동물생리</h4><ol start="15"><li>동물의 4조직</li><li>신경계</li><li>근육계</li><li>내분비계</li><li>순환계</li><li>호흡계</li><li>배설계</li><li>소화계</li><li>면역</li><li>생식계</li><li>발생</li></ol></div><div><h4>식물, 생태, 진화</h4><ol start="26"><li>식물</li><li>생태</li><li>진화</li><li>분류</li></ol></div></template></li>
+      <li><button type="button" aria-expanded="false"><b>Ch</b><i>내신</i><strong>화학</strong><span>개념 완성 이론교재<br>문제집 문제편·정답편</span></button><template><div><h4>화학 개념 완성</h4><ol start="1"><li>화학의 언어</li><li>물질의 구조와 성질</li><li>화학 평형</li><li>역동적인 화학 반응</li></ol></div></template></li>
+      <li><button type="button" aria-expanded="false"><b>Is</b><i>내신 · 수능</i><strong>통합과학</strong><span>개념 완성 이론교재<br>문제풀이교재 문제편·정답편</span></button><template><div><h4>통합과학 1</h4><ol start="1"><li>과학의 기초</li><li>물질과 규칙성</li><li>시스템과 상호작용</li></ol></div><div><h4>통합과학 2</h4><ol start="4"><li>변화와 다양성</li><li>환경과 에너지</li><li>과학과 미래 사회</li></ol></div></template></li>
+    </ul>
+    <div class="units" id="class-units" aria-live="polite" hidden></div>
+  </section>
+
+  <a class="transfer" href="/transfer/">
+    <strong>2027 편입</strong>
+    <span>화학·생물로 지원할 수 있는 대학을 모두 정리했습니다</span>
+    <em>의대 · 치대 · 한의대 · 약대 · 한약대 · 수의대 · 일반학과</em>
   </a>
-  <ul class="nav-links">
-    <li><a href="#learning">학습 시스템</a></li>
-    <li><a href="/transfer/">편입 정보</a></li>
-    <li><a href="#class">수업 안내</a></li>
-    <li><a href="#contact">수강 문의</a></li>
-  </ul>
-</div>
-</nav>
 
-<!-- HERO -->
-<section class="hero">
-<div class="hero-bg"></div>
-<div class="hero-content">
-  <div class="hero-emblem">
-    <svg viewBox="0 0 130 150" width="130" height="150">
-      <rect x="5" y="5" width="120" height="140" rx="3" fill="none" stroke="#D4AF37" stroke-width="1.2"/>
-      <rect x="9" y="9" width="112" height="132" rx="2" fill="none" stroke="#D4AF37" stroke-width="0.4" opacity="0.2"/>
-      <text x="20" y="30" font-family="Georgia,serif" font-size="14" fill="#D4AF37" opacity="0.5">79</text>
-      <text x="65" y="95" text-anchor="middle" font-family="Georgia,serif" font-size="60" fill="#D4AF37" font-weight="400">Ox</text>
-      <text x="65" y="115" text-anchor="middle" font-family="Georgia,serif" font-size="10" fill="#D4AF37" letter-spacing="3" opacity="0.7">ORTHODOX</text>
-      <text x="65" y="130" text-anchor="middle" font-family="Georgia,serif" font-size="8" fill="#D4AF37" letter-spacing="2" opacity="0.45">SCIENCE</text>
-    </svg>
-  </div>
-  <h1>합격을 위한 최적의 촉매</h1>
-  <span class="hero-brand">ORTHODOX SCIENCE</span>
-</div>
-<div class="scroll-ind">
-  <span>SCROLL</span>
-  <div class="line"></div>
-</div>
-</section>
+  <section class="ask" id="ask" aria-labelledby="ask-title">
+    <h2 id="ask-title">수강 문의</h2>
+    <a class="phone" href="tel:010-2842-1881">010-2842-1881</a>
+    <p>평일 10:00–22:00</p>
+  </section>
+</main>
 
-<!-- LEARNING SYSTEM -->
-<section id="learning" class="learning">
-<div class="container">
-  <div class="sec-hd" style="text-align:center">
-    <div class="sec-label">LEARNING SYSTEM</div>
-    <div class="sec-title">ORTHODOX 학습 시스템</div>
-    <div class="gold-line" style="margin:20px auto 0"></div>
-  </div>
-  <div class="learning-cards">
-    <a class="lc-link" href="/test">
-      <div class="lc">
-        <div class="lc-corner"></div>
-        <div class="lc-num">01 · GRADE REPORT</div>
-        <h3>성적분석</h3>
-        <p>주간평가 결과를 13가지 항목으로 분석합니다.<br>누적 점수 추이, 파트별 정답률, 반복 약점, 학습 우선순위, 오답노트, 전체 해설까지.</p>
-        <div class="lc-cta">입장하기 <span style="font-size:18px">→</span></div>
-      </div>
-    </a>
-    <div class="lc pending">
-      <div class="lc-corner"></div>
-      <div class="lc-num">02 · QUESTION BANK</div>
-      <h3>문제은행</h3>
-      <p>단원별 · 난이도별 · 개념별로 정리된 문제 풀이 시스템.<br>개인 풀이 이력과 약점 분석까지 한 곳에서.</p>
-      <div class="lc-pending-tag">준비 중</div>
-    </div>
-  </div>
-</div>
-</section>
-
-<!-- 편입 정보 배너 (2027 화학·생물 편입 총정리 → /transfer/) -->
-<section class="transfer-banner">
-  <a class="tb" href="/transfer/">
-    <div>
-      <div class="sec-label">TRANSFER 2027</div>
-      <div class="tb-title">화학·생물 편입 지원 가능 대학 총정리</div>
-      <p>의대·치대·한의대·약대·한약대·수의대·일반학과 — 원서접수, 필기시험, 경쟁률, 선수과목, 공인영어 기준을 학교별로 확인하세요.</p>
-    </div>
-    <div class="tb-cta">바로 보기 →</div>
-  </a>
-</section>
-
-<!-- 수업 안내 (커리큘럼 + 교재 통합) -->
-<section id="class">
-<div class="container">
-  <div class="sec-hd">
-    <div class="sec-label">CLASS</div>
-    <div class="sec-title">수업 안내</div>
-    <div class="gold-line"></div>
-    <div class="sec-desc">목표와 수준에 맞춘 체계적인 커리큘럼과 ORTHODOX 교재를 제공합니다.</div>
-  </div>
-
-  <div class="cur-tabs">
-    <button class="cur-tab active" onclick="switchTab(0)">일반화학</button>
-    <button class="cur-tab" onclick="switchTab(1)">일반생물</button>
-    <button class="cur-tab" onclick="switchTab(2)">유기화학</button>
-    <button class="cur-tab" onclick="switchTab(3)">화학1</button>
-    <button class="cur-tab" onclick="switchTab(4)">통합과학</button>
-  </div>
-
-  <!-- 탭 1: 일반화학 -->
-  <div class="cur-panel active">
-    <div class="cur-card">
-      <span class="badge">GENERAL CHEMISTRY</span>
-      <h3>일반화학</h3>
-      <div class="cur-textbook">
-        <div class="b-icon" style="background:linear-gradient(160deg,#1a3a25,#2a5a3a)">Ox</div>
-        <div class="tb-info">
-          <div class="tb-label">TEXTBOOK</div>
-          <div class="tb-name">탁쌤의 오소독스 일반화학</div>
-        </div>
-      </div>
-      <div class="cur-detail">
-        <div class="label">CURRICULUM</div>
-        커리큘럼 상세 내용은 곧 업데이트됩니다.
-      </div>
-    </div>
-  </div>
-
-  <!-- 탭 2: 일반생물 -->
-  <div class="cur-panel">
-    <div class="cur-card">
-      <span class="badge">GENERAL BIOLOGY</span>
-      <h3>일반생물</h3>
-      <div class="cur-textbook pending">
-        <div class="b-icon">Ox</div>
-        <div class="tb-info">
-          <div class="tb-label">TEXTBOOK</div>
-          <div class="tb-name">교재 준비 중</div>
-        </div>
-      </div>
-      <div class="cur-detail">
-        <div class="label">CURRICULUM</div>
-        커리큘럼 상세 내용은 곧 업데이트됩니다.
-      </div>
-    </div>
-  </div>
-
-  <!-- 탭 3: 유기화학 -->
-  <div class="cur-panel">
-    <div class="cur-card">
-      <span class="badge">ORGANIC CHEMISTRY</span>
-      <h3>유기화학</h3>
-      <div class="cur-textbook">
-        <div class="b-icon" style="background:linear-gradient(160deg,#2a1525,#45253a)">Ox</div>
-        <div class="tb-info">
-          <div class="tb-label">TEXTBOOK</div>
-          <div class="tb-name">탁쌤의 오소독스 유기화학</div>
-        </div>
-      </div>
-      <div class="cur-detail">
-        <div class="label">CURRICULUM</div>
-        커리큘럼 상세 내용은 곧 업데이트됩니다.
-      </div>
-    </div>
-  </div>
-
-  <!-- 탭 4: 화학1 -->
-  <div class="cur-panel">
-    <div class="cur-card">
-      <span class="badge">CHEMISTRY 1</span>
-      <h3>화학1</h3>
-      <div class="cur-textbook">
-        <div class="b-icon" style="background:linear-gradient(160deg,#1a2540,#253660)">Ox</div>
-        <div class="tb-info">
-          <div class="tb-label">TEXTBOOK</div>
-          <div class="tb-name">탁쌤의 오소독스 화학1</div>
-        </div>
-      </div>
-      <div class="cur-detail">
-        <div class="label">CURRICULUM</div>
-        커리큘럼 상세 내용은 곧 업데이트됩니다.
-      </div>
-    </div>
-  </div>
-
-  <!-- 탭 5: 통합과학 -->
-  <div class="cur-panel">
-    <div class="cur-card">
-      <span class="badge">INTEGRATED SCIENCE</span>
-      <h3>통합과학</h3>
-      <div class="cur-textbook pending">
-        <div class="b-icon">Ox</div>
-        <div class="tb-info">
-          <div class="tb-label">TEXTBOOK</div>
-          <div class="tb-name">교재 준비 중</div>
-        </div>
-      </div>
-      <div class="cur-detail">
-        <div class="label">CURRICULUM</div>
-        커리큘럼 상세 내용은 곧 업데이트됩니다.
-      </div>
-    </div>
-  </div>
-
-</div>
-</section>
-
-<!-- CONTACT -->
-<section id="contact" class="contact">
-<div class="container">
-  <div class="sec-hd">
-    <div class="sec-label">CONTACT</div>
-    <div class="sec-title">수강 문의</div>
-    <div class="gold-line"></div>
-    <div class="sec-desc">수업 상담 및 문의는 아래 연락처로 부탁드립니다.</div>
-  </div>
-  <div class="contact-methods">
-    <div class="contact-card" onclick="location.href='tel:01028421881'">
-      <div class="icon">📞</div>
-      <h4>전화 문의</h4>
-      <p>평일 10:00 – 22:00</p>
-      <div class="contact-val">010-2842-1881</div>
-    </div>
-  </div>
-</div>
-</section>
-
-<!-- FOOTER -->
-<footer>
-<div class="footer-logo">ORTHODOX SCIENCE</div>
-<p>© 2026 ORTHODOX SCIENCE. All rights reserved.</p>
+<footer class="foot">
+  <span>© 2026 ORTHODOX SCIENCE</span>
+  <a href="app/?to=admin">선생님</a>
 </footer>
 
-<script>
-window.addEventListener('scroll',()=>{
-  document.getElementById('nav').classList.toggle('scrolled',window.scrollY>50);
-});
-function switchTab(i){
-  document.querySelectorAll('.cur-tab').forEach((t,n)=>t.classList.toggle('active',n===i));
-  document.querySelectorAll('.cur-panel').forEach((p,n)=>p.classList.toggle('active',n===i));
-}
-const obs=new IntersectionObserver(es=>{
-  es.forEach(e=>{
-    if(e.isIntersecting){
-      e.target.style.opacity='1';
-      e.target.style.transform='translateY(0)';
-    }
-  });
-},{threshold:0.12});
-document.querySelectorAll('.contact-card,.cur-card,.lc').forEach(el=>{
-  el.style.opacity='0';
-  el.style.transform='translateY(20px)';
-  el.style.transition='opacity .6s ease,transform .6s ease';
-  obs.observe(el);
-});
-document.querySelectorAll('a[href^="#"]').forEach(a=>{
-  a.addEventListener('click',e=>{
-    const t=document.querySelector(a.getAttribute('href'));
-    if(t){e.preventDefault();t.scrollIntoView({behavior:'smooth'});}
-  });
-});
-</script>
-
+<script src="main.js" defer></script>
 </body>
 </html>
