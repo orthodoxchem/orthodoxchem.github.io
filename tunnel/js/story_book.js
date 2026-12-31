@@ -69,26 +69,7 @@ export function script(t) {
     S.ride='palm';pal.mood='surprised';
     yield* say(null,'터널로 들어섰다. 검게 변한 유리에 손바닥이 하나 더 있다. 내 손은 무릎 위에 있는데.');
     yield* say(1,'겨울아, 고개 숙여!','fear');
-    S.lock=true;
-    const soundClock=()=>t.safe(t.mods().audio,'impactTime');
-    if(!auto){snd('railbrake');let brake=0;while(brake<.65){yield;brake=Math.max(brake+(S.cineDt||S.dt),(soundClock()??-.65)+.65);}}
-    S.ride='impact';pal.mood='fear';ev('sit',{id:'quake'});
-    // 입력을 막은 충돌 연출은 물리 프레임 상한과 분리한다.
-    // 창문 → 바닥 → 멎는 차체 순으로 시야를 잃었다 되찾는다.
-    let elapsed=0;
-    function* until(end){while(!auto&&elapsed<end){yield;elapsed=Math.max(elapsed+(S.cineDt||S.dt),soundClock()??0);}}
-    yield* until(1.35); U('fade',.57,.32);
-    yield* until(2.22); U('fade',.14,.23);
-    yield* until(3.14); U('fade',1,.26);
-    yield* until(4.51);
-    S.ride=null;S.power=.055;S.eye=-.79;view.pitch=-.71;pal.pose='crouch';pal.talk=0;
-    S.blur=true;U('fade',.64,.55);
-    yield* until(5.72);api.shake?.(.52);U('fade',.94,.24);
-    yield* until(6.37);view.pitch=-.55;U('fade',.54,.72);
-    yield* until(7.34);api.shake?.(.34);U('fade',1,.21);
-    yield* until(8.04);view.pitch=-.45;
-    U('fade',0,1.04);
-    yield* animate(1.58,v=>{view.pitch=-.45+.36*v;S.power=.055+.097*v;});S.lock=false;
+    yield* crash(t);
     yield* lines('…한쪽 귀가 안 들린다. 입 안에서 모래가 씹힌다. 눈앞에 누가 있다.',
       [1,'겨울아. …야. 나 봐. 제발.','sorrow']);
     F.firstVoice=yield* choose('waking','목구멍에서 바람만 샌다.',['리안의 손가락을 쥔다','바닥을 세 번 두드린다']);
@@ -433,4 +414,29 @@ export function script(t) {
     yield* lines('스피커로 쇠걸쇠가 잠기는 소리가 난다.',['도윤 · 5호차','홍리안한테는 자리 있다고 해. …근데 저쪽에 민서도 있냐?']);
   }
   return {intro,q1,q2,q3,q4,radio,...coachScenes(t),...evacuation(t,STORY_NOTES,knock)};
+}
+
+// 두 이야기의 충돌음과 시야 상실 타이밍은 동일하다.
+export function* crash(t){
+  const {S,snd,auto,pal,ev,view,U,api,animate}=t;
+    S.lock=true;
+    const soundClock=()=>t.safe(t.mods().audio,'impactTime');
+    if(!auto){snd('railbrake');let brake=0;while(brake<.65){yield;brake=Math.max(brake+(S.cineDt||S.dt),(soundClock()??-.65)+.65);}}
+    S.ride='impact';pal.mood='fear';ev('sit',{id:'quake'});
+    // 입력을 막은 충돌 연출은 물리 프레임 상한과 분리한다.
+    // 창문 → 바닥 → 멎는 차체 순으로 시야를 잃었다 되찾는다.
+    let elapsed=0;
+    function* until(end){while(!auto&&elapsed<end){yield;elapsed=Math.max(elapsed+(S.cineDt||S.dt),soundClock()??0);}}
+    yield* until(1.35); U('fade',.57,.32);
+    yield* until(2.22); U('fade',.14,.23);
+    yield* until(3.14); U('fade',1,.26);
+    yield* until(4.51);
+    S.ride=null;S.power=.055;S.eye=-.79;view.pitch=-.71;pal.pose='crouch';pal.talk=0;
+    S.blur=true;U('fade',.64,.55);
+    yield* until(5.72);api.shake?.(.52);U('fade',.94,.24);
+    yield* until(6.37);view.pitch=-.55;U('fade',.54,.72);
+    yield* until(7.34);api.shake?.(.34);U('fade',1,.21);
+    yield* until(8.04);view.pitch=-.45;
+    U('fade',0,1.04);
+    yield* animate(1.58,v=>{view.pitch=-.45+.36*v;S.power=.055+.097*v;});S.lock=false;
 }

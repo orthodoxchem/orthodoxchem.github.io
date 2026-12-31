@@ -24,7 +24,7 @@ export function makeGuide({tale,ui,root,onReach}){
     }else if(tale.goal.act==='pal')tale.pal();
     else {if(tale.hud.hot?.key==='E')onReach?.();tale.interact();}
   });
-  const place=g=>mapLocation(sim,g.x,g.y);
+  const place=g=>g.place||mapLocation(sim,g.x,g.y);
   // 중간에 막힌 경로는 제외한다. 좁은 문에서 몸을 돌릴 때 첫 타일의 중심을 이용한다.
   function plan(g){
     const me=sim.me,id=[g.id,g.x|0,g.y|0,me.x|0,me.y|0].join('/');
@@ -75,13 +75,17 @@ export function makeGuide({tale,ui,root,onReach}){
       el.hidden=true;h.nav=null;cancel();stamp='';return;
     }
     if(target&&target!==g)cancel();
-    const touch=root.classList.contains('is-touch');
+    const touch=root.classList.contains('is-touch'),four=h.four;
     if(g.act==='dial'){
       el.hidden=true;cancel();
-      h.nav={title:g.label,place:place(g),range:tale.S.dial?.care?'응급처치':'장비 조절',help:touch?'좌우로 끌어 맞춘 뒤 조사로 고정':h.quest?.text||'A·D 조절  ·  R 미세 조절  ·  E 고정'};
+      const d=tale.S.dial, range=d?.kind==='hatch'?'지레':d?.care?'응급처치':'장비 조절';
+      const help=four?(touch?'좌우로 끌고 확인':'A·D / ← → 조절 · E 확정'):
+        touch?'좌우로 끌어 맞춘 뒤 조사로 고정':h.quest?.text||'A·D 조절  ·  R 미세 조절  ·  E 고정';
+      h.nav={title:g.label,reason:g.reason||range,place:place(g),range,help};
       return;
     }
-    const here=near(),walking=!!target&&!here,sit=here&&low(g),k=sit?'C':here?h.hot?.key||'E':'G';
+    const here=near(),walking=!!target&&!here,sit=here&&low(g);
+    const k=!here?'G':sit?'C':g.act==='pal'?'R':h.hot?.key||'E';
     if(!here)plan(g);
     const point=here?g.face||[g.x,g.y]:waypoint();
     const pathHint=here?'':direction(point);
@@ -107,8 +111,15 @@ export function makeGuide({tale,ui,root,onReach}){
     else if(g.low)help=touch?'도착하면 동작 → 앉기':'도착하면 C로 앉아 조사';
     else if(g.act==='float')help=touch?'도착하면 부양하기':'도착하면 Space로 부양';
     else if(g.act==='pal')help=touch?'도착하면 리안에게 부탁':'도착하면 R로 리안에게 부탁';
+    if(four){
+      if(walking)help=touch?'다시 눌러 멈추기':'G로 멈추기';
+      else if(!here)help=path?(touch?'목표 버튼으로 이동':'G로 이동'):pathHint;
+      else if(sit)help=touch?'앉기 누르기':'C로 앉기';
+      else if(k==='R'){action='리안에게 부탁하기';help=touch?'지원 누르기':'R 한 번 · 리안에게 부탁';}
+      else if(k==='E')help=touch?'사용 누르기':'E 누르기';
+    }
     const range=here?'도착':distance()||'경로 확인';
-    h.nav={id:g.id,title:g.label,place:place(g),range,help,near:here,key:k,walking,arrow,path:here?null:path};
+    h.nav={id:g.id,title:g.label,reason:g.reason,place:place(g),range,help,near:here,key:k,walking,arrow,path:here?null:path};
     el.hidden=false;
     if(key.textContent!==k)key.textContent=k;
     if(text.textContent!==action)text.textContent=action;

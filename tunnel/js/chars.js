@@ -488,7 +488,52 @@ export async function createChars(engine, sim, opts = {}) {
       curl(q,side,.64*w,.72*w,.58*w,.38*w);
     }
   }
-  function animateNpc(c, e, dt, time, prep,ctx) {
+  // 5호차 문 앞. 손잡이 좌표는 타일 단위이므로 각자의 VRM 크기에 맞춰 변환한다.
+  function braceProp(c,e,time){
+    const md=c.model,q=P.q,k=1/c.scale;
+    const cart=e.grip==='cart';
+    if(c.phone)c.phone.visible=false;
+    if(cart){
+      // 무릎을 조금 굽혀 손잡이에 체중을 싣고 양발은 바닥에 둔다.
+      const drop=(.181+.231*c.wCrouch)*k;
+      setWorldRot(q,BI.hips,0,0,0,1);
+      P.hips[0]=0;P.hips[1]=1-drop/md.hipsHeight;P.hips[2]=-.07*k/md.hipsHeight;
+      for(const leg of [sLegL,sLegR]){
+        const sg=leg===sLegL?1:-1,[u,l,f]=leg,dx=sg*.053*k,dz=(.07+.128*sg)*k;
+        const A=md.boneLen[u],B=md.boneLen[l],dy=md.restPos[f*3+1]-md.restPos[u*3+1]+drop;
+        const d=Math.hypot(dy,dz),along=(A*A-dx*dx-B*B+d*d)/(2*d);
+        const bend=Math.sqrt(Math.max(0,A*A-dx*dx-along*along));
+        const y=(dy*along+dz*bend)/d,z=(dz*along-dy*bend)/d;
+        aimBone(q,u,md.restDir.subarray(3*u),dx,y,z);
+        aimBone(q,l,md.restDir.subarray(3*l),0,dy-y,dz-z);
+        setWorldRot(q,f,0,.048*sg,0,.99885);
+      }
+      rotX(q,BI.spine,.18);rotX(q,BI.chest,.083);rotX(q,BI.head,-.107);
+    }else{
+      rotX(q,BI.spine,.077);rotX(q,BI.head,-.067);
+    }
+    for(const side of ['left','right']){
+      const right=side==='right',sg=right?-1:1;
+      for(const finger of FING[side])for(const j of finger)mixTo(q,j,0,0,0,1,1);
+      if(cart){
+        // 손목보다 약간 앞·아래에 손잡이가 오도록 손가락을 감싼다.
+        ikArm(P,md,side,sg*.28*k,(1.163+.15*(e.gripLift||0))*k,.328*k,sg*.62,-1,-.67,1);
+        handQuat(careHand,right,0,-.21,1,0,-1,-.21);
+        curl(q,side,.85,1.04,.64,.49);
+      }else if(!right){
+        const tremor=.009*Math.sin(time*17);
+        ikArm(P,md,side,.142*k,(1.842+tremor)*k,.517*k,.74,-1,-.55,1);
+        handQuat(careHand,false,.08,.94,.36,-.09,-.13,1);
+        for(let i=0;i<4;i++)rotY(q,FING.left[i][0],(i-1.5)*.086);
+      }else{
+        ikArm(P,md,side,-.19*k,1.43*k,.345*k,-.88,-1,-.3,1);
+        handQuat(careHand,true,.54,.74,.47,.16,.04,-.95);
+        curl(q,side,.34,.42,.28,.32);
+      }
+      setWorldRot(q,BI[side+'Hand'],careHand.x,careHand.y,careHand.z,careHand.w,1);
+    }
+  }
+  function animateNpc(c, e, dt, time, prep,ctx={}) {
     const q = P.q, md = c.model;
     baseGait(c, e, dt);
     // 상태 가중치
@@ -507,7 +552,10 @@ export async function createChars(engine, sim, opts = {}) {
     if (c.flinchT > 0) c.flinchT -= dt; if (c.swingT > 0) { c.swingT -= dt; c.wAngry = 1; } if (c.throwT > 0) c.throwT -= dt;
     c.wAngry = Math.max(0, c.wAngry - dt * 0.7);
     const swingK = c.swingT > 0 ? 1 - c.swingT / 0.4 : -1, throwK = c.throwT > 0 ? 1 - c.throwT / 0.5 : -1;
-    ease(c, 'wHold', c.hasLight && c.recover<.15 && c.offer<.1 && c.wSit < .3 && c.crawl<.1 && !(e.jumpH>.02) && c.sprint<.4 && c.wCold < .3 && c.wGrip < .3 && !(c.id === 1 && e.talk > 0) ? 1 : 0, 6, dt); if (c.phone) c.phone.visible = c.wHold > .5 && c.crawl<.35;
+    const bracing=e.grip==='cart'||e.grip==='frost';
+    if(bracing)c.wHold=0;
+    else ease(c, 'wHold', c.hasLight && c.recover<.15 && c.offer<.1 && c.wSit < .3 && c.crawl<.1 && !(e.jumpH>.02) && c.sprint<.4 && c.wCold < .3 && c.wGrip < .3 && !(c.id === 1 && e.talk > 0) ? 1 : 0, 6, dt);
+    if(c.phone)c.phone.visible=c.wHold>.5&&c.crawl<.35;
 
     // 1) 자세: 기운 없음(슬픈 자세) / 움츠림(가스)
     if (c.wLow > 0.01) poseMix(P, SAD, c.wLow * 0.8, 1, 17);
@@ -520,7 +568,7 @@ export async function createChars(engine, sim, opts = {}) {
     }
     if (e.root > 0) { const s = Math.sin(time * 11 + c.seed * 5); rotY(q, BI.spine, s * 0.1); rotX(q, BI.spine, 0.12 + s * 0.03); rotZ(q, BI.leftUpperArm, 0.25 + s * 0.08); rotZ(q, BI.rightUpperArm, -0.25 + s * 0.08); }
     if(c.switchLow)c.wSit=1;
-    if(c.wSit>.01)squat(c);
+    if(c.wSit>.01&&e.grip!=='cart')squat(c);
     // 2-2) 두 손을 앞으로: 냉기
     if (c.wCold > 0.01) { const w = c.wCold; for (const s of ['left', 'right']) { const sg = s === 'left' ? 1 : -1, U = BI[s + 'UpperArm'], L = BI[s + 'LowerArm']; aimBone(q, U, md.restDir.subarray(U * 3), sg * .28, -.5, .82, w); aimBone(q, L, md.restDir.subarray(L * 3), -sg * .16, -.05 + Math.sin(time * 14) * .02, 1, w); } rotX(q, BI.spine, .12 * w); }
     // 2-3) 손잡기: 한 손을 옆 앞으로 내민다
@@ -585,6 +633,7 @@ export async function createChars(engine, sim, opts = {}) {
     motion.signal(c,e,false);
     if(c.recover>.005||c.offer>.001)wakingPose(c,time);
     if(ctx.aftermath&&(c.id===13||c.id===11))firstAidPose(c,e,dt,time,ctx);
+    if(bracing)braceProp(c,e,time);
     if(ps==='chair'||ps==='pushChair'){
       if(c.phone)c.phone.visible=false;
       chairPose(c,ps==='pushChair',ps==='chair'?(ctx.seatWeight??1):1);
@@ -670,7 +719,7 @@ export async function createChars(engine, sim, opts = {}) {
     if(ctx.aftermath){
       // 사고 전의 미소·수줍음 가중치가 남지 않게 한다. 대사에 붙은 웃음도 여기서는 긴장이 조금 풀릴 뿐이다.
       c.mj=c.ma=c.ms=c.mu=0;
-      const speaking=e.talk>0||e.sayT>0, wake=ctx.waking;
+      const speaking=ctx.four?ctx.speaker===c.id:e.talk>0||e.sayT>0, wake=ctx.waking;
       const treated=c.id===11?ctx.warmYuchan:c.id===13?ctx.aidStage>=3:ctx.firstAid;
       const id=c.id%30,type=reactions[id];
       const winded=e.gasp||c.wGasp>.2||e.hp<45;
@@ -778,14 +827,16 @@ export async function createChars(engine, sim, opts = {}) {
       if (e.alive || !c.frozen) root.position.set(e.x, gy+m(e.jumpH||0), e.y);
       const dxMe=S.me.x-e.x,dzMe=S.me.y-e.y,close=dxMe*dxMe+dzMe*dzMe;
       if(e.talk>0)c.listen=2.8;else c.listen=Math.max(0,c.listen-dt);
-      c.addressing=S.story && !e.foe && e.lookId<=0 && close>.12 && close<16 && (c.listen>0||
+      const bracing=e.grip==='cart'||e.grip==='frost';
+      c.addressing=S.story && !bracing && !e.foe && e.lookId<=0 && close>.12 && close<16 && (c.listen>0||
         (ctx.story?.talk && close<5.8 && (e.pose==='sit'||e.pose==='crouch') && dxMe*fdx+dzMe*fdz<-.35));
       c.eye=view.y-gy;
       if (e.alive) {
         const dir=c.addressing?Math.atan2(dzMe,dxMe):e.dir;
         let d=(Math.PI/2-dir)-c.yaw;d-=Math.round(d/TAU)*TAU;
         const rate=c.addressing?6:c.player?11:8;
-        c.yaw+=clamp(d*(1-Math.exp(-dt*rate)),-8.8*dt,8.8*dt);
+        if(bracing)c.yaw=Math.PI/2-dir;
+        else c.yaw+=clamp(d*(1-Math.exp(-dt*rate)),-8.8*dt,8.8*dt);
       }
       root.rotation.set(0, c.yaw, 0);
       // ── 보이는지, 얼마나 자주 갱신할지 ──
@@ -794,7 +845,7 @@ export async function createChars(engine, sim, opts = {}) {
       c.hidden = hidden; root.visible = !hidden;
       c.acc += dt;
       if (hidden) { root.updateMatrix(); if (!e.alive && !c.frozen) { c.deadT = 1; } continue; }
-      if (c.phone) c.phone.visible = e.alive || c.frozen;
+      if (c.phone) c.phone.visible = !bracing && (e.alive || c.frozen);
       if (!e.alive) { // ── 쓰러짐 ──
         if (c.frozen) { root.updateMatrix(); continue; }
         c.deadT += dt; const k = clamp(c.deadT / 0.9, 0, 1);
@@ -833,10 +884,83 @@ export async function createChars(engine, sim, opts = {}) {
   }
 
   // 엔딩: 학생 하나를 다른 장면에 세운다
-  let staged = null;
-  function stage(id, scene, x, y, z, yaw, pose) { const c = chars[id]; staged = { c, x, y, z, yaw, pose: pose || null }; scene.add(c.inst.root); c.inst.root.visible = true; }
-  function tickStage(dt, time) { if (!staged) return; const { c, x, y, z, yaw } = staged, e = S.ents[c.id]; e.vx = e.vy = 0; e.pose = staged.pose; c.yaw = yaw; animateNpc(c, e, dt, time, false); c.inst.root.position.set(x, y, z); c.inst.root.rotation.set(0, yaw, 0); c.inst.applyPose(P); c.inst.commit(); setFace(c, e, dt, time); }
-  function unstage() { if (!staged) return; group.add(staged.c.inst.root); staged = null; }
+  const staged=new Map();
+  function stage(id,scene,x,y,z,yaw,pose){
+    const c=chars[id],obj=c.inst.root;
+    if(!staged.has(id))staged.set(id,{c,parent:obj.parent,visible:obj.visible,
+      pos:obj.position.clone(),rot:obj.quaternion.clone(),offset:c.inst.hipsOffset.clone(),phone:c.phone?.visible,
+      glow:c.led?.parent.children[2].visible,led:c.led?.visible});
+    Object.assign(staged.get(id),{x,y,z,yaw,pose:pose||null});
+    scene.add(obj);obj.visible=true;
+  }
+  function tickStage(dt,time,ctx={}){
+    for(const {c,x,y,z,yaw,pose} of staged.values()){
+      const e=S.ents[c.id],rig=c.inst,md=c.model,q=P.q;
+      if(ctx.four){
+        // 카메라가 사다리를 올라오면, 내려다보던 셋이 서로 다른 때 고개를 든다.
+        const rise=smooth(.34+c.seed*.45,2.65+c.seed*.41,time);
+        const sway=Math.sin(time*2.83+c.seed*22);
+        rig.hipsOffset.set(0,0,0);
+        sampleClip(clips.idle,time*.68+c.seed*7,P);
+        rotX(q,BI.spine,.053+.129*(1-rise)+.013*sway);
+        rotX(q,BI.head,.22*(1-rise)+.019*sway);
+        rotY(q,BI.head,.072*Math.sin(time*.84+c.seed*23));
+        if(c.phone)c.phone.visible=false;
+        if(c.id===1){
+          // 리안이 오른손을 내밀었다가 겨울이 올라오면 천천히 거둔다.
+          const w=1-smooth(1.2,2.2,time);
+          aimBone(q,BI.rightUpperArm,md.restDir.subarray(BI.rightUpperArm*3),-.14,-.59,.88,w);
+          aimBone(q,BI.rightLowerArm,md.restDir.subarray(BI.rightLowerArm*3),.26,-.24,1,w);
+          handQuat(careHand,true,.29,-.175,1,0,.94,.13);
+          setWorldRot(q,BI.rightHand,careHand.x,careHand.y,careHand.z,careHand.w,w);
+          const phone=smooth(1.94,2.95,time);
+          if(c.phone){
+            c.phone.visible=phone>.1;c.led.visible=false;c.led.parent.children[2].visible=false;
+            aimBone(q,BI.rightUpperArm,md.restDir.subarray(BI.rightUpperArm*3),-.16,-.86,.42,phone);
+            aimBone(q,BI.rightLowerArm,md.restDir.subarray(BI.rightLowerArm*3),.44,.61,.74,phone);
+            setWorldRot(q,BI.rightHand,HQ_PHONE.x,HQ_PHONE.y,HQ_PHONE.z,HQ_PHONE.w,phone);
+            curl(q,'right',.5*phone,.75*phone,.4*phone,.25*phone);
+            rotX(q,BI.head,.255*phone*(ctx.answered?.19:1));
+          }
+        }else if(c.id===13){
+          if(ctx.aidStage===3){
+            aimBone(q,BI.leftUpperArm,md.restDir.subarray(BI.leftUpperArm*3),.055,-.822,.565);
+            aimBone(q,BI.leftLowerArm,md.restDir.subarray(BI.leftLowerArm*3),-.874,.365+.017*sway,.38);
+          }
+          const wave=ctx.wave||0,tilt=.34*Math.sin(time*7);
+          if(wave){
+            rotY(q,BI.head,-.34*wave);rotX(q,BI.head,-.126*wave);
+            aimBone(q,BI.rightUpperArm,md.restDir.subarray(BI.rightUpperArm*3),-.66,.27,.47,wave);
+            aimBone(q,BI.rightLowerArm,md.restDir.subarray(BI.rightLowerArm*3),tilt*.54,.97,.1,wave);
+            handQuat(careHand,true,tilt,1,0,-.18,0,1);
+            setWorldRot(q,BI.rightHand,careHand.x,careHand.y,careHand.z,careHand.w,wave);
+            for(const finger of FING.right)for(const index of finger)mixTo(q,index,0,0,0,1,wave);
+          }
+        }else if(c.id===22){
+          const brace=1-smooth(.8,2.41,time);
+          if(brace){
+            const sit=c.wSit,crouch=c.wCrouch;
+            c.wSit=brace;c.wCrouch=1;squat(c);c.wSit=sit;c.wCrouch=crouch;
+          }
+          rotY(q,BI.head,-.34*smooth(2.85,3.55,time)*(1-smooth(4.6,5.4,time)));
+          rotX(q,BI.spine,.043+.025*sway);
+        }
+      }else{
+        e.vx=e.vy=0;e.pose=pose;c.yaw=yaw;animateNpc(c,e,dt,time,false,ctx);
+      }
+      rig.root.position.set(x,y,z);rig.root.rotation.set(0,yaw,0);
+      rig.applyPose(P);rig.commit();setFace(c,e,dt,time,ctx);
+    }
+  }
+  function unstage(){
+    for(const {c,parent,pos,rot,offset,phone,visible,led,glow} of staged.values()){
+      const obj=c.inst.root;
+      (parent||group).add(obj);obj.position.copy(pos);obj.quaternion.copy(rot);obj.visible=visible;
+      c.inst.hipsOffset.copy(offset);if(c.phone)c.phone.visible=phone;
+      if(c.led){c.led.visible=led;c.led.parent.children[2].visible=glow;}
+    }
+    staged.clear();
+  }
 
   function headPos(id, out) {
     const c = chars[id], e = S.ents[id]; if (!c || !e) return false;
@@ -1131,7 +1255,7 @@ export async function createChars(engine, sim, opts = {}) {
       const blink=(t*.32+id*.381)%1;
       inst.setExpression('blink',sleep?1-startle:blink<.046?Math.sin(Math.PI*blink/.046):0);
       inst.setExpression('aa',peek?.25+.13*nod:speaking*(.18+.32*Math.abs(Math.sin(t*12.6+phase)))+.15*brace);
-      inst.setExpression('joy',rian?smile*.42:peek?.48:chat?.26:.04);
+      inst.setExpression('joy',beat==='impact'||beat==='palm'?0:rian?smile*.42:peek?.48:chat?.26:.04);
       inst.setExpression('surprised',.7*brace);inst.setExpression('sorrow',0);inst.setExpression('angry',0);
       inst.applyPose(lap);inst.commit();inst.flushExpressions();
     }
@@ -1145,7 +1269,7 @@ export async function createChars(engine, sim, opts = {}) {
       voiced=mix(voiced,cue.talk?1:0,14);
       for(const a of people.values()){
         a.elapsed+=dt;
-        if(!a.rian&&!a.standing&&a.pose!=='peek'&&!first&&a.elapsed<(Math.abs(a.z)>3?.10:.055))continue;
+        if(beat!=='impact'&&beat!=='palm'&&!a.rian&&!a.standing&&a.pose!=='peek'&&!first&&a.elapsed<(Math.abs(a.z)>3?.10:.055))continue;
         a.elapsed=0;
         posePassenger(a,time,cue);
       }
@@ -1175,6 +1299,7 @@ export async function createChars(engine, sim, opts = {}) {
   }
 
   function reset(s) {
+    unstage();
     riding?.dispose();
     aftermath.update(null);
     if(returnedGlasses)returnedGlasses.visible=false;

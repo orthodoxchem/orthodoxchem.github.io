@@ -1,6 +1,8 @@
 import {makeMovement} from './movement.js';
 // 시작, 게임 루프, 조작, 카메라. 이야기(퀘스트, 대사)는 story.js 가 맡는다. (통합 담당 소유)
 import {createCoach} from './coach.js';
+import {createFlood} from './flood.js';
+import {chapters as legacyChapters} from './story_book.js';
 import {createMinimap} from './minimap.js';
 import {makeGuide} from './guide.js';
 import { createMatch } from './match.js';
@@ -14,6 +16,8 @@ import { createStory } from './story.js';
 import { createBattle } from './battle.js';
 
 const $ = s => document.querySelector(s), qs = new URLSearchParams(location.search);
+const oldAt=Object.hasOwn(legacyChapters,qs.get('at'))||['q6','q8','q9','q10','q11','camp','stones'].includes(qs.get('at'));
+const short = qs.get('legacy')!=='1' && location.hash!=='#ending' && !oldAt;
 const canvas = $('#gl'), bootEl = $('#boot'), bootBar = $('#bootbar i'), bootMsg = $('#bootmsg');
 const boot = (f, s) => { bootBar.style.width = Math.round(clamp(f, 0, 1) * 100) + '%'; if (s) bootMsg.textContent = s; };
 // 모듈 하나가 깨져도 게임은 돈다: 불러오기에 실패하면 임시 모듈로 대신한다
@@ -33,13 +37,13 @@ const view = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, dirX: 1, dirZ: 0, eyeY: 0 };
 const inp = { mx: 0, my: 0, ax: 0, ay: 0, atk: false, use: -1, pow: false, aimed: true }, keys = {}, mouse = { dx: 0, dy: 0, locked: false, drag: false, down: false, moved: 0 };
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 // story = 지금 판을 이끄는 쪽. 이야기(tale) 또는 배틀로얄(battle). 둘은 같은 모양의 객체다.
-let coach,guide,moves,minimap;
+let coach,guide,moves,minimap,flood;
 let tale = null, battle = null, mode = 'story', lobby, surface, match, netAt=0, pumpTimer;
 const newSim = () => new G.Sim({ seed: qs.has('seed') ? +qs.get('seed') : 7, mapSeed: MAP_SEED, club: 'chem', duo: true, cast: true, story: true });
 
 // ── UI 와 이야기가 부르는 것 ──
 const api = {
-  G, store, engine,
+  G, store, engine, short,
   get sim() { return sim; }, get state() { return state; }, get quality() { return quality; }, get mute() { return mute; }, get found() { return tale ? new Set([...tale.found, ...battle.found]) : new Set(); }, get mode() { return mode; }, get battleOpt() { return bopt; }, get touch() { return touchDev; }, get notes() { return tale ? tale.notes.concat(battle.notes.filter(n => !tale.notes.some(q => q.id === n.id))) : []; },
   setQuality(q) { quality = q; store.set('q', q); engine.setQuality(q); safe(chars, 'setQuality', q); },
   setMute(v) { mute = !!v; store.set('mute', mute); safe(audio, 'setMute', mute); },
@@ -47,12 +51,19 @@ const api = {
   start(o) {
     if(state!=='title')return;
     if(!o?.cont && api.saved && !confirm('이야기를 처음부터 시작하면 현재 장면의 저장 기록이 바뀌어. 시작할까?'))return;
-    if(o?.cont && store.get('surface',null))return enterSurface({},true);
-    if(!o?.cont){store.set('surface',null);store.set('cp',null);}
-    const s=o?.cont?store.get('cp',null):null;
+    if(!short&&o?.cont&&store.get('surface',null))return enterSurface({},true);
+    if(!short&&!o?.cont){store.set('surface',null);store.set('cp',null);}
+    const s=o?.cont?api.saved:null;
     mode='story';story=tale;begin(s?.name,s);
   },
-  get saved() { return store.get('surface',null)||store.get('cp', null); },
+  get legacySaved() { return store.get('surface',null)||store.get('cp',null); },
+  get saved() { return short?store.get('four',null):api.legacySaved; },
+  switchEdition() {
+    if(state!=='title')return;
+    const url=new URL(location.href);url.search='';url.hash='';
+    if(short){url.searchParams.set('legacy','1');url.searchParams.set('resume','1');}
+    location.assign(url);
+  },
   restart() {
     if(mode==='battle'){toTitle();lobby.open();return;}
     if (story && paused && state === 'play') { moves?.reset();setPaused(false); story.retry(); lock(); }
@@ -146,11 +157,18 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sta
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
   if (state !== 'play' || paused || ui?.notesOpen) return; mouse.moved = 0; mouse.down = true;
+  if(mode==='story'&&tale.S.four&&tale.S.dial&&e.button===0){mouse.adjust=tale.S.dial;return;}
   if (!mouse.locked && !touchDev && !qs.has('nolock') && !story.choice) { lock(); if (story.lock) story.next(); else if(mode==='battle' && e.button===0)battle.attack(); return; }
   if (e.button === 0) { if (story.choice) return; if (story.lock) story.next(); else if(mode==='battle')battle.attack(); else {if(story.hud?.hot?.near)moves.reach();story.interact();} } else if (e.button === 2) mouse.drag = true;
 });
-addEventListener('mouseup', () => { mouse.drag = false; mouse.down = false; });
-addEventListener('mousemove', e => { if (mouse.locked || mouse.drag || (mouse.down && !mouse.locked)) { mouse.dx += e.movementX || 0; mouse.dy += e.movementY || 0; } });
+addEventListener('mouseup', () => {
+  if(mouse.adjust&&state==='play'&&!paused&&mouse.adjust===tale.S.dial&&mouse.moved<4)story.interact();
+  mouse.adjust=null;mouse.drag=false;mouse.down=false;
+});
+addEventListener('mousemove', e => {
+  if(mouse.adjust)mouse.moved+=Math.abs(e.movementX||0)+Math.abs(e.movementY||0);
+  if (mouse.locked || mouse.drag || (mouse.down && !mouse.locked)) { mouse.dx += e.movementX || 0; mouse.dy += e.movementY || 0; }
+});
 document.addEventListener('pointerlockchange', () => { const was = mouse.locked; mouse.locked = document.pointerLockElement === canvas; if (was && !mouse.locked && state === 'play' && !paused && !story.choice && !ui?.notesOpen && !ending3d) setPaused(true); });
 
 function readInput(dt) {
@@ -221,7 +239,8 @@ function frame(now) {
   ctx.treating=!!(ctx.aftermath&&tale.S.treat);
   ctx.warmYuchan=!!(ctx.aftermath&&tale.S.flags?.warmYuchan);
   ctx.aidStage=ctx.aftermath?(tale.S.flags?.aidStage||0):0;
-  ctx.firstAid=ctx.aftermath&&!['intro','q1','q2'].includes(tale.S.id);
+  ctx.firstAid=ctx.aftermath&&(tale.S.four?ctx.aidStage>=3:!['intro','q1','q2'].includes(tale.S.id));
+  flood.update(mode==='story'&&state==='play'?tale.S:null,playing?dt:0);
   const free=state==='play'&&me.alive&&!story.lock&&!story.choice&&!ending3d&&!ride&&!(mode==='story'&&tale.S.dial);
   moves.ready(playing&&free,mode==='battle');
   minimap?.update(ctx,playing&&free,mode==='story'?tale.goal:null);
@@ -265,13 +284,14 @@ const T30 = window.T30 = { engine, G, view, api, ctx, sim: null, get world() { r
     const [cWorld, cChars, cFx, cUI, cAudio, cPost, cEnd] = await Promise.all([mod('world', 'createWorld'), mod('chars', 'createChars'), mod('fx', 'createFx'), mod('ui', 'createUI'), mod('audio', 'createAudio'), mod('post', 'createPost'), mod('ending', 'createEnding')]);
     const stubs = await import('./stubs.js'), make = async (name, f, key, ...a) => { try { return await f(...a); } catch (e) { console.error(`[${name}] 만들기 실패 → 임시 모듈`, e); return await stubs[key](...a); } };
     sim = newSim(); T30.sim = sim;
-    const env = { engine, api, view, safe, afterChapter, auto: qs.has('auto'), mods: () => ({ ui, chars, world, fx, audio, ending }) }; tale = createStory(env); battle = createBattle(env); story = tale; tale.startAt = qs.get('at') || null;
+    const env = { engine, api, view, safe, short, afterChapter, auto: qs.has('auto'), mods: () => ({ ui, chars, world, fx, audio, ending }) }; tale = createStory(env); battle = createBattle(env); story = tale; tale.startAt = qs.get('at') || null;
     ui = await make('ui', cUI, 'createUI', $('#ui'), api); boot(.08, '터널을 짓는 중');
     world = await make('world', cWorld, 'createWorld', engine, sim, { onProgress: (f, s) => boot(.08 + f * .3, s || '터널을 짓는 중') }); if (world && world.heightAt) engine.heightAt = world.heightAt;
     boot(.4, '2학년 3반을 부르는 중');
     chars = await make('chars', cChars, 'createChars', engine, sim, { onProgress: (f, s) => boot(.4 + f * .45, s || '2학년 3반을 부르는 중') });
     boot(.88, '불과 물을 준비하는 중'); fx = await make('fx', cFx, 'createFx', engine, sim, {});
     audio = await make('audio', cAudio, 'createAudio', { mute }); safe(audio, 'setMute', mute);
+    flood=createFlood(engine.scene,name=>safe(audio,'play',name));
     if (!qs.has('nopost')) { try { engine.post = await cPost(engine); } catch (e) { console.error('[post] 실패', e); engine.post = null; } }
     try { ending = await cEnd(engine); } catch (e) { console.error('[ending]', e); }
     coach=createCoach(engine,chars);
@@ -286,7 +306,10 @@ const T30 = window.T30 = { engine, G, view, api, ctx, sim: null, get world() { r
     addEventListener('pagehide',()=>{if(match)toTitle();else lobby.shutdown();});
     if (qs.has('auto')) auto = (await import('./autoplay.js')).createAuto();
     engine.resize(); boot(.93, '불을 켜는 중'); engine.quality === quality || engine.setQuality(quality); await engine.warm(); boot(1, '준비됐다'); toTitle();
-    if (qs.has('battle') || location.hash.startsWith('#room=')) api.startBattle(location.hash); else if (qs.has('play') || location.hash === '#play') begin(); if (location.hash === '#ending' && !qs.has('battle')) { mode = 'story'; story = tale; begin('ending'); }
+    if (qs.has('battle') || location.hash.startsWith('#room=')) api.startBattle(location.hash);
+    else if(location.hash==='#ending')begin('ending');
+    else if(!short&&qs.get('resume')==='1'&&api.saved)api.start({cont:true});
+    else if(qs.has('play')||location.hash==='#play')begin();
     requestAnimationFrame(frame);
   } catch (e) { console.error(e); bootMsg.textContent = '불러오지 못했다: ' + e.message; }
 })();

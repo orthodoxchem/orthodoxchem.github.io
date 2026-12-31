@@ -130,6 +130,18 @@ const TEMPLATE = `
 <section class="modal m-help" hidden><div class="sheet small" role="dialog" aria-label="조작법"><header class="sheet-h"><h2>조작법</h2><button class="x" type="button" aria-label="닫기"></button></header><div class="sheet-b help-list"></div></div></section>
 `;
 
+const escapeKeys=[
+  ['G','목표까지 걷기 · 한 번 더 누르면 멈춤'],['E','행동 · 위치 확정'],['R','리안에게 부탁하기'],['H','힌트 보기'],
+  ['W A S D','이동'],['마우스','둘러보기'],['Enter','대사 넘기기'],['1 – 4','선택지 고르기'],
+  ['A / D','장비 좌우 조절'],['← →','한 칸씩 조절'],['R','장비 미세 조절'],
+  ['C → E','앉아서 낮은 곳 조사'],['Shift','달리기'],['V','시점 변경'],
+  ['Tab','전체 지도'],['K','미니맵 접기 · 펼치기'],['Esc','일시 정지']
+];
+const escapeTouch=[
+  ['목표 버튼','목표까지 걷기'],['사용','가까이서 행동하기'],['지원','리안에게 부탁하기'],['확인','장비 위치 확정'],['힌트','다음 행동 보기'],
+  ['왼쪽 화면','이동 · 장비 좌우 조절'],['오른쪽 화면','둘러보기'],['동작','자세와 시점 바꾸기'],
+  ['대사창','누르면 다음 대사'],['지도','전체 지도 보기 · 꺾쇠로 접기']
+];
 export async function createUI(root, api) {
   root.classList.add('t30');
   root.innerHTML = TEMPLATE;
@@ -157,7 +169,34 @@ export async function createUI(root, api) {
 
   // ── 제목 ──
   const titleEl = $('.title');
-  $('.title-keys').innerHTML = KEYS.slice(0,13).map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('');
+  const shortStory=()=>api.short&&api.mode!=='battle';
+  $('.title-keys').innerHTML = (api.short?escapeKeys.slice(0,3):KEYS.slice(0,13)).map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('');
+  const edition=el('button','pill',api.short?'이전 장편 이어하기':'새 이야기로');
+  edition.type='button';
+  edition.addEventListener('click',()=>api.switchEdition());
+  $('.title-row').append(edition);
+  if(api.short){
+    $('.title-hook').innerHTML='터널에 물이 차오른다.<br>한겨울이 되어 친구 셋과 함께 탈출하라.';
+    $('.btn-start b').textContent='1부 · 터널 탈출';
+    // 위험과 행동은 넓게, 조작과 위치는 같은 줄에 둔다. 미니맵은 이 카드의 실제 크기를 읽는다.
+    const style=el('style');
+    style.textContent=`
+      #ui .quest.focused.four {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:center}
+      #ui .quest.focused.four .q-head{display:contents}
+      #ui .quest.focused.four .q-chip{grid-area:1 / 1 / 2 / -1;display:block;line-height:1.4;text-wrap:pretty}
+      #ui .quest.focused.four .q-chip svg,#ui .quest.focused.four .q-bulbs{display:none}
+      #ui .quest.focused.four .q-title{grid-area:2 / 1 / 3 / -1;margin:0!important;line-height:1.3}
+      #ui .quest.focused.four .q-text{grid-area:3 / 1;margin:0!important}
+      #ui .quest.focused.four .q-prog{grid-area:3 / 2;font-size:12px;max-width:118px;font-weight:600}
+      #ui .quest.focused.four .q-hint{grid-area:4 / 1 / 5 / -1;margin:0;line-height:1.25}
+      #ui.is-touch .quest.focused.four .q-hint{display:none}
+      @media(max-width:520px){
+        #ui .quest.focused.four{gap:4px 5px;width:calc(60vw - 6px);padding:8px 9px}
+        #ui .quest.focused.four .q-prog{max-width:24vw;font-size:11px}
+      }`;
+    root.append(style);
+    $('.title [data-act=notes]').hidden=true;
+  }
   $('.btn-start').addEventListener('click', () => { blur(); api.start(); }); const contEl = $('.btn-cont'); contEl.addEventListener('click', () => { blur(); api.start({ cont: true }); });
   $('.btn-battle').addEventListener('click',()=>{blur();api.startBattle();});
   function showTitle(o) {
@@ -165,6 +204,8 @@ export async function createUI(root, api) {
     const total = o.total != null ? o.total : allNotes().length, found = o.found != null ? o.found : (api.found ? api.found.size : 0);
     for (const c of $$('.notes-count')) c.textContent = `${found}/${total}`;
     refreshSettings(); const sv = api.saved; show(contEl, !!sv); if (sv) contEl.querySelector('span').textContent = sv.title;
+    show(edition,api.short?!!api.legacySaved:!!api.switchEdition);
+    if(api.short&&api.legacySaved)edition.title=api.legacySaved.title||'이전 장편 이어하기';
     try { (sv?contEl:$('.btn-start')).focus({ preventScroll: true }); } catch { }
   }
 
@@ -176,6 +217,7 @@ export async function createUI(root, api) {
   let page=0;
   noteTabs.forEach((b,i)=>b.addEventListener('click',()=>{page=i;notes(true);}));
   function notes(v) {
+    if(shortStory()&&v!==false)return;
     const opening=notesEl.hidden,open = v == null ? opening : !!v; ui.notesOpen = open;
     if (open) {
       const list = allNotes(), found = api.found || new Set(), box = $('.notes-list'); box.replaceChildren(); let n = 0;
@@ -221,8 +263,9 @@ export async function createUI(root, api) {
     if (open) {
       const box = $('.help-list'); box.replaceChildren();
       const sect = (name, rows) => { box.append(el('h3', null, name)); const dl = el('dl', 'keys'); for (const [k, t] of rows) { const dt = el('dt'); dt.append(el('kbd', 'key', k)); dl.append(dt, el('dd', null, t)); } box.append(dl); };
-      if (touchOn) { sect('터치', TOUCHES); sect('키보드와 마우스', KEYS); } else { sect('키보드와 마우스', KEYS); sect('터치', TOUCHES); }
-      box.append(el('p','help-tip',api.mode==='battle'?'클릭 또는 Q로 공격해. F나 E로 보급함을 열거나 여진석을 바꿔. 스페이스로 초능력을 쓰고, 물건은 숫자 키로 사용해. 방장이 나가면 경기가 끝나.':'G를 누르면 목적지까지 걸어가. 이동 키로 멈추고 H로 힌트를 받아. 이야기 도중 여진석에 깃든 54개의 잔향을 선택해서 들을 수 있어.'));
+      const keyboard=shortStory()?escapeKeys:KEYS,touch=shortStory()?escapeTouch:TOUCHES;
+      if (touchOn) { sect('터치', touch); sect('키보드와 마우스', keyboard); } else { sect('키보드와 마우스', keyboard); sect('터치', touch); }
+      box.append(el('p','help-tip',api.mode==='battle'?'클릭 또는 Q로 공격해. F나 E로 보급함을 열거나 여진석을 바꿔. 스페이스로 초능력을 쓰고, 물건은 숫자 키로 사용해. 방장이 나가면 경기가 끝나.':shortStory()?'낮은 곳은 앉은 뒤 조사해. 거즈는 왼쪽이나 오른쪽으로 움직여 상처에 맞춘 뒤 조사로 확정해.':'G를 누르면 목적지까지 걸어가. 이동 키로 멈추고 H로 힌트를 받아. 이야기 도중 여진석에 깃든 54개의 잔향을 선택해서 들을 수 있어.'));
     }
     show(helpEl, open); if (open) show(notesEl, false), ui.notesOpen = false;
   }
@@ -363,8 +406,9 @@ export async function createUI(root, api) {
   const pauseEl = $('.pause');
   function setPaused(v) { v = !!v;
     const net=api.mode==='battle';
+    show(pauseEl.querySelector('[data-act=notes]'),!shortStory());
     pauseEl.querySelector('.card-t').textContent=net?'경기 중':'잠깐 멈춤';
-    pauseEl.querySelector('.card-s').textContent=net?(api.sim.seatOrder[0]===0?'경기는 계속돼. 방장이 나가면 방이 닫혀.':'경기는 계속돼. 지금 나가면 탈락 처리돼.'):'숨 고르고 가자. 리안도 기다려 준다.';
+    pauseEl.querySelector('.card-s').textContent=net?(api.sim.seatOrder[0]===0?'경기는 계속돼. 방장이 나가면 방이 닫혀.':'경기는 계속돼. 지금 나가면 탈락 처리돼.'):shortStory()?'멈춘 동안에는 물이 차오르지 않습니다.':'숨 고르고 가자. 리안도 기다려 준다.';
     show(pauseEl.querySelector('[data-act=restart]'),!net);
     pauseEl.querySelector('[data-act=title]').textContent=net?'방 나가기':'처음으로'; show(pauseEl, v); cls(root, 'is-paused', v); if (v) { refreshSettings(); resetTouch(); try { pauseEl.querySelector('[data-act=resume]').focus({ preventScroll: true }); } catch { } } else { notes(false); help(false); blur(); } }
 
@@ -379,6 +423,17 @@ export async function createUI(root, api) {
     const lines = Array.isArray(d.lines) ? d.lines : d.text ? String(d.text).split('\n') : [], lb = $('.res-lines'); lb.replaceChildren();
     lines.forEach((s, i) => { const p = el('p', null, s); p.style.setProperty('--i', i); lb.append(p); });
     const st = $('.res-stats'); st.replaceChildren(); let k = lines.length;
+    show(st,!d.four);show(resEl.querySelector('[data-act=restart]'),!d.four);
+    const home=resEl.querySelector('[data-act=title]');
+    home.className=d.four?'btn-main':'btn-sub';
+    home.textContent=d.four?'처음 화면으로':'처음으로';
+    if(d.four){
+      api.store.set('four',null);
+      $('.res-kick').textContent='1부 끝 · 터널 탈출';
+      show($('.res-next'),false);
+      $('.res-btns').style.setProperty('--i',k);
+      show(resEl,true);resEl.classList.add('in');return;
+    }
     const stat = (name, val, extra) => { const w = el('div', 'stat'); w.style.setProperty('--i', k++); const dd = el('dd'); if (extra) dd.append(extra); dd.append(typeof val === 'string' ? document.createTextNode(val) : val); w.append(el('dt', null, name), dd); st.append(w); };
     const frac = (a, b) => { const s = el('span', 'frac'); s.append(el('b', null, String(a)), el('small', null, ' / ' + b)); return s; };
     for (const [n, v] of d.stats || []) if(api.mode==='battle'||!/호감|♥|하트/.test(n)) stat(n, String(v));
@@ -410,7 +465,7 @@ export async function createUI(root, api) {
   const stripEl = $('.strip'), spI = { safe: $('.sp-safe'), next: $('.sp-next'), vent: $('.sp-vent'), pal: $('.sp-pal'), me: $('.sp-me') }, feedEl = $('.feed'); let spLast = null;
   function updStrip(st) { const s = st && st.strip; show(stripEl, !!s); if (!s || s === spLast) return; spLast = s; const pc = v => (clamp(v, 0, 1) * 100).toFixed(1) + '%'; spI.safe.style.left = pc(s.L); spI.safe.style.width = pc(s.R - s.L); spI.next.style.left = pc(s.tL); spI.next.style.width = pc(s.tR - s.tL); spI.vent.style.left = pc(s.vent); spI.me.style.left = pc(s.me); spI.pal.style.left = pc(s.pal); show(spI.pal, s.pal >= 0); }
   function feed(text, mine) { const d = el('div', mine ? 'mine' : '', text); feedEl.append(d); while (feedEl.children.length > 4) feedEl.firstChild.remove(); later(() => d.remove(), 5200); }
-  const qChip = $('.q-chip span'), palButtonText = $('.tb-pal span');
+  const qChip = $('.q-chip span'), palButtonText = $('.tb-pal span'),actButtonText=$('.tb-act span');
   qHint.setAttribute('role','button');
   qHint.setAttribute('aria-keyshortcuts','H');
   qHint.addEventListener('click',()=>{ if(!vnOn)input.hint=true; });
@@ -423,10 +478,10 @@ export async function createUI(root, api) {
       }
       const support=st.hot?.key==='R';
       const request=touchOn?'지원 버튼으로 리안에게 부탁하기':'R로 리안에게 도움 요청';
-      setTxt(qChip,'questRole',support?'리안의 지원':'지금 할 일');
+      setTxt(qChip,'questRole',st.four?(nav.reason||st.quest?.title||nav.place):support?'리안의 지원':'지금 할 일');
       setTxt(qProg,'destination',nav.place+'  ·  '+nav.range);
       setTxt(qTitle,'objective',nav.title);
-      setTxt(qText,'nextAction',support?(nav.near?request:touchOn?'목표에 도착하면 지원 누르기':'목표에 도착하면 R로 리안에게 부탁'):nav.help);
+      setTxt(qText,'nextAction',support&&!st.four?(nav.near?request:touchOn?'목표에 도착하면 지원 누르기':'목표에 도착하면 R로 리안에게 부탁'):nav.help);
       cls(qEl,'arrived',!!nav.near);
       const available=st.hintMax|0;
       show(qHint,available>0);
@@ -457,6 +512,7 @@ export async function createUI(root, api) {
     if(sim.story){
       // R은 부탁할 일이 있을 때만 보여 준다. 장비를 볼 때는 미세 조절 키로 바뀐다.
       const fine=!!st?.instrument;
+      if(st?.four)setTxt(actButtonText,'actionButton',fine?'확인':'사용');
       show(tbPal,fine||!!(st?.hot?.near&&st.hot.key==='R'));
       setTxt(palButtonText,'palButton',fine?'미세 조절':'지원');
       return;
@@ -528,7 +584,7 @@ export async function createUI(root, api) {
   function scanTags(sim, me) {
     candN = 0; const ents = sim.ents;
     for (let i = 1; i < ents.length; i++) {
-      const e = ents[i]; if (!e || e.alive === false) continue; const d = Math.hypot(e.x - me.x, e.y - me.y); if (d > 10 || d < .05) continue; if (candN === TAGN && d >= candD[TAGN - 1]) continue; if (sim.los && !sim.los(me.x, me.y, e.x, e.y)) continue;
+      const e = ents[i]; if (!e || e.inactive || e.alive === false) continue; const d = Math.hypot(e.x - me.x, e.y - me.y); if (d > 10 || d < .05) continue; if (candN === TAGN && d >= candD[TAGN - 1]) continue; if (sim.los && !sim.los(me.x, me.y, e.x, e.y)) continue;
       let k = candN < TAGN ? candN++ : TAGN - 1; while (k > 0 && candD[k - 1] > d) { candD[k] = candD[k - 1]; candId[k] = candId[k - 1]; k--; } candD[k] = d; candId[k] = i;
     }
     for (let s = 0; s < TAGN; s++) { if (tagId[s] < 0) continue; let keep = false; for (let k = 0; k < candN; k++) if (candId[k] === tagId[s]) { keep = true; break; } if (!keep) { tagId[s] = -1; hideTag(tags[s]); } }
@@ -543,11 +599,12 @@ export async function createUI(root, api) {
     const chars = ctx.chars, w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight, eng = api.engine;
     for (let s = 0; s < TAGN; s++) {
       const id = tagId[s]; if (id < 0) continue; tags[s].el.removeAttribute("aria-hidden"); const e = sim.ents[id], t = tags[s]; let ok = false;
+      if(!e||e.inactive||!e.alive){hideTag(t);continue;}
       if (e && sim.story && !sim.multiplayer) {
         const dx=e.x-me.x,dy=e.y-me.y,d2=dx*dx+dy*dy;
         let blocked=false;
         for(let j=1;j<sim.ents.length;j++){
-          const b=sim.ents[j];if(j===id||!b?.alive||b.pose==='sit'||b.pose==='crouch')continue;
+          const b=sim.ents[j];if(j===id||!b?.alive||b.inactive||b.pose==='sit'||b.pose==='crouch')continue;
           const bx=b.x-me.x,by=b.y-me.y,depth=bx*dx+by*dy;
           if(depth>0&&depth<d2-.12&&(dx*by-dy*bx)**2<d2*.14){blocked=true;break;}
         }
@@ -601,6 +658,7 @@ export async function createUI(root, api) {
   }
   function onEvent(ev, ctx) {
     if (!ev || mode !== 'play') return; const me = ctx && ctx.me;
+    if(shortStory()&&['checkpoint','got','stone'].includes(ev.k))return;
     if (ev.k === 'zap') { if (me && Math.hypot(ev.x - me.x, ev.y - me.y) < 3.5) { fxZap.classList.remove('go'); void fxZap.offsetWidth; fxZap.classList.add('go'); } }
     else if (ev.k === 'got') { const it = ITEMS[ev.id]; if (it) itemToast(it.sym, it.name, it.col); }
     else if (ev.k === 'stone') { const s = STONES[ev.id]; if (s) toast('여진석: ' + s.name, s.desc, 4.5); }
@@ -610,9 +668,13 @@ export async function createUI(root, api) {
     const bat = sm && !sm.story;
     root.classList.remove('is-ride','is-waking');
     cls(root,'is-battle',bat);
+    show($('.tb-pow'),!shortStory());
+    show($('.inv'),!shortStory());
+    show($('.vit'),!shortStory());
+    cls(qEl,'four',shortStory());
     $('.q-chip span').textContent=bat?'배틀로얄':'퀘스트';
     $('.tb-pow span').textContent=bat?'능력':'5cm';
-    $('.tb-act span').textContent=bat?'휘두르기':'조사';
+    actButtonText.textContent=bat?'휘두르기':shortStory()?'사용':'조사';
     palButtonText.textContent=bat?'리안':'지원';
     tbPal.classList.remove('hot','ready','cool');
     if(bat&&sm.duo){$('.tr').append(palEl);show(palEl,true);}

@@ -2,7 +2,8 @@
 import { G, clamp, store, m } from './const.js';
 import { getAnchors } from './anchors.js';
 import { createFieldArt } from './story_art.js';
-import { chapters, STORY_NOTES, script } from './story_book.js';
+import { chapters as longChapters, STORY_NOTES, script as longScript } from './story_book.js';
+import { fourChapters, fourScript, fourStage, flowWater } from './four.js';
 export { STORY_NOTES };
 
 // sim의 고정 인덱스 그대로. 전투 모드는 이 명부를 사용하지 않는다.
@@ -14,11 +15,12 @@ const initial = () => ({
   chance:false, saved:0, hints:0, time:0, moved:0, free:0
 });
 const aliases = { q6:'pump', q8:'rest', q9:'pump', q10:'bridge', q11:'ending', camp:'ending', stones:'q2' };
-const names = Object.keys(chapters);
-const resolve = id => Object.hasOwn(chapters,id) ? id : aliases[id] || 'intro';
 const dist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
 
 export function createStory(env) {
+  const short=!!env.short, chapters=short?fourChapters:longChapters, script=short?fourScript:longScript;
+  const names=Object.keys(chapters);
+  const resolve=id=>Object.hasOwn(chapters,id)?id:(!short&&aliases[id])||'intro';
   const { engine, api, view, safe, mods, auto } = env;
   let sim, me, pal, art, seq, cp, requested, live = false, visitId = 0;
   const S = {}, F = {}, hud = {};
@@ -35,7 +37,7 @@ export function createStory(env) {
     const actor = sim.ents[id], name = actor ? actor.name : who;
     S.advance = false; S.lock = true; hud.talk = true;
     const relayed = mood==='잔향'||mood==='수신 확인'||mood==='다시 듣기';
-    S.focus = !S.ending && !relayed && id > 0 && dist(me,actor) < 7 ? actor : null;
+    S.focus = !S.framed && !S.ending && !relayed && id > 0 && dist(me,actor) < 7 ? actor : null;
     if(relayed)mood=undefined;
     S.speaker=id;
     if (actor) { actor.talk = clamp(text.length*.07, .65, 3.8); if (mood !== undefined) actor.mood = mood; }
@@ -155,8 +157,9 @@ export function createStory(env) {
     put(1,x+1.65,y+.2,null,Math.PI);
     for (const [i,e] of sim.ents.entries()) {
       e.name=CLASS[i]; e.pose=e.mood=null; e.hp=100; e.scd=e.act=e.slow=e.burn=e.root=e.foe=e.stun=0;
-      e.down=e.saved=false; e.stone=null; e.lookId=-1; e.talk=0; e.alive=true;
+      e.down=e.saved=e.inactive=false; e.stone=null; e.lookId=-1; e.talk=0; e.alive=true;
     }
+    if(short){fourStage({S,F,sim,me,put,npc,follow,view},id);return;}
     // 실제 열차 평면의 통로와 좌석 사이. 주연도 먼 객차의 숫자에 포함된다.
     [[5,37.36,16.14],[6,36.64,18.69],[16,44.5,16.5],[2,45.25,18.52],
      [13,51.45,16.6],[3,56.4,16.4],[9,59.5,17.5],[10,55.5,18.4],[7,51.5,14.5],
@@ -196,6 +199,7 @@ export function createStory(env) {
   }
   function* visit(p,label,options={}) {
     const g={...target(p),id:++visitId,label,act:options.act||'interact',r:options.r??1.7,low:!!options.low,face:options.face,accept:options.accept};
+    if(short){g.reason=options.reason;g.place=options.place;}
     if(sim.block(g.x,g.y)&&!g.ent) {
       const q=sim.near(g.x|0,g.y|0); g.x=q.x; g.y=q.y;
     }
@@ -214,7 +218,7 @@ export function createStory(env) {
     }
     if(hud.quest&&old) hud.quest.text=old;
     S.goal=null; hud.hot=null; S.used=false;
-    ev('inspect',{id:S.id,label}); snd('pick');
+    ev('inspect',{id:S.id,label}); if(!short)snd('pick');
   }
   // 실제 시점과 이동으로 계기를 돌린다. E로 고정, R로 측정 간격을 좁힌다.
   function* dial(kind, label, from, target, tolerance, onMove, fail, extra={}) {
@@ -222,6 +226,7 @@ export function createStory(env) {
     let value=from, fine=false, attempts=0, idle=0;
     const care=kind==='shelter'||kind==='dressing'; S.dial={kind, value,target,tolerance,care}; S.nudge=0; S.used=false;
     const g={x:me.x,y:me.y,h:1,id:++visitId,label,act:'dial',r:2};
+    if(short){g.reason=extra.reason;g.place=extra.place;}
     S.goal=g; S.lock=false;
     while(true){
       const dx=me.c.mx,dy=me.c.my;
@@ -237,16 +242,16 @@ export function createStory(env) {
       if(S.toggle){ fine=!fine; S.toggle=false; }
       S.dial.value=value; S.dial.fine=fine;
       onMove(value,attempts);
-      g.label=label+(fine?' · 미세':'')+(care?'':' 고정');
+      g.label=label+(fine?' · 미세':'')+(care||kind==='hatch'?'':' 고정');
       hud.quest.text=extra.guide || 'A·D 또는 드래그로 조절 · ← → 한 칸씩 · R 미세 조절 · E 고정';
       if(S.used){
         S.used=false;
-        const aligned=kind==='surface'?Math.round(value*15)>=12:kind==='pumpA'||kind==='pumpB'?Math.round(value*25)===Math.round(target*25):Math.abs(value-target)<=tolerance;
-        if(aligned || (hud.hintN>=3&&attempts>=1)){
+        const aligned=extra.accept?extra.accept(value):kind==='surface'?Math.round(value*15)>=12:kind==='pumpA'||kind==='pumpB'?Math.round(value*25)===Math.round(target*25):Math.abs(value-target)<=tolerance;
+        if(aligned){
           value=target; onMove(value,attempts); break;
         }
         attempts++; S.dial.attempts=attempts;
-        U('toast',care?'위치 조절':'다시 측정',fail(value),3.5);
+        U('toast',care?'위치 조절':kind==='hatch'?'손 위치 바꾸기':'다시 측정',fail(value),3.5);
         if(attempts>=2) hint();
       }
       yield;
@@ -267,7 +272,7 @@ export function createStory(env) {
     const snapshot={version:3,name:id,title:chapters[id][0],aff:F.aff,time:F.time,hints:F.hints,flags:{...F},
       bag:hud.bag.map(v=>({...v})),inv:me.inv.map(v=>v?{...v}:null)};
     cp=snapshot;
-    if(!auto||env.persistAuto) store.set('cp',snapshot);
+    if(!auto||env.persistAuto) store.set(short?'four':'cp',snapshot);
     ev('checkpoint',{id});
   }
   function* run(from) {
@@ -279,10 +284,11 @@ export function createStory(env) {
       hud.hot=null; hud.quest=null; hud.panel=null; hud.steps=[]; hud.hintN=0; S.tips=[]; art.clear();
       record(id);
       yield* game[id]();
+      S.retrying=false;
       ev('solve',{id});
       // api.surface()가 다음 모드를 동기적으로 열 수도 있다.
       if(S.ending) break;
-      if(env.afterChapter){
+      if(!short&&env.afterChapter){
         art.clear(); hud.panel=null;
         const extra=env.afterChapter(id,tools);
         if(extra) yield* extra;
@@ -302,6 +308,7 @@ export function createStory(env) {
     sim.downed=null; sim.haz.fill(0); sim.zone.L=0; sim.zone.R=G.W; sim.zone.phase='story';
     sim.picks.length=0; me.inv=Array.from({length:4},(_,i)=>save?.inv?.[i]?{...save.inv[i]}:null);
     startStage(stageOnly?'intro':from);
+    if(short){hud.chapter='터널 탈출';hud.four=true;hud.total=3;}
     safe(mods().world,'setBreaker',true); safe(mods().world,'setHatch',false);
     if(stageOnly) return;
     clearDialog(); U('fade',0,.4);
@@ -345,18 +352,26 @@ export function createStory(env) {
       me.x=63.70; me.vx=me.kx=0;
     }
     if(sim.downed){flow.retry(); return;}
+    if(short&&flowWater(S,dt,api,snd,U)){
+      const at=S.id,failures=(F.failedAt===at?F.failures||0:0)+1;
+      flow.retry(); F.failures=failures;F.failedAt=at; S.retrying=true;
+      U('toast','물이 길을 덮었다',failures>3?'바로 전 지점에서 다시 시작해. 여유 시간 30초.':'바로 전 지점부터 다시 시작해. 이번엔 10초 더 있어.',3);
+      return;
+    }
     if(seq?.next().done) seq=null;
     if(!live) return;
     const g=S.goal;
     if(g&&!hud.talk) {
       const d=dist(me,g), near=nearGoal(g);
-      const visible=art.route(g,dt,near);
+      const visible=art.route(g,dt,near,S.flood);
       hud.hot={x:visible.x,z:visible.y,y:engine.heightAt(visible.x,visible.y)+m(visible.h??.4),
         near,guided:g.act!=='dial',key:g.act==='pal'?'R':g.act==='float'&&!sim.floating(me)?'Space':'E',
         label:near?g.label:(visible.turn||'')+g.label+' · '+Math.ceil(d*.75)+'m',id:g.id};
     } else { hud.hot=null; art.hideRoute(); }
-    greeting(dt);
+    if(!short)greeting(dt);
     art.update(dt);
+    S.pipe?.update(dt,S.freeze||0);
+    if(short)hud.flood=S.flood;
     hud.instrument=!!S.dial;
     hud.hideNames=!!(S.lock||S.counting||S.transport);
     hud.palReady=pal.stone==='cold'||S.remote; hud.palCd=0;
@@ -382,6 +397,7 @@ export function createStory(env) {
   }
   function cleanup(){
     if(live)safe(mods().audio,'stopScene');
+    S.pipe?.dispose(); S.pipe=null;
     live=false; seq=null;
     art?.dispose(); art=null;
   }

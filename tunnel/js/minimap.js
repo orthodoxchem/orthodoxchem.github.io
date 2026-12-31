@@ -2,6 +2,8 @@
 import {G,clamp,store} from './const.js';
 const {T,W,H}=G, AQUA='#75f7db', SUN='#ffce71', SKY='#99c8ff', ROSE='#ff98b1', WHITE='#fff9e9', INK='#0b1925';
 const tau=Math.PI*2;
+// 새 본편에서 구조 신호를 보낸 세 사람만 지도에 남긴다.
+const companions=new Set([1,13,22]);
 const css=`
 .tunnel-map{position:fixed;z-index:6;box-sizing:border-box;display:block;pointer-events:auto;cursor:pointer;overflow:hidden;
  border:1px solid #cce1e94a;border-radius:16px;background:#0e1d29ef;color:#fff7e3;box-shadow:0 5px 19px #08122355;touch-action:manipulation;
@@ -256,7 +258,7 @@ export function createMinimap(){
   // 전투에서는 친구 점, 이름, 개수도 그리지 않는다.
   if(!battle){
    for(const e of sim.ents){
-    if(e===me||e.inactive||!e.alive||e===goal?.ent)continue;
+    if(e===me||e.inactive||!e.alive||e===goal?.ent||ctx.story?.four&&!companions.has(e.id))continue;
     const [x,y]=xy(e.x,e.y);
     if(x<1||x>w-1||y<1||y>h-1)continue;
     const r=e.id===1?4.3:full?2.8:3.2;
@@ -304,7 +306,9 @@ export function createMinimap(){
    sim=ctx.sim;map=atlas(sim);battle=!!sim.multiplayer||!sim.story;
    key='';dirty=true;full=false;keyItems();
   }
-  me=sim.me;goal=battle?null:target;
+  me=sim.me;
+  const hidden=ctx.story?.four&&target?.ent&&(!companions.has(target.ent.id)||target.ent.inactive||!target.ent.alive);
+  goal=battle||hidden?null:target;
   const now=performance.now(),viewport=innerWidth+'x'+innerHeight;
   if(root.hidden){root.hidden=false;dirty=true;}
   if(!dirty&&now<frame&&viewport===screenSize)return;

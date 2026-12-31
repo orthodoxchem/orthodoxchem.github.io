@@ -612,7 +612,9 @@ export async function createAudio({ mute = false } = {}) {
     if (!lv) lon.co2 = 0; K.loopSet('co2', lv * .5, pan, cut, now);
     // 수로: y 25~26. 수로 쪽(+z)에서 들린다
     const wv = clamp((me.y - 20.5) / 4, 0, 1); lx.water = me.x; ly.water = 25.5; lon.water = wv > 0 && Math.abs(me.y - 25.5) > 1 ? 1 : 0;
-    K.loopSet('water', (title ? .5 : 1) * wv * wv * .2 * (inCar ? .35 : 1) * (ctx.paused ? .3 : 1), lon.water ? sidePan(me.x, 25.5) * .7 : 0, inCar ? 1400 : 9000, now);
+    const flood=ctx.story?.flood;
+    const surge=flood?(.105+.21*flood.level)*(flood.active?1:.55):0;
+    K.loopSet('water', Math.max(surge,(title ? .5 : 1) * wv * wv * .2 * (inCar ? .35 : 1)) * (ctx.paused ? .3 : 1), lon.water ? sidePan(me.x, 25.5) * .7 : 0, flood?4300:inCar ? 1400 : 9000, now);
     // 숨 막힘: 공기가 40% 아래면 느린 박동
     const air = ctx.story && ctx.story.air != null ? ctx.story.air : 1; K.loopSet('pulse', active && air < .4 ? (.4 - air) / .4 * .5 : 0, 0, 18000, now);
   }

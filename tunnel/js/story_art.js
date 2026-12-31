@@ -31,7 +31,7 @@ export function createFieldArt(engine,sim,view) {
     parent.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
     parent.clear();
   }
-  let gateState=null,released=0,seat=null;
+  let gateState=null,released=0,seat=null,levitation=0;
   // 좌판 중심이 (x,z)다. 차체는 +X 방향이고 손잡이는 뒤에서 미는 학생 쪽을 향한다.
   // 접힌 천, 프레임, 앞뒤 차축을 각각 한 메시로 묶어 이동 중에는 변환만 갱신한다.
   function buildChair(){
@@ -133,8 +133,27 @@ export function createFieldArt(engine,sim,view) {
   function set(kind,x,z) {
     empty(props); seat=null; updateProp=nil;gateState=null;
     props.position.set(x,floor(x,z)+.018,z);
-    if(kind==='glass'){
-      released=0;
+    if(kind==='daylight'){
+      // 카메라가 덮개 바로 밑까지 올라온다. 뚫린 환기구로 엔딩과 같은 새벽 하늘을 보여 준다.
+      const sky=new T.CircleGeometry(1.6,64);
+      const colors=[],p=sky.attributes.position;
+      for(let i=0;i<p.count;i++){
+        const u=clamp(.60-.48*p.getY(i),0,1);
+        const c=new T.Color(0xfff3da).lerp(new T.Color(0x9bcce5),u);
+        colors.push(c.r,c.g,c.b);
+      }
+      sky.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      const skyCap=mesh(props,sky,0xffffff,0,m(9.32),0,true);
+      skyCap.material.vertexColors=true;skyCap.material.fog=false;
+      skyCap.rotation.x=Math.PI/2;
+      const rim=mesh(props,new T.TorusGeometry(1.16,.044,8,64),0xb3a796,0,m(9.06),0);
+      rim.rotation.x=Math.PI/2;
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6;
+        orb(.042,0x424d57,1.185*Math.cos(a),m(9.03),1.185*Math.sin(a));
+      }
+    } else if(kind==='glass'){
+      released=levitation=0;
       box(.035,1.52,2.35,0x9cdadd,0,.76,0,true,.17);
       for (const i of [-1,1]) box(.045,1.55,.065,0x747989,0,.775,i*1.15);
       for(let i=-4;i<=4;i++) box(.05,.035,.018,0xb0eee6,.012,.38,i*.25,true);
@@ -153,14 +172,25 @@ export function createFieldArt(engine,sim,view) {
       caseAt(.968,.23,-.3,.47,.44,.78,0x173849,.058);
       caseAt(.955,.35,.396,.43,.7,.57,0x593638,-.085);
       caseAt(.89,.832,.024,.445,.4,.94,0xb06936,.195);
-      box(.05,.16,.072,0x20b49f,1.214,.271,-.13);
+      const loop=mesh(props,new T.TorusGeometry(.076,.019,7,24),0xffc43c,1.245,.34,-.13,true);
+      loop.rotation.y=Math.PI/2;
       const light=orb(.065,0xffca4e,1.253,.19,-.14,true);
+      const field=[];
+      for(let i=0;i<3;i++){
+        const rim=mesh(props,new T.TorusGeometry(.55,.011,6,40),0xffb6c7,.91,.3,0,true,.76);
+        rim.rotation.x=Math.PI/2;field.push(rim);
+      }
       updateProp=()=>{
+        field.forEach((o,i)=>{
+          const u=(clock*.8+i/3)%1;
+          o.visible=levitation>.02;o.position.y=.1+u*1.22;
+          o.scale.set(.8,1.34,1);o.material.opacity=(1-u)*levitation*.9;
+        });
         dot.position.z=clamp((sim.me.y-z-.16)*.5,-1.08,1.08);
         dot.scale.setScalar(.87+.12*Math.sin(6*clock));light.scale.copy(dot.scale);
         for(const [o,y,z,r]of bags){
           const d=z<0?-1:1;o.position.z=z+released*d*.78;
-          o.position.y=y-Math.max(0,y-.38)*released;o.rotation.x=r-d*released*.35;
+          o.position.y=y-Math.max(0,y-.38)*released+levitation*(.29+.029*Math.sin(5*clock));o.rotation.x=r-d*released*.35;
         }
       };
     } else if(kind==='stone'){
@@ -192,11 +222,14 @@ export function createFieldArt(engine,sim,view) {
         wheel.rotation.x=Math.PI/2;
       }
       for(const y of [.24,.96]) box(1.2,.075,.8,steel,0,y,0);
+      box(.075,.078,.77,0x3b4c5c,.55,1.13,0);
       box(.62,.44,.54,0xb48860,-.18,.5,0);
       box(.72,.23,.61,0x654263,.15,1.12,0);
       // 객차 끝문이 원점이다. 카트가 움직여도 유리와 걸쇠의 위치는 바뀌지 않는다.
-      const trolley=props.children.map(o=>[o,o.position.x,o.position.z]);
+      const trolley=props.children.map(o=>[o,o.position.x,o.position.z,o.position.y]);
       const state=gateState={slot:0,open:0,tag:0,aside:0,roll:0};
+      const pack=box(.56,.23,.8,0xde853b,1.058,.119,-.82);
+      const belt=box(1.2,.047,.068,0xe48e4a,2.41,.99,-.85);
       const leafStart=props.children.length;
       const trim=0x446271;
       for(const edge of [-1,1])box(.08,2.78,.053,trim,-.062,1.39,edge*.464);
@@ -216,9 +249,14 @@ export function createFieldArt(engine,sim,view) {
       updateProp=()=>{
         const v=graphic?.kind==='slope'?graphic.value:0;
         const {open,slot,aside,roll}=state;
-        for(const [o,ox,oz] of trolley){
+        pack.visible=!!state.jammed;belt.visible=!!state.strap;
+        pack.position.x=1.058-roll*(1-open)*1.13;
+        pack.position.z=-.82*aside;
+        belt.position.z=-.82*aside-.13;
+        for(const [o,ox,oz,oy] of trolley){
           o.position.x=ox+1.92-roll*(1-open)*1.13;
           o.position.z=oz-aside*.82;
+          o.position.y=oy+(state.lift||0)*.15;
         }
         for(const [o,oz] of leaf){o.visible=open<.99;o.position.z=oz+open*.985;}
         low.position.y=1.15-slot*.47;rim.position.y=.948-slot*.47;latch.position.y=1.28-slot*.47;
@@ -258,7 +296,8 @@ export function createFieldArt(engine,sim,view) {
       box(m(.8),.08,1.90,0x65574e,span+m(.4),.02,0);
     }
   }
-  function guide(g,dt,near){
+  function guide(g,dt,near,flood){
+    const routeHeight=(x,y)=>Math.max(floor(x,y),flood?m(.375+.31*flood.level):0);
     const me=sim.me, eye=engine.heightAt(me.x,me.y);
     if(lastGoal!==g.id || clock>=stepAt){
       lastGoal=g.id; stepAt=clock+.29;
@@ -268,11 +307,11 @@ export function createFieldArt(engine,sim,view) {
     dots.forEach((o,i)=>{
       const p=path[i+1];o.visible=!!p&&!near;
       if(o.visible){
-        o.position.set(p[0],floor(...p)+.08,p[1]);
+        o.position.set(p[0],routeHeight(...p)+.08,p[1]);
         o.scale.setScalar(.65+.33*Math.cos(i*.7-clock*4.3));
       }
     });
-    const base=floor(g.x,g.y);end.position.set(g.x,base+.065,g.y);
+    const base=floor(g.x,g.y);end.position.set(g.x,routeHeight(g.x,g.y)+.065,g.y);
     beacon.position.set(g.x,base+g.h*scale+.18+.08*Math.sin(clock*3),g.y);
     beacon.rotation.y=clock*1.8; beacon.visible=!near;
     const front=path[Math.min(4,path.length-1)];
@@ -289,7 +328,7 @@ export function createFieldArt(engine,sim,view) {
   }
   return {
     route:guide,hideRoute(){route.visible=false;},set,clear,chair,
-    release(v){released=v;},
+    release(v){released=v;},lift(v){levitation=v;},
     gate(values){if(gateState)Object.assign(gateState,values);},
     read(kind,data={}){
       graphic=kind?{kind,...data}:null;card.hidden=!graphic;
@@ -315,7 +354,28 @@ function paint(c,g){
   c.clearRect(0,0,450,200);rect(0,0,450,200,'rgba(13,29,45,.96)');
   rect(0,0,5,200,mint);text(g.title||'관측 기록',20,28,17,mint);text(g.tag||'',430,28,14,amber,'right');
   line(18,42,432,42,shade,1);text(g.hint||'',21,182,15,paper);
-  if(g.kind==='care'){
+  if(g.kind==='hatch'){
+    const x=65+316*v,col=v>=.78?mint:amber;
+    line(29,100,65,100,grey,12);
+    line(65,100,393,100,shade,23);
+    for(let i=0;i<9;i++)line(83+i*36,90,83+i*36,97,grey,2);
+    dot(65,100,17,grey);dot(65,100,8,shade);
+    text('경첩',42,70,15);text('반대쪽 끝',332,70,14,mint);
+    line(65,100,x,100,col,4);dot(x,100,6,col);
+    line(x,151,x,116,col,5);line(x-11,129,x,116,col,4);line(x+11,129,x,116,col,4);
+    text('손',x+19,149,14,col);
+  }else if(g.kind==='brake'){
+    const y=124-v*52,col=g.open?mint:amber;
+    rect(20,149,410,5,grey);
+    rect(203,48,124,Math.max(2,y-64),shade);
+    dot(264,y,24,grey);dot(264,y,18,shade);dot(264,y,6,paper);
+    const x=g.open?126:67;
+    rect(x,121,91,28,col);rect(x+14,117,49,4,col);rect(x+12,121,6,28,shade);
+    rect(x+69,121,6,28,shade);text('가방',x+26,141,14,'#152234');
+    if(g.open){
+      line(224,133,270,133,mint,4);line(258,122,270,133,mint,4);line(258,144,270,133,mint,4);
+    }else text('기다려',341,107,16,grey);
+  }else if(g.kind==='care'){
     const x=58+334*v;
     if(g.wind){
       const cover=Math.abs(v-.26)<=.088, air=cover?grey:mint;
@@ -334,7 +394,7 @@ function paint(c,g){
     }else{
       rect(50,87,335,44,'#c98d70');dot(386,109,22,'#c98d70');
       rect(43,79,106,60,'#4c7883');rect(130,79,19,60,'#7497a1');
-      const wound=58+334*.66,match=Math.abs(v-.66)<=.066;
+      const wound=58+334*.66,match=Math.abs(v-.66)<=(g.tolerance??.066);
       dot(wound,109,12,'#862e34');line(wound,55,wound,76,amber,3);
       line(wound,142,wound,158,amber,3);
       const edge=match?mint:paper;

@@ -1,8 +1,123 @@
-// 엔딩: 환기구 밖. 부서진 달, 오로라, 비처럼 내리는 돌, 불 꺼진 도시. 2부(야영지)로 이어지는 장면.
+// 단편은 비상 해치의 새벽, 장편은 부서진 달이 보이는 야영지.
 import { THREE } from './lib.js';
 import { m, hash, clamp } from './const.js';
 
+// 침수 열차 밖. 배경과 시설은 m 단위로 만들고 학생과 카메라는 본편 좌표계를 유지한다.
+function rescueDeck(engine){
+  const T=THREE,scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.035,460);
+  const deck=new T.Group();deck.scale.setScalar(m(1));scene.add(deck);
+  scene.fog=new T.FogExp2(0xc4d0d6,.018);
+  scene.environment=engine.scene.environment;scene.environmentIntensity=.35;
+  const hemi=new T.HemisphereLight(0xffefdc,0x808fa3,1.8),sun=new T.DirectionalLight(0xffcf9b,2.55);
+  sun.position.set(6,2,-7);
+  const fill=new T.DirectionalLight(0xd5edff,.96);fill.position.set(-4,5,5);scene.add(hemi,sun,fill);
+  const sky=new T.Mesh(new T.SphereGeometry(260,36,20),new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,
+    vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:`varying vec3 ray;
+      void main(){
+        vec3 d=normalize(ray);
+        float e=max(0.,d.y);
+        vec3 c=mix(vec3(1.,.65,.39),vec3(.37,.56,.72),smoothstep(.005,.27,e));
+        c=mix(c,vec3(.06,.21,.44),smoothstep(.19,.84,e));
+        float r=length(d-normalize(vec3(.333,.114,-1.)));
+        c+=vec3(1.,.64,.35)*(.56*exp(-r*7.)+1.3*(1.-smoothstep(.016,.018,r)));
+        gl_FragColor=vec4(c,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }));sky.renderOrder=-10;scene.add(sky);
+  const mesh=(g,mat,x,y,z,parent=deck)=>{
+    const o=new T.Mesh(g,mat);o.position.set(x,y,z);parent.add(o);return o;
+  };
+  const painted=(color,metalness=.14,roughness=.46)=>new T.MeshStandardMaterial({color,metalness,roughness});
+  const steel=painted(0x687989,.54),gold=painted(0xe59b34),dark=painted(0x2d414c),edge=painted(0xb4c1c9,.53,.25);
+  const box=(x,y,z,w,h,d,mat,parent)=>mesh(new T.BoxGeometry(w,h,d),mat,x,y,z,parent);
+  const pole=(x,y,z,r,h,mat,parent)=>mesh(new T.CylinderGeometry(r,r,h,12),mat,x,y,z,parent);
+  // 능선과 저지대에 옅은 안개가 걸리도록 원경부터 세 겹을 만든다.
+  for(let k=0;k<3;k++){
+    const z=[-88,-49,-24][k],xyz=[],idx=[];
+    for(let i=0;i<=168;i++){
+      const x=(i-84)*(-z/48),p=i*.084+2.6*k;
+      const y=1-z*(.053+.039*Math.sin(p)+.018*Math.sin(2.9*p)+.011*hash(i,k));
+      xyz.push(x,-14,z,x,y,z);
+      if(i){const n=2*i;idx.push(n-2,n,n+1,n-2,n+1,n-1);}
+    }
+    const ridge=new T.BufferGeometry();
+    ridge.setAttribute('position',new T.Float32BufferAttribute(xyz,3));ridge.setIndex(idx);
+    mesh(ridge,new T.MeshBasicMaterial({color:[0xc5aeb3,0x8197a6,0x486271][k]}),0,0,0);
+  }
+  const floor=engine.tex.mat('ballast',{bake:false,color:0x8796a2,normalScale:new T.Vector2(.72,.72)});
+  const disk=new T.RingGeometry(.686,22,96).rotateX(-Math.PI/2);
+  const {position,uv}=disk.attributes;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,position.getX(i)*.49,position.getZ(i)*.49);
+  mesh(disk,floor,0,0,0);
+  // 젖은 출구의 턱과 접힌 덮개. 카메라는 열린 쪽에서 올라온다.
+  mesh(new T.CylinderGeometry(.69,.69,2.5,48,1,true),new T.MeshStandardMaterial({color:0x172a33,side:T.DoubleSide}),0,-1.15,0);
+  mesh(new T.RingGeometry(.68,.835,48).rotateX(-Math.PI/2),steel,0,.096,0);
+  mesh(new T.CylinderGeometry(.835,.835,.095,48,1,true),dark,0,.047,0);
+  mesh(new T.TorusGeometry(.698,.029,8,56).rotateX(Math.PI/2),edge,0,.1,0);
+  const lid=new T.Group();lid.position.set(-1.45,.108,.175);deck.add(lid);
+  pole(0,0,0,.682,.092,steel,lid);
+  mesh(new T.TorusGeometry(.594,.019,7,40).rotateX(Math.PI/2),dark,0,.05,0,lid);
+  for(const x of [-.144,.144])box(x,.076,0,.023,.08,.026,edge,lid);
+  box(0,.12,0,.313,.022,.026,edge,lid);
+  for(const x of [-.254,.254]){
+    pole(x,-.55,-.526,.032,2.45,gold);
+    mesh(new T.TorusGeometry(.127,.031,8,16,Math.PI).rotateY(Math.PI/2),gold,x,.675,-.653);
+    pole(x,.36,-.78,.031,.63,gold);
+  }
+  for(let i=0;i<6;i++)pole(0,.144-.285*i,-.524,.021,.51,edge).rotation.z=Math.PI/2;
+  const rails=new T.InstancedMesh(new T.CylinderGeometry(.025,.025,1,10),steel,20),d=new T.Object3D();
+  for(let i=0;i<18;i++){
+    d.position.set((i-8.5)*1.15,.54,-4.8);d.scale.y=1.08;d.updateMatrix();rails.setMatrixAt(i,d.matrix);
+  }
+  for(let i=0;i<2;i++){
+    d.rotation.z=Math.PI/2;d.scale.y=19.55;d.position.set(0,.48+i*.6,-4.8);d.updateMatrix();rails.setMatrixAt(18+i,d.matrix);
+  }
+  deck.add(rails);
+  const lamps=[];
+  for(const side of [-1,1]){
+    const x=side*1.86,z=-2.2,mat=new T.MeshBasicMaterial({color:0xff963d,toneMapped:false});
+    pole(x,.46,z,.047,.93,steel);pole(x,.96,z,.104,.101,dark);
+    pole(x,1.051,z,.073,.11,mat);pole(x,1.121,z,.086,.034,dark);
+    const light=new T.PointLight(0xff913a,1.4,4);
+    light.position.set(x,1.045,z);deck.add(light);
+    const glow=new T.Sprite(new T.SpriteMaterial({map:engine.tex.load('assets/tex/glow.webp',true),color:0xffaa52,
+      transparent:true,blending:T.AdditiveBlending,depthWrite:false}));
+    glow.position.set(x,1.064,z+.097);glow.scale.setScalar(.7);deck.add(glow);
+    lamps.push({light,glow});
+  }
+  const ctx={four:true,aftermath:true,firstAid:true};
+  function enter(c,flags){
+    ctx.aidStage=flags?.aidStage||0;
+    ctx.answered=false;ctx.wave=0;
+    c?.stage?.(13,scene,m(-.94),.004,m(-1.55),.36);
+    c?.stage?.(1,scene,m(-.034),.004,m(-1.094),.03);
+    c?.stage?.(22,scene,m(.921),.004,m(-1.134),-.45);
+  }
+  function draw(c,dt,t){
+    ctx.speaker=window.T30?.story?.S?.speaker??-1;
+    if(ctx.speaker===1)ctx.answered=true;
+    if(ctx.speaker===13||ctx.answered&&ctx.speaker!==1)ctx.wave=Math.min(1,ctx.wave+dt*2.6);
+    const ratio=engine.size.w/Math.max(1,engine.size.h);
+    const u=clamp(t/2.84,0,1),v=u*u*(3-2*u);
+    camera.aspect=ratio;camera.fov=ratio<1?66:53;camera.updateProjectionMatrix();
+    const aperture=Math.tan(camera.fov*Math.PI/360)*ratio;
+    const z0=Math.max(.36,1.34/aperture-1.1),z=Math.max(1.15,1.71/aperture-1.35);
+    camera.position.set(m(.037*Math.sin(t*1.26)),m(.51+1.102*v+.011*Math.sin(t*2)),m(z0+v*(z-z0)));
+    camera.lookAt(0,m(1.395-.2*v),m(-1.36));
+    for(const {light,glow} of lamps){
+      const bright=.5+.5*Math.sin(t*3.65);
+      light.intensity=.18+1.15*bright;glow.material.opacity=.34+.51*bright;
+    }
+    c?.tickStage?.(dt,t,ctx);
+  }
+  return {scene,camera,enter,draw};
+}
+
 export async function createEnding(engine) {
+  let deck=null,four=false;
   let campOn = false, ct = 0; let scene = null, cam = null, t = 0, on = false, U = null, rain = null, moonG = null, fire = null, fireL = null, still = null, drops = null, camp = null; const N = 260, dummy = new THREE.Object3D();
   const COL = ['#e65aa0', '#2f8fdd', '#6cc5de', '#d3362b', '#e8b900', '#1c9a5b'].map(c => new THREE.Color(c));
   const hill = (x, z) => Math.sin(x * .06 + 1) * 1.6 + Math.sin(z * .05) * 1.8 + Math.sin(x * .17 + z * .11) * .45 - Math.exp(-(x * x + z * z) / 160) * (Math.sin(1) * 1.6);
@@ -52,16 +167,28 @@ export async function createEnding(engine) {
   function setFire(v) { if (fire) { fire.visible = !!v; fireL.intensity = v ? 26 : 0; } } function setStill(s) { if (still) { still.visible = s > 0; drops.visible = s > 1; } }
   const chars = () => window.T30 && window.T30.chars;
   function frame(dt) {
+    if(four){t+=dt;deck.draw(chars(),dt,t);return;}
     t += dt; U.uTime.value = t; const k = clamp(t / 16, 0, 1), e = k * k * (3 - 2 * k), z = engine.size; cam.aspect = z.w / z.h; const tall = cam.aspect < 1; cam.fov = tall ? 74 : 56; cam.updateProjectionMatrix();
     const x0 = -3.2, y0 = hill(-3.2, 1.2) + .5; if (campOn) { const a = api.anchors.fire; ct += dt; const s = clamp(ct / 10, 0, 1); cam.position.set(a.x - .28 + Math.sin(t * .13) * .08, a.y + m(.5) + Math.sin(t * .21) * .03, a.z + 2.3 - s * .3); cam.rotation.set(tall ? -.07 : -.035, .03 + Math.sin(t * .11) * .02, 0); if (tall) cam.fov = 62; cam.updateProjectionMatrix(); } else cam.position.set(x0 + e * 2.7 + Math.sin(t * .13) * .12, y0 + e * 1.75 + Math.sin(t * .21) * .05, 3.0 + e * 2.7); if (!campOn) cam.rotation.set(.62 - e * .5 + Math.sin(t * .17) * .008, -.16 - e * .1, 0);
     moonG.rotation.set(.1, t * .006, .05); for (let i = 0; i < N; i++) { const far = i > 60, sp = 5 + hash(i, 31) * 8, h = 120, y = h - ((t * sp + hash(i, 32) * h) % h), x = (hash(i, 33) - .5) * (far ? 260 : 60) + y * .22, zz = -6 - hash(i, 34) * (far ? 190 : 46); dummy.position.set(x, y - 3, zz); dummy.rotation.set(0, 0, -.22); const s = far ? 1.7 : .8; dummy.scale.set(s, (far ? 9 : 4.5) * (.6 + hash(i, 35)), s); dummy.updateMatrix(); rain.setMatrixAt(i, dummy.matrix); } rain.instanceMatrix.needsUpdate = true;
     if (fire.visible) { fire.scale.y = .95 + Math.sin(t * 13) * .1; fireL.intensity = 24 + Math.sin(t * 17) * 4 + Math.sin(t * 7) * 3; }
     const c = chars(); if (c && c.tickStage) c.tickStage(dt, t);
   }
-  const api = { anchors: null, setFire, setStill, get camera() { return cam; }, get scene() { return scene; },
+  const api = { anchors: null, setFire, setStill, get camera() { return four?deck.camera:cam; }, get scene() { return four?deck.scene:scene; },
     // 야영지: 불 건너편에 리안이 앉아 있다
     setCamp() { campOn = true; ct = 0; const c = chars(), a = api.anchors.fire; if (c && c.stage) c.stage(1, scene, a.x - .95, hill(a.x - .95, a.z - .5) + .02, a.z - .5, .42, 'sit'); },
-    show() { if (!scene) build(); t = 0; on = true; campOn = false; setStill(0); setFire(false); engine.alt = { scene, camera: cam }; const c = chars(); if (c && c.stage) { const x = .55, z = .2; c.stage(1, scene, x, hill(x, z) + .02, z, 2.75); } frame(0.001); },
+    show(data={}) {
+      if(on)api.hide();
+      four=!!data.four;t=0;on=true;campOn=false;
+      if(four){
+        deck??=rescueDeck(engine);
+        engine.alt={scene:deck.scene,camera:deck.camera};
+        deck.enter(chars(),window.T30?.story?.S?.flags);frame(.001);return;
+      }
+      if(!scene)build();setStill(0);setFire(false);engine.alt={scene,camera:cam};
+      const c=chars();if(c&&c.stage){const x=.55,z=.2;c.stage(1,scene,x,hill(x,z)+.02,z,2.75);}
+      frame(.001);
+    },
     hide() { on = false; engine.alt = null; const c = chars(); if (c && c.unstage) c.unstage(); }, update(dt) { if (on) frame(dt); } };
   return api;
 }

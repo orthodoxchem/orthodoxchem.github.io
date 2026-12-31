@@ -1,0 +1,144 @@
+// 3호차에서 사다리까지 같은 수면을 쓴다. 객차 바닥은 터널보다 35cm 높다.
+import { THREE } from './lib.js';
+import { G, m, clamp } from './const.js';
+
+function makeWater() {
+  const width=G.W-3, depth=G.H-1;
+  const geo=new THREE.PlaneGeometry(width,depth,width*2,depth*2).rotateX(-Math.PI/2);
+  const mat=new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false,
+    uniforms:{time:{value:0},rise:{value:0}},
+    vertexShader:`
+      uniform float time, rise;
+      varying vec3 world;
+      void main(){
+        vec3 p=position;
+        float a=sin(2.7*p.x+1.3*p.z-2.1*time);
+        float b=sin(4.3*p.z-1.2*p.x+1.7*time);
+        p.y+=(a+.56*b)*(.006+.011*rise);
+        world=(modelMatrix*vec4(p,1.)).xyz;
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+      }`,
+    fragmentShader:`
+      uniform float time, rise;
+      varying vec3 world;
+      void main(){
+        vec3 ray=cameraPosition-world;
+        float d=length(ray);
+        vec2 p=world.xz;
+        float t=time;
+        // 교차하는 잔물결과 천장에서 떨어지는 물방울의 원형 파문
+        float a=sin(dot(p,vec2(5.2,1.7))-2.4*t);
+        float b=sin(dot(p,vec2(-2.8,7.1))+1.6*t+.87*a);
+        float c=sin(dot(p,vec2(11.3,17.2))+2.7*t+a+1.5*b);
+        vec2 cell=p/3.8;
+        float seed=fract(dot(floor(cell),vec2(.713,.387)));
+        float phase=fract(.34*t+seed);
+        vec2 radial=(fract(cell)-vec2(.32+.31*seed,.43+.17*seed))*3.8;
+        float arc=length(radial)-phase*1.13;
+        float ring=(1.-smoothstep(.0,.12,abs(arc)))*(1.-phase);
+        vec2 ripple=vec2(.7*a+.4*b,b+.55*c)+ring*radial*3.;
+        vec3 n=normalize(vec3(.095*ripple.x,1.,.124*ripple.y));
+        vec3 eye=normalize(ray);
+        float edge=pow(1.-clamp(dot(n,eye),0.,1.),3.);
+        vec3 r=reflect(-eye,n);
+        vec2 lamp=p+r.xz*(2.7/max(.13,r.y));
+        vec2 streak=abs(fract(lamp/vec2(4.3,3.3))-.5);
+        float shine=(1.-smoothstep(.008,.064,streak.y))*(1.-smoothstep(.12,.42,streak.x));
+        shine*=smoothstep(.02,.44,r.y);
+        vec3 water=mix(vec3(.013,.05,.069),vec3(.044,.153,.181),.48+.22*b+.22*a);
+        water+=vec3(.09,.195,.25)*edge+vec3(.25,.48,.56)*ring;
+        water+=vec3(.82,.87,.76)*shine*(.57+.13*c);
+        float alpha=.27+.13*rise+.12*edge+.19*shine+.16*ring;
+        alpha*=smoothstep(.02,.28,ray.y)*(1.-smoothstep(12.,33.,d));
+        gl_FragColor=vec4(water,alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  const mesh=new THREE.Mesh(geo,mat);
+  mesh.name='침수 · 객차와 터널';mesh.renderOrder=1;mesh.visible=false;
+  mesh.position.set(G.W/2,0,G.H/2);
+  return mesh;
+}
+
+// 우측 조작부에 같이 배치하면 미니맵이 남은 공간을 계산할 때 시계도 고려한다.
+function makeClock() {
+  const row=globalThis.document?.querySelector?.('#ui .hud .tr');
+  if(!row)return null;
+  const root=document.createElement('div');
+  root.className='flood-clock';root.hidden=true;
+  root.innerHTML=`
+    <style>
+    #ui .flood-clock{--alert:#ffda83;color:#f8fbff;background:linear-gradient(115deg,#102331f7,#121b28f0);
+      width:184px;padding:8px 12px 10px;position:relative;overflow:hidden;border-radius:12px;
+      border:1px solid #bacfdc52;box-shadow:0 4px 14px #05091742;pointer-events:none}
+    #ui .flood-clock[data-urgent="1"]{--alert:#ffb08f;border-color:#e98257;background:#331e1bf5}
+    #ui .flood-clock[data-urgent="2"]{--alert:#ffcec0;border-color:#ff876f;background:#551918f5}
+    #ui .flood-clock div{display:flex;align-items:center;gap:6px;justify-content:space-between;color:var(--alert)}
+    #ui .flood-clock strong{font-size:12px;white-space:nowrap}
+    #ui .flood-clock time{font-size:26px;font-variant-numeric:tabular-nums;letter-spacing:.02em;line-height:1.1;font-weight:850}
+    #ui .flood-clock span{display:block;margin-top:3px;font-size:13px;line-height:1.34;word-break:keep-all;overflow-wrap:anywhere}
+    #ui .flood-clock i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--alert);transform-origin:left}
+    @media(max-width:760px),(max-height:510px){
+      #ui .flood-clock{width:min(130px,36vw);padding:6px 8px 8px;border-radius:9px}
+      #ui .flood-clock time{font-size:20px}
+      #ui .flood-clock strong,#ui .flood-clock span{font-size:11px}
+    }
+    @media(max-width:410px){#ui .flood-clock strong{font-size:0}#ui .flood-clock strong::after{content:"침수";font-size:11px}}
+    </style>
+    <div><strong>침수 경보</strong><time role="timer" aria-label="남은 시간"></time></div>
+    <span></span><i></i>`;
+  row.append(root);
+  return {root,time:root.querySelector('time'),text:root.querySelector('span'),bar:root.querySelector('i')};
+}
+
+export function createFlood(scene,snd=()=>{}) {
+  const water=makeWater(), uniforms=water.material.uniforms;
+  scene.add(water);
+  let clock=null,prev=Infinity,disposed=false;
+  function update(S,dt){
+    if(disposed)return;
+    const f=S?.flood;
+    water.visible=!!f;
+    if(!f){
+      if(clock&&!clock.root.hidden)clock.root.hidden=true;
+      prev=Infinity;return;
+    }
+    const rise=clamp(Number(f.level)||0,0,1);
+    uniforms.rise.value=rise;
+    uniforms.time.value+=Math.max(0,dt||0);
+    water.position.y=m(.35+.025+.31*rise);
+    const seconds=Math.max(0,Math.ceil(f.remaining||0));
+    const quiet=!f.active||S.lock||S.choice||dt<=0;
+    if(quiet){
+      if(clock&&!clock.root.hidden)clock.root.hidden=true;
+      if(!f.running&&!f.active)prev=Infinity;
+      return;
+    }
+    if(!clock)clock=makeClock();
+    if(clock){
+      const {root,time,text,bar}=clock;
+      const warning=f.warning||'수위가 올라간다';
+      const urgent=seconds<=10?'2':seconds<=30?'1':'0';
+      const resumed=root.hidden;
+      if(resumed)root.hidden=false;
+      if(root.dataset.urgent!==urgent)root.dataset.urgent=urgent;
+      if(text.textContent!==warning)text.textContent=warning;
+      if(resumed||seconds!==prev||!time.textContent){
+        time.textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+        bar.style.transform='scaleX('+clamp(seconds/Math.max(1,f.duration||1),0,1)+')';
+      }
+    }
+    if(seconds<prev&&seconds>0){
+      if([60,30,15,10,5].some(t=>seconds===t||(prev!==Infinity&&prev>t&&seconds<t))) snd('alarm');
+      else if(seconds<10)snd('tick');
+    }
+    prev=seconds;
+  }
+  return {update,dispose(){
+    if(disposed)return;
+    disposed=true;clock?.root.remove();
+    scene.remove(water);water.geometry.dispose();water.material.dispose();
+  }};
+}

@@ -298,26 +298,32 @@ export function createCoach(engine,chars) {
   if(new Set(riders.map(r=>r[0])).size!==29)throw Error('3호차 출발 명단을 확인하세요');
   for(const [id,x,z,pose,turn=0,home] of riders)seats.push({id,x,z,pose,turn,home});
   const pv=new T.Vector3(),pt=new T.Vector3(),aim=new T.Vector3();
-  let board=null,clock=0,beat=null,since=0,tunnel=0;
+  let board=null,clock=0,beat=null,since=0,tunnel=0,surge=-1;
   const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
   function exit(){
     if(engine.alt?.scene===scene)engine.alt=null;
-    board?.dispose();board=null;clock=0;beat=null;since=0;tunnel=0;
+    board?.dispose();board=null;clock=0;beat=null;since=0;tunnel=0;surge=-1;
+    handprint.visible=false;
   }
   function update(dt,shot,rian){
     if(!board){board=chars.board(scene,seats);engine.alt={scene,camera};}
     const first=beat==null;
-    if(shot!==beat){beat=shot;since=0;}
+    if(shot!==beat){
+      beat=shot;since=0;
+      if(beat==='torrent')surge=0;
+      else if(beat!=='impact')surge=-1;
+    }
     since+=dt;clock+=dt;
     const sw=reduced?0:1, jolt=beat==='impact'?Math.min(1,since*2.4):0;
     const drift=sw*sin(clock*.86)*.013, pulse=sw*sin(clock*7)*.0025;
     const hit=(s)=>Math.exp(-Math.abs(since-s)*9.2);
     const slam=jolt?hit(.55)+.71*hit(1.32)+.42*hit(2.16)+hit(3.12)+.67*hit(4.51):0;
     const burst=beat==='impact'?Math.exp(-since*14)+.84*slam:0;
-    const night=beat==='palm'||beat==='impact';
+    const wet=surge>=0,night=wet||beat==='palm'||beat==='impact';
+    if(wet)surge+=dt;
     tunnel=night?Math.min(1,Math.max(beat==='impact'?1:.78,tunnel+dt*1.33)):0;
-    scenery.update(clock,tunnel);
-    dew.opacity=T.MathUtils.smoothstep(tunnel,.38,.89);
+    scenery.update(clock,tunnel,wet?(reduced?.66+surge*.33:surge):-1);
+    dew.opacity=wet?0:T.MathUtils.smoothstep(tunnel,.38,.89);
     handprint.visible=dew.opacity>0;
     sun.intensity=(1-tunnel)*2.12;fill.intensity=(night?.48:.68)+burst*sw*2.9;
     hemi.intensity=(1.73-.76*tunnel)*(jolt>.28?.24:1);
@@ -341,14 +347,15 @@ export function createCoach(engine,chars) {
       if(title){pt.x+=.28;pt.z-=.33;pt.y=1.075;}
       if(beat==='voice')pt.y-=.058;
       if(beat==='palm'){pt.x+=.1;pt.y+=.09;}
+      if(wet){pt.x+=.145;pt.z-=portrait?.195:.24;}
     }
     const fov=aisle?(narrow?74:portraitShot?48:ar>1.87?53:57):title?(narrow?66:55):portrait?69:narrow?64:51;
     camera.fov=fov;camera.aspect=ar;camera.updateProjectionMatrix();
-    const cue={title,beat:title?'ride':beat,talk:!title&&rian?.talk>0,mood:rian?.mood,look:pv.toArray()};
+    const cue={title,beat:title?'ride':beat==='torrent'?'palm':beat,talk:!title&&rian?.talk>0,mood:rian?.mood,look:pv.toArray()};
     board.update(dt,clock,cue);
     const eye=board.eyePos?.(1);
     if(eye&&!aisle){
-      pt.y=eye.y-(title&&!narrow?.075:portrait?.21:.168)-(beat==='voice'?.055:0)+(beat==='palm'?.10:0);
+      pt.y=eye.y-(title&&!narrow?.075:portrait?.21:.168)-(beat==='voice'?.055:0)+(beat==='palm'||wet?.10:0);
       if(title&&narrow)pt.y=eye.y-.41;
     }
     if(first||aisle||title||since<=dt&&beat==='ear')aim.copy(pt);

@@ -121,13 +121,60 @@ void main(){
 const fragmentShader=`
 varying vec3 point;
 varying vec2 pane;
-uniform sampler2D hills,village,field;
-uniform float travel,darkness;
+uniform sampler2D hills,village,field,spray;
+uniform float travel,darkness,surge;
 vec2 parallax(vec2 slope,float d,float phase){
   return vec2((point.z-travel)/d*.4+slope.x*.4+phase,.5-((point.y-1.13)/d+slope.y)*1.6);
 }
 float band(float x, float halfW, float blur) {
   return 1.-smoothstep(halfW,halfW+blur,abs(x));
+}
+// 차창과 함께 움직이는 물길. 한 줄마다 유리 위에 붙어 있다가 미끄러지는 시점이 다르다.
+vec2 drip(vec2 p,float t,float density){
+  float lane=floor(p.x*density);
+  vec3 r=texture2D(spray,vec2(lane+.5,density+.5)/256.).rgb;
+  float clock=t*(.24+.58*r.g)+r.x;
+  float phase=fract(clock);
+  float y=p.y-.52+1.27*phase*phase;
+  float dx=fract(p.x*density)-.5+(r.z-.5)*.49+
+           .048*sin(28.*p.y+lane)+.032*sin(63.*p.y+.4*lane);
+  float stem=band(dx,.009,.052)*smoothstep(.0,.018,y)*(1.-smoothstep(.03,.39,y));
+  vec2 q=vec2(dx,clamp(y*density,-3.,0.)*.72+max(y*density,0.)*.44);
+  float radius=.058+.115*r.y;
+  float drop=1.-smoothstep(radius*.68,radius+.03,length(q));
+  float shine=1.-smoothstep(.012,.065,length(q+vec2(.033,-.047)));
+  float on=step(.22,r.g)*smoothstep(.02,.20,t+r.b*.12);
+  return on*vec2(drop+.5*stem,.28*stem+shine+.26*drop);
+}
+vec3 torrent(vec3 glass,vec2 p,float t){
+  // 물보라가 차체를 따라 +Z 방향으로 번지고, 첫 파도가 내려간 후 아래쪽에서 다시 솟는다.
+  float age=max(0.,t-.16*(p.x+.85));
+  float rise=smoothstep(0.,.46,age);
+  float crest=mix(-.30,.21,rise)-.31*smoothstep(.49,1.13,age);
+  crest+=.092*sin(3.85*p.x-4.65*t)+.059*cos(8.5*p.x-8.1*t);
+  vec2 flow=vec2(p.x-1.37*t,p.y-.21*sin(4.*t+2.*p.x));
+  vec3 rapids=texture2D(spray,flow*vec2(.027,.054)).rgb;
+  vec3 bubbles=texture2D(spray,flow*vec2(.106,.25)+rapids.rg*.012).rgb;
+  float grit=texture2D(spray,vec2(p.x-.86*t,p.y)*.625).r;
+  float height=crest-p.y+.145*(rapids.r-.5)+.086*(bubbles.r-.5)+.038*(grit-.5);
+  float wet=smoothstep(-.015,.011,height);
+  float froth=(1.-smoothstep(.018,.17,abs(height)))*(.20+.74*bubbles.g+.56*grit);
+  float spindrift=(1.-smoothstep(0.,.31,-height))*smoothstep(.56,.79,grit+.4*(bubbles.b-.5));
+  vec3 water=mix(vec3(.019,.079,.132),vec3(.11,.37,.44),rapids.b);
+  water*=.65+.4*bubbles.r+.31*band(height,.14,.25);
+  water+=vec3(.22,.34,.39)*smoothstep(.67,.92,bubbles.g*.6+grit*.4);
+  vec3 col=mix(glass,water,wet*.91);
+  col+=vec3(.54,.77,.88)*(froth*.65+.65*spindrift);
+  vec2 runs=drip(p,t,16.)+drip(p+vec2(.17,-.04),t*.86,37.)*.69;
+  // 파도가 지나간 자리에는 상대적으로 작은 물방울과 그 아래로 흐르는 밝은 꼬리가 남는다.
+  vec2 bead=p*64.;
+  vec3 seed=texture2D(spray,(floor(bead)+.5)/256.).rgb;
+  vec2 v=fract(bead)-.5+.57*(seed.rg-.5);
+  float speck=step(.79,seed.b)*(1.-smoothstep(.04,.19,length(v*vec2(1.,.78))));
+  float splash=smoothstep(.04,.45,age);
+  col*=1.-min(.62,.56*runs.x+.35*speck)*splash;
+  col+=vec3(.53,.82,.96)*splash*(runs.y+speck*(.43+1.8*v.y));
+  return col;
 }
 void main(){
   vec3 v=normalize(point-cameraPosition);
@@ -158,6 +205,7 @@ void main(){
   float lamp=band(mod(pz+6.,24.)-12.,.51,.75);
   night+=vec3(.64,.37,.15)*lamp*exp(-abs(py-1.7)*2.1);
   vec3 col=mix(morning,night,darkness);
+  if(surge>=0.)col=torrent(col,vec2(point.z+.4,point.y-1.25),surge);
   // 명암 전환 후 유리 위에 남는 선반 끝과 독서등의 반사광.
   float refl=point.y+slope.y*1.4;
   float edge=1.-smoothstep(.0,.11,min(1.-abs(pane.x),1.-abs(pane.y)));
@@ -173,8 +221,16 @@ void main(){
 
 export function createRailView(T,scene){
   const hills=countryside(T,0),village=countryside(T,1),field=countryside(T,2);
+  // 처음 한 번 만드는 노이즈 한 장을 파도와 유리 위 작은 물방울이 공유한다.
+  const data=new Uint8Array(256*256*4);
+  let seed=28341;
+  for(let i=0;i<data.length;i++)data[i]=(seed=(Math.imul(1664525,seed)+1013904223)>>>0)>>>24;
+  const spray=new T.DataTexture(data,256,256);
+  spray.wrapS=spray.wrapT=T.RepeatWrapping;
+  spray.magFilter=T.LinearFilter;spray.minFilter=T.LinearMipmapLinearFilter;
+  spray.generateMipmaps=true;spray.needsUpdate=true;
   const glass=new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide,
-    uniforms:{travel:{value:0},darkness:{value:0},hills:{value:hills},village:{value:village},field:{value:field}}});
+    uniforms:{travel:{value:0},darkness:{value:0},surge:{value:-1},spray:{value:spray},hills:{value:hills},village:{value:village},field:{value:field}}});
   const paint=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   const wall={points:[],rgb:[]},windowPane={points:[],uv:[]};
   const colors=new Map();
@@ -262,15 +318,16 @@ export function createRailView(T,scene){
   }
   const cabin=mesh(wall,paint),sky=mesh(windowPane,glass);
   return {
-    update(time,tunnel=0){
+    update(time,tunnel=0,surge=-1){
       const f=sat(tunnel);
       glass.uniforms.travel.value=time*20;
       glass.uniforms.darkness.value=f;
+      glass.uniforms.surge.value=surge;
       paint.color.setRGB(1-f*.7,1-f*.64,1-f*.56);
     },
     dispose(){
       for(const obj of [cabin,sky]){obj.removeFromParent();obj.geometry.dispose();obj.material.dispose();}
-      for(const tex of [hills,village,field])tex.dispose();
+      for(const tex of [hills,village,field,spray])tex.dispose();
     }
   };
 }
