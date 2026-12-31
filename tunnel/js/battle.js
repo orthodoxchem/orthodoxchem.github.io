@@ -15,7 +15,7 @@ export function createBattle(env) {
   const stoneNear = () => sim.picks.find(p => p.k==='stone' && Math.hypot(p.x-me.x,p.y-me.y)<1.1);
   const say = line => { U('line',null,line,{wait:false}); barkT=3.6; };
   const opening = [
-    [.3,'서로 다른 동아리 장비를 챙겨 왔다. 남은 사람은 화면 위에 뜬다.'],
+    [.3,'클릭 또는 Q로 공격하고 F로 교체해. 휴대폰에선 휘두르기와 물건 표시를 눌러.'],
     [4.4,'CO₂가 양쪽에서 밀려온다. 위쪽 지도의 밝은 구간으로 움직이자.'],
     [8.6,'바닥에 놓인 물건과 여진석은 가까이 가면 주울 수 있다.'],
     [PREP,'시작. 마지막까지 남아라.']
@@ -74,7 +74,7 @@ export function createBattle(env) {
       :z.phase==='wait'?'CO₂ 이동까지 '+Math.ceil(z.t)+'초':z.phase==='shrink'?'CO₂가 밀려온다':'마지막 구간';
     const title=sim.over?'우승 · '+sim.winner.name:'남은 사람 '+n+'명';
     const alert=sim.sit && SITS[sim.sit.id];
-    const text=me.alive && !sim.over && alert ? alert.name+' · '+Math.max(1,Math.ceil(sim.sit.dur-sim.sit.t))+'초 남음　'+alert.text.replace(/^\d+초 뒤 /,'') : me.alive?'마지막 한 사람이 되면 이긴다.':me.rank+'등으로 탈락했어. 경기가 끝나면 결과를 볼 수 있어.';
+    const text=me.alive && !sim.over && alert ? alert.name+' · '+Math.max(1,Math.ceil(sim.sit.dur-sim.sit.t))+'초 남음　'+alert.text.replace(/^\d+초 뒤 [^·]+· /,'') : me.alive?'마지막 한 사람이 되면 이긴다.':me.rank+'등으로 탈락했어. 경기가 끝나면 결과를 볼 수 있어.';
     if (hud.quest.title!==title || hud.quest.text!==text) hud.quest={title,text};
     hud.steps=[{text:status,done:false},{text:'쓰러뜨린 사람 '+me.kills+'명',done:false}];
     // 인원이 줄어들면 서로 찾을 수 있게 거리와 객차 방향만 알려 준다.
@@ -93,7 +93,7 @@ export function createBattle(env) {
       if (nearest && (n<=5 || scan || distance<16)) {
         const a=Math.atan2(nearest.y-me.y,nearest.x-me.x)-view.yaw;
         const arrow=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(a*4/Math.PI)+80)%8];
-        hud.steps.push({text:arrow+' '+(scan?scan.label:'가까운 상대')+' '+Math.round(distance*.75)+'m',done:false});
+        hud.steps.push({text:arrow+' '+(scan?scan.label:'가까운 상대')+' '+Math.max(1,Math.round(distance*.75))+'m',done:false});
       }
     }
     hud.strip={L:z.L/G.W,R:z.R/G.W,tL:z.toL/G.W,tR:z.toR/G.W,me:me.x/G.W,pal:-1,vent:sim.vent.x/G.W};
@@ -112,7 +112,7 @@ export function createBattle(env) {
     const moving=z.phase==='shrink'||z.t<12;
     if (!me.alive || sim.over) hud.hot=null;
     else if (b) mark(b.x,b.y,.7,'보급함 열기 (퀴즈)',true);
-    else if (stone) mark(stone.x,stone.y,.6,STONES[stone.id].name+'로 바꾸기',true);
+    else if (stone) mark(stone.x,stone.y,.6,'교체 · '+STONES[stone.id].name,true);
     else if (sim.time>=PREP && z.phase!=='end' && (me.x<(moving?z.toL:z.L)+1 || me.x>(moving?z.toR:z.R)-1)) {
       const margin=Math.min(3,(z.toR-z.toL)/2), tx=clamp(me.x,z.toL+margin,z.toR-margin);
       mark(tx,clamp(me.y,20.5,23.5),1.4,'환기구 방향 '+Math.round(Math.abs(tx-me.x)*.75)+'m',false);
@@ -142,13 +142,13 @@ export function createBattle(env) {
     get power(){const d=sim?.dark>0?clamp(sim.dark/1.5,0,1)*clamp((18-sim.dark)/.4,0,1):0; return (1-d*.95)*(me?.haze>0 ? .2 : 1);},
     get deadT(){return deadT;},
     next(){}, hint(){}, retry(){}, stage(){}, pal(){},
+    attack(){if(!choice && me.alive && !sim.over)swing=true;},
     takeSwing(){const s=swing; swing=false; return s;},
     interact(){
       if (choice || !me.alive || sim.over) return;
       const b=boxNear();
       if (b) sim.request('box',sim.boxes.indexOf(b));
       else if (me.stone && stoneNear()) sim.request('swap');
-      else swing=true;
     },
     onEvent(e){
       if (e.k==='sit') { const s=SITS[e.id]; U('toast',s.name,s.text,5.5); sound('alarm'); }

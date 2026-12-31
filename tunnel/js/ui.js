@@ -38,7 +38,7 @@ const MOOD = {
 const AVATAR = `<svg class="ava" viewBox="0 0 48 48" aria-hidden="true"><defs><clipPath id="t30ava"><circle cx="24" cy="24" r="24"/></clipPath></defs><g clip-path="url(#t30ava)"><rect width="48" height="48" fill="#4a2338"/><path d="M7 33C3.500 17 11 5.500 24 5.500S44.500 17 41 33l-2 15H9z" fill="#1b1520"/><path d="M17 36h14v12H17z" fill="#f6cfbd"/><path d="M6 48c1-7 8-9.500 18-9.500S41 41 42 48z" fill="#e9e4dc"/><path d="M19 39.500l5 4 5-4" fill="none" stroke="#e23b2e" stroke-width="2.200" stroke-linecap="round"/><ellipse cx="24" cy="26.500" rx="10.800" ry="11.300" fill="#ffe4d6"/><path d="M12 26c-.5-10 5-15.500 12-15.500S36.500 16 36 26c-3.300-1.200-5.800-3.800-7.200-7.500C26 22.300 20.500 25.300 12 26z" fill="#1b1520"/><ellipse cx="19.300" cy="28.300" rx="1.500" ry="2.100" fill="#35202c"/><ellipse cx="28.700" cy="28.300" rx="1.500" ry="2.100" fill="#35202c"/><path d="M16.500 24.800l4.300.700M31.500 24.800l-4.300.700" stroke="#1b1520" stroke-width="1.300" stroke-linecap="round"/><ellipse cx="16.600" cy="32" rx="2.300" ry="1.300" fill="#ff8fb0" opacity=".75"/><ellipse cx="31.400" cy="32" rx="2.300" ry="1.300" fill="#ff8fb0" opacity=".75"/><path d="M22.300 34.300q1.700 1 3.400 0" stroke="#a8455c" stroke-width="1.200" fill="none" stroke-linecap="round"/></g></svg>`.replace(/(\d)\.(\d)00\b/g, '$1.$2');
 const HEART5 = n => { let s = ''; for (let i = 0; i < n; i++) s += `<i class="hrt"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="hb" d="${HEART}"/></svg><b><svg viewBox="0 0 24 24" aria-hidden="true"><path class="hf" d="${HEART}"/></svg></b></i>`; return s; };
 
-const KEYS = [['W A S D', '이동'], ['마우스', '시점'], ['F', '조사 · 사용'], ['Enter', '대사 넘기기'], ['1 – 6', '물건 쓰기 · 던지기'], ['스페이스', '초능력'], ['R', '리안에게 부탁'], ['H', '힌트'], ['N', '과학 노트'], ['Esc', '메뉴'], ['클릭', '휘두르기 (배틀로얄)']];
+const KEYS = [['W A S D', '이동'], ['마우스', '시점'], ['F', '조사 · 사용'], ['Enter', '대사 넘기기'], ['1 – 6', '물건 쓰기 · 던지기'], ['스페이스', '초능력'], ['R', '리안에게 부탁'], ['H', '힌트'], ['N', '과학 노트'], ['Esc', '메뉴'], ['클릭 · Q', '공격 (배틀로얄)']];
 const TOUCHES = [['왼쪽 화면', '끌어서 이동'], ['오른쪽 화면', '끌어서 둘러보기'], ['조사', '가까운 것을 조사 · 사용'], ['능력', '초능력 사용'], ['리안', '리안에게 부탁'], ['힌트', '리안의 힌트'], ['대사창', '눌러서 넘기기'], ['물건 칸', '눌러서 쓰기']];
 const QUAL = [['low', '낮음'], ['mid', '보통'], ['high', '높음']];
 const SPEAKER = { '한겨울': 'me', '홍리안': 'pal' };
@@ -215,7 +215,7 @@ export async function createUI(root, api) {
       const box = $('.help-list'); box.replaceChildren();
       const sect = (name, rows) => { box.append(el('h3', null, name)); const dl = el('dl', 'keys'); for (const [k, t] of rows) { const dt = el('dt'); dt.append(el('kbd', 'key', k)); dl.append(dt, el('dd', null, t)); } box.append(dl); };
       if (touchOn) { sect('터치', TOUCHES); sect('키보드와 마우스', KEYS); } else { sect('키보드와 마우스', KEYS); sect('터치', TOUCHES); }
-      box.append(el('p','help-tip',api.mode==='battle'?'주황색 안내를 보고 재난을 피해. 스페이스로 초능력을 쓰고, 물건은 숫자 키로 사용해. 방장이 나가면 경기가 끝나.':'막히면 H로 힌트를 받아. 이야기 도중 여진석에 깃든 54개의 잔향을 선택해서 들을 수 있어.'));
+      box.append(el('p','help-tip',api.mode==='battle'?'클릭 또는 Q로 공격해. F나 E로 보급함을 열거나 여진석을 바꿔. 스페이스로 초능력을 쓰고, 물건은 숫자 키로 사용해. 방장이 나가면 경기가 끝나.':'막히면 H로 힌트를 받아. 이야기 도중 여진석에 깃든 54개의 잔향을 선택해서 들을 수 있어.'));
     }
     show(helpEl, open); if (open) show(notesEl, false), ui.notesOpen = false;
   }
@@ -551,7 +551,7 @@ export async function createUI(root, api) {
   const touchEl = $('.touch'), zMove = $('.tz-move'), zLook = $('.tz-look'), stick = $('.stick'), knob = stick.firstElementChild, tbPow = $('.tb-pow');
   const mv = { id: -1, ox: 0, oy: 0 }, lk = { id: -1, x: 0, y: 0 }, SR = 54;
   function enableTouch() { if (touchOn) return; touchOn = true; root.classList.add('is-touch'); }
-  function resetTouch() { mv.id = lk.id = -1; input.mx = input.my = 0; stick.classList.remove('on'); }
+  function resetTouch() { input.atk=input.interact=input.pow=input.hint=input.pal=input.next=false;input.use=-1;mv.id = lk.id = -1; input.mx = input.my = 0; stick.classList.remove('on'); }
   const endMove = e => { if (e.pointerId !== mv.id) return; mv.id = -1; input.mx = input.my = 0; stick.classList.remove('on'); };
   zMove.addEventListener('pointerdown', e => { if (mv.id !== -1) return; mv.id = e.pointerId; mv.ox = e.clientX; mv.oy = e.clientY; try { zMove.setPointerCapture(e.pointerId); } catch { } stick.style.transform = `translate3d(${e.clientX}px,${e.clientY}px,0)`; knob.style.transform = 'translate3d(0,0,0)'; stick.classList.add('on'); e.preventDefault(); });
   zMove.addEventListener('pointermove', e => { if (e.pointerId !== mv.id) return; let dx = e.clientX - mv.ox, dy = e.clientY - mv.oy; const l = Math.hypot(dx, dy); if (l > SR) { dx *= SR / l; dy *= SR / l; } const dead = l < 7; input.mx = dead ? 0 : dx / SR; input.my = dead ? 0 : dy / SR; knob.style.transform = `translate3d(${dx}px,${dy}px,0)`; });
@@ -561,7 +561,7 @@ export async function createUI(root, api) {
   zLook.addEventListener('pointermove', e => { if (e.pointerId !== lk.id) return; input.lookX += e.clientX - lk.x; input.lookY += e.clientY - lk.y; lk.x = e.clientX; lk.y = e.clientY; });
   zLook.addEventListener('pointerup', endLook); zLook.addEventListener('pointercancel', endLook); zLook.addEventListener('lostpointercapture', endLook);
   const press = (b, f) => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (mode !== 'play') return; f(); if (!RM.matches) { b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); } });
-  press(tbAct, () => { input.interact = true; }); press(tbPow, () => { input.pow = true; }); press(tbPal, () => { input.pal = true; }); press($('.tb-hint'), () => { input.hint = true; }); press($('.tb-pause'), () => { input.pause = true; });
+  press(tbAct, () => { if(api.mode==='battle')input.atk=true;else input.interact = true; }); press(tbPow, () => { input.pow = true; }); press(tbPal, () => { input.pal = true; }); press($('.tb-hint'), () => { input.hint = true; }); press($('.tb-pause'), () => { input.pause = true; });
   press(promptEl, () => { input.interact = true; }); press(stoneEl, () => { input.pow = true; });
   slotEls.forEach((s, i) => press(s.b, () => { if (s.id) input.use = i; }));
   const noCtx = e => { if (touchOn) e.preventDefault(); }; root.addEventListener('contextmenu', noCtx);

@@ -105,7 +105,12 @@ function toTitle() {
   clearInterval(pumpTimer);match=null;lobby?.shutdown();tale?.cleanup?.();
   if(state==='surface'){surface.stop(); $('#surface').hidden=true;$('#ui').hidden=false;safe(audio,'setMute',mute);}
   mode = 'story'; story = tale; unlock(); safe(ending, 'hide'); ending3d = false; state = 'title'; paused = false; sim = newSim(); T30.sim = sim; story.stage(sim); safe(chars, 'reset', sim); safe(fx, 'reset', sim); safe(world, 'reset', sim); titleView(); safe(ui, 'showTitle', { found: api.notes.filter(n => api.found.has(n.id)).length, total: api.notes.length }); }
-function setPaused(v) { if (state !== 'play') return; paused = v; if (v) unlock(); safe(ui, 'setPaused', v); }
+function setPaused(v) { if (state !== 'play') return; paused = v; if (v) {
+    for(const k in keys)keys[k]=0;
+    Object.assign(inp,{mx:0,my:0,atk:false,pow:false,use:-1});
+    if(mode==='battle')battle.takeSwing();
+    unlock();
+  } safe(ui, 'setPaused', v); }
 const titleView = () => { const c = sim.cars[3]; sim.me.x = c.x0 - 7.5; sim.me.y = 22.6; view.yaw = -0.16; view.pitch = 0.03; };
 
 // ── 조작 ──
@@ -118,6 +123,7 @@ addEventListener('keydown', e => {
   if (k === 'Enter' || k === 'NumpadEnter') { story.next(); return; }
   if (/^Digit[1-6]$/.test(k)) inp.use = +k[5] - 1;
   if (k === 'Space') { if (story.lock) story.next(); else inp.pow = true; }
+  if (k === 'KeyQ' && mode==='battle') battle.attack();
   if (k === 'KeyF' || k === 'KeyE') story.interact(); if (k === 'KeyR') story.pal(); if (k === 'KeyH') story.hint();
 });
 addEventListener('keyup', e => { keys[e.code] = 0; });
@@ -126,8 +132,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sta
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
   if (state !== 'play' || paused) return; mouse.moved = 0; mouse.down = true;
-  if (!mouse.locked && !touchDev && !qs.has('nolock') && !story.choice) { lock(); if (story.lock) story.next(); return; }
-  if (e.button === 0) { if (story.choice) return; if (story.lock) story.next(); else story.interact(); } else if (e.button === 2) mouse.drag = true;
+  if (!mouse.locked && !touchDev && !qs.has('nolock') && !story.choice) { lock(); if (story.lock) story.next(); else if(mode==='battle' && e.button===0)battle.attack(); return; }
+  if (e.button === 0) { if (story.choice) return; if (story.lock) story.next(); else if(mode==='battle')battle.attack(); else story.interact(); } else if (e.button === 2) mouse.drag = true;
 });
 addEventListener('mouseup', () => { mouse.drag = false; mouse.down = false; });
 addEventListener('mousemove', e => { if (mouse.locked || mouse.drag || (mouse.down && !mouse.locked)) { mouse.dx += e.movementX || 0; mouse.dy += e.movementY || 0; } });
@@ -137,6 +143,7 @@ function readInput(dt) {
   const me = sim.me, ti = (ui && ui.input) || {}, sens = 0.0023, lk = story.lock || !!story.choice;
   if (ti.pause) { ti.pause = false; setPaused(true); return; }
   if (ti.next) { ti.next = false; story.next(); } if (ti.hint) { ti.hint = false; story.hint(); }
+  if (ti.atk) { ti.atk=false; if(mode==='battle')battle.attack(); }
   if (ti.interact) { ti.interact = false; story.interact(); } if (ti.pal) { ti.pal = false; story.pal(); }
   if (lk) { // 대화 중: 말하는 사람 쪽으로 시선이 천천히 돌아간다
     inp.mx = inp.my = 0; inp.pow = false; inp.use = -1; mouse.dx = mouse.dy = 0; ti.lookX = ti.lookY = 0; ti.use = -1; ti.pow = false; const f = story.focus;
