@@ -1,0 +1,170 @@
+// 시작, 게임 루프, 조작, 카메라. 이야기(퀘스트, 대사)는 story.js 가 맡는다. (통합 담당 소유)
+import { THREE } from './lib.js';
+import { G, M, m, EYE, MAP_SEED, clamp, lerp, store } from './const.js';
+import { createEngine } from './engine.js';
+import { createStory } from './story.js';
+import { createBattle } from './battle.js';
+
+const $ = s => document.querySelector(s), qs = new URLSearchParams(location.search);
+const canvas = $('#gl'), bootEl = $('#boot'), bootBar = $('#bootbar i'), bootMsg = $('#bootmsg');
+const boot = (f, s) => { bootBar.style.width = Math.round(clamp(f, 0, 1) * 100) + '%'; if (s) bootMsg.textContent = s; };
+// 모듈 하나가 깨져도 게임은 돈다: 불러오기에 실패하면 임시 모듈로 대신한다
+async function mod(name, key) { try { const x = await import(`./${name}.js`); if (typeof x[key] !== 'function') throw new Error(key + ' 없음'); return x[key]; } catch (e) { console.error(`[${name}.js] 불러오기 실패 → 임시 모듈`, e); return (await import('./stubs.js'))[key]; } }
+const safe = (o, f, ...a) => { if (!o || typeof o[f] !== 'function') return; try { return o[f](...a); } catch (e) { if (!safe.seen.has(f + e.message)) { safe.seen.add(f + e.message); console.error(`[${f}]`, e); } } }; safe.seen = new Set();
+
+const { W } = G;
+const touchDev = matchMedia('(pointer:coarse)').matches;
+let quality = qs.get('q') || store.get('q', null) || (touchDev ? 'low' : 'mid');
+const engine = createEngine(canvas, { quality });
+if (engine.soft && !qs.get('q')) { quality = 'low'; engine.setQuality('low'); }
+
+let sim = null, world, chars, fx, ui, audio, ending = null, story = null, state = 'boot', paused = false, mute = store.get('mute', false);
+let shake = 0, kick = 0, tm = 0, ending3d = false;
+const view = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, dirX: 1, dirZ: 0, eyeY: 0 };
+const inp = { mx: 0, my: 0, ax: 0, ay: 0, atk: false, use: -1, pow: false, aimed: true }, keys = {}, mouse = { dx: 0, dy: 0, locked: false, drag: false, down: false, moved: 0 };
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+// story = 지금 판을 이끄는 쪽. 이야기(tale) 또는 배틀로얄(battle). 둘은 같은 모양의 객체다.
+let tale = null, battle = null, mode = 'story', bopt = { club: store.get('club', 'chem'), duo: store.get('duo', true) };
+const newBattle = () => new G.Sim({ seed: qs.has('seed') ? +qs.get('seed') : undefined, mapSeed: MAP_SEED, club: bopt.club, duo: bopt.duo, cast: true, smap: true, auto: qs.has('auto') });
+const newSim = () => mode === 'battle' ? newBattle() : new G.Sim({ seed: qs.has('seed') ? +qs.get('seed') : 7, mapSeed: MAP_SEED, club: 'chem', duo: true, cast: true, story: true });
+
+// ── UI 와 이야기가 부르는 것 ──
+const api = {
+  G, store, engine,
+  get sim() { return sim; }, get state() { return state; }, get quality() { return quality; }, get mute() { return mute; }, get found() { return tale ? new Set([...tale.found, ...battle.found]) : new Set(); }, get mode() { return mode; }, get battleOpt() { return bopt; }, get touch() { return touchDev; }, get notes() { return tale ? tale.notes.concat(battle.notes.filter(n => !tale.notes.some(q => q.id === n.id))) : []; },
+  setQuality(q) { quality = q; store.set('q', q); engine.setQuality(q); safe(chars, 'setQuality', q); },
+  setMute(v) { mute = !!v; store.set('mute', mute); safe(audio, 'setMute', mute); },
+  startBattle(o) { bopt = { ...bopt, ...o }; store.set('club', bopt.club); store.set('duo', bopt.duo); mode = 'battle'; story = battle; begin(); },
+  start(o) { mode = 'story'; story = tale; const s = o && o.cont ? store.get('cp', null) : null; begin(s ? s.name : undefined, s); },
+  get saved() { return store.get('cp', null); }, restart() { if (story && mode === 'story' && paused && state === 'play') { setPaused(false); story.retry(); lock(); } else begin(); }, toTitle() { toTitle(); },
+  pause() { setPaused(true); }, resume() { setPaused(false); lock(); }, lock() { lock(); },
+  interact() { story && story.interact(); }, answer(i) { story && story.choice && story.choice.pick(i); },
+  ending(d) { ending3d = true; safe(ending, 'show', d); }, result(d) { state = 'result'; unlock(); safe(ui, 'result', d); },
+  shake(v) { shake = Math.max(shake, v); },
+};
+function lock() { if (touchDev || qs.has('nolock')) return; try { const p = canvas.requestPointerLock && canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch { } }
+function unlock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch { } }
+
+function begin(startAt, save) {
+  safe(audio, 'unlock'); sim = newSim(); T30.sim = sim; shake = kick = 0; paused = false; ending3d = false; view.pitch = 0; for (const k in keys) keys[k] = 0; Object.assign(inp, { mx: 0, my: 0, atk: false, use: -1, pow: false });
+  safe(ending, 'hide'); safe(ui, 'startMatch', sim); state = 'play';
+  if (typeof startAt === 'string') { story.startAt = startAt; story.save = save || null; }
+  story.reset(sim); safe(chars, 'reset', sim); safe(fx, 'reset', sim); safe(world, 'reset', sim); lock();
+  if (qs.has('pos')) { const [x, y, a, p] = qs.get('pos').split(',').map(Number); if (sim.walk(x, y)) { sim.me.x = x; sim.me.y = y; } view.yaw = a || 0; view.pitch = p || 0; }
+}
+function toTitle() { mode = 'story'; story = tale; unlock(); safe(ending, 'hide'); ending3d = false; state = 'title'; paused = false; sim = newSim(); T30.sim = sim; story.stage(sim); safe(chars, 'reset', sim); safe(fx, 'reset', sim); safe(world, 'reset', sim); titleView(); safe(ui, 'showTitle', { found: api.notes.filter(n => api.found.has(n.id)).length, total: api.notes.length }); }
+function setPaused(v) { if (state !== 'play') return; paused = v; if (v) unlock(); safe(ui, 'setPaused', v); }
+const titleView = () => { const c = sim.cars[3]; sim.me.x = c.x0 - 7.5; sim.me.y = 22.6; view.yaw = -0.16; view.pitch = 0.03; };
+
+// ── 조작 ──
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code;
+  if (k === 'Escape' || k === 'KeyP') { if (state === 'play') { if (paused) api.resume(); else setPaused(true); } return; }
+  if (k === 'KeyN' && state !== 'boot') { safe(ui, 'notes'); return; }
+  if (state !== 'play' || paused) return; if (/^(Arrow|Space|Tab)/.test(k)) e.preventDefault(); keys[k] = 1; if (e.repeat) return;
+  if (story.choice) { if (/^(Digit|Numpad)[1-4]$/.test(k)) { const i = +k[k.length - 1] - 1; if (i < story.choice.n) story.choice.pick(i); } return; }
+  if (k === 'Enter' || k === 'NumpadEnter') { story.next(); return; }
+  if (/^Digit[1-6]$/.test(k)) inp.use = +k[5] - 1;
+  if (k === 'Space') { if (story.lock) story.next(); else inp.pow = true; }
+  if (k === 'KeyF' || k === 'KeyE') story.interact(); if (k === 'KeyR') story.pal(); if (k === 'KeyH') story.hint();
+});
+addEventListener('keyup', e => { keys[e.code] = 0; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = 0; mouse.drag = false; });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !ending3d) setPaused(true); });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousedown', e => {
+  if (state !== 'play' || paused) return; mouse.moved = 0; mouse.down = true;
+  if (!mouse.locked && !touchDev && !qs.has('nolock') && !story.choice) { lock(); if (story.lock) story.next(); return; }
+  if (e.button === 0) { if (story.choice) return; if (story.lock) story.next(); else story.interact(); } else if (e.button === 2) mouse.drag = true;
+});
+addEventListener('mouseup', () => { mouse.drag = false; mouse.down = false; });
+addEventListener('mousemove', e => { if (mouse.locked || mouse.drag || (mouse.down && !mouse.locked)) { mouse.dx += e.movementX || 0; mouse.dy += e.movementY || 0; } });
+document.addEventListener('pointerlockchange', () => { const was = mouse.locked; mouse.locked = document.pointerLockElement === canvas; if (was && !mouse.locked && state === 'play' && !paused && !story.choice && !ending3d) setPaused(true); });
+
+function readInput(dt) {
+  const me = sim.me, ti = (ui && ui.input) || {}, sens = 0.0023, lk = story.lock || !!story.choice;
+  if (ti.pause) { ti.pause = false; setPaused(true); return; }
+  if (ti.next) { ti.next = false; story.next(); } if (ti.hint) { ti.hint = false; story.hint(); }
+  if (ti.interact) { ti.interact = false; story.interact(); } if (ti.pal) { ti.pal = false; story.pal(); }
+  if (lk) { // 대화 중: 말하는 사람 쪽으로 시선이 천천히 돌아간다
+    inp.mx = inp.my = 0; inp.pow = false; inp.use = -1; mouse.dx = mouse.dy = 0; ti.lookX = ti.lookY = 0; ti.use = -1; ti.pow = false; const f = story.focus;
+    if (f) { const a = Math.atan2(f.y - me.y, f.x - me.x), d = Math.hypot(f.x - me.x, f.y - me.y); let q = a - view.yaw; q -= Math.round(q / (Math.PI * 2)) * Math.PI * 2; const k = 1 - Math.exp(-dt * 5); view.yaw += q * k; const p = clamp(Math.atan2(m(f.pose === 'sit' || f.pose === 'crouch' ? .85 : 1.36) - m(EYE), Math.max(.8, d)) - .06, -.6, .2); view.pitch += (p - view.pitch) * k; }
+    inp.ax = me.x + Math.cos(view.yaw) * 3; inp.ay = me.y + Math.sin(view.yaw) * 3; return;
+  }
+  view.yaw += mouse.dx * sens + (ti.lookX || 0) * 0.0052 + ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * dt * 2.4;
+  view.pitch = clamp(view.pitch - mouse.dy * sens - (ti.lookY || 0) * 0.0045, -1.35, 1.35); mouse.dx = mouse.dy = 0; ti.lookX = ti.lookY = 0;
+  const fw = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - (ti.my || 0), st = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + (ti.mx || 0), c = Math.cos(view.yaw), s = Math.sin(view.yaw);
+  inp.mx = c * fw - s * st; inp.my = s * fw + c * st;
+  const d = view.pitch < -0.06 ? clamp(m(EYE) / Math.tan(-view.pitch), 1.3, 6.5) : 6.5; inp.ax = me.x + c * d; inp.ay = me.y + s * d; inp.aimed = true; inp.atk = !!(story.takeSwing && story.takeSwing());
+  if (ti.use >= 0) { inp.use = ti.use; ti.use = -1; } if (ti.pow) { inp.pow = true; ti.pow = false; }
+}
+
+// ── 사건 ──
+function events(ctx) {
+  const me = sim.me;
+  for (let i = 0; i < sim.ev.length; i++) {
+    const ev = sim.ev[i];
+    if (ev.k === 'boom') { const d = Math.hypot(ev.x - me.x, ev.y - me.y); if (d < 16) shake = Math.max(shake, .6 * (1 - d / 16) * (ev.r || 1)); }
+    else if (ev.k === 'swave') shake = 1.8; else if (ev.k === 'sit' && ev.id === 'quake') shake = Math.max(shake, .5);
+    else if (ev.k === 'rock') { const d = Math.hypot(ev.x - me.x, ev.y - me.y); if (d < 9) shake = Math.max(shake, .4 * (1 - d / 9)); }
+    safe(story, 'onEvent', ev, ctx); safe(chars, 'onEvent', ev, ctx); safe(fx, 'onEvent', ev, ctx); safe(ui, 'onEvent', ev, ctx); safe(audio, 'onEvent', ev, ctx); safe(world, 'onEvent', ev, ctx); safe(ending, 'onEvent', ev, ctx);
+  }
+  sim.ev.length = 0;
+}
+
+// ── 한 프레임 ──
+const SKIP = +qs.get('skip') || 0;
+const V = new THREE.Vector3(), ctx = { sim: null, me: null, view, time: 0, dt: 0, state: 'boot', paused: false, quality, power: 1, chars: null, world: null, quiz: false, prompt: null, story: null,
+  // 월드 좌표 → 화면 좌표(CSS px). 화면 앞에 있으면 true.
+  toScreen(x, y, z, out) { V.set(x, y, z).project(engine.camera); const s = engine.size; out.x = (V.x * .5 + .5) * s.w; out.y = (-V.y * .5 + .5) * s.h; out.z = V.z; return V.z > -1 && V.z < 1; } };
+let last = performance.now(), frames = 0, auto = null, pw = 1;
+function frame(now) {
+  requestAnimationFrame(frame); let dt = Math.min(.05, (now - last) / 1000); last = now; if (!(dt > 0)) dt = 0.016; tm += dt;
+  if (!sim) return; const me = sim.me, playing = state === 'play' && !paused && !qs.has('freeze');
+  ctx.sim = sim; ctx.me = me; ctx.time = tm; ctx.dt = dt; ctx.state = state; ctx.paused = paused; ctx.quality = quality; ctx.chars = chars; ctx.world = world; ctx.quiz = !!story.choice; ctx.story = state === 'play' ? story.hud : null;
+  if (playing) {
+    if (!me.alive) { inp.mx = inp.my = 0; inp.atk = false; inp.use = -1; } else if (auto && mode === 'story') auto.input(dt, inp, view, story, sim); else if (!auto) readInput(dt);
+    if (!ending3d) sim.step(dt, inp); inp.use = -1; inp.pow = false; story.update(dt, ctx); events(ctx);
+  }
+  // 정전: 고정 조명이 꺼지고 손전등만 남는다
+  const target = state === 'title' ? 1 : story.power; pw += (target - pw) * Math.min(1, dt * 7); ctx.power = pw; engine.lights.power = pw; engine.uniforms.uBake.value = pw; engine.uniforms.uDark.value = 1 - pw;
+  // 카메라
+  const cam = engine.camera, fl = sim.floating(me) ? m(.05) : 0, sp = Math.hypot(me.vx, me.vy), bob = Math.sin(me.walk * 2.3) * m(.028) * clamp(sp / 3, 0, 1) * (fl ? 0 : 1);
+  view.dirX = Math.cos(view.yaw); view.dirZ = Math.sin(view.yaw); view.x = me.x; view.z = me.y;
+  if (state === 'title') { view.yaw = (engine.camera.aspect < 1 ? .2 : -0.16) + Math.sin(tm * .11) * .07; view.pitch = (engine.camera.aspect < 1 ? -.36 : .03) + Math.sin(tm * .17) * .015; }
+  view.y = view.eyeY = engine.heightAt(me.x, me.y) + m(EYE) + fl + bob;
+  let fall = 0; if (!me.alive) { const k = clamp((story.deadT || 0) / .9, 0, 1); fall = k * k * (3 - 2 * k); view.y = view.eyeY = lerp(view.y, engine.heightAt(me.x, me.y) + m(.3), fall); }
+  if (shake > 0) shake = Math.max(0, shake - dt * 1.1); const sk = Math.min(1, shake) * .035 * (calm.matches ? .25 : 1), r = () => (Math.random() - .5) * sk;
+  if (me.hitT > 0.2) kick = .05; kick *= Math.exp(-dt * 9);
+  cam.position.set(view.x + r(), view.y + r(), view.z + r());
+  cam.rotation.set(view.pitch + kick + r(), -view.yaw - Math.PI / 2, Math.cos(me.walk * 1.15) * .004 * clamp(sp / 3, 0, 1) + fall * 1.1); cam.updateMatrixWorld();
+  if (ending3d) safe(ending, 'update', dt, ctx); else { safe(world, 'update', dt, ctx); safe(chars, 'update', dt, ctx); safe(fx, 'update', dt, ctx); }
+  safe(audio, 'update', dt, ctx); safe(ui, 'update', dt, ctx);
+  if (!SKIP || frames < 4 || frames % SKIP === 0) engine.render(dt);   // SKIP: 시험용 (?skip=12 → 열두 프레임에 한 번만 그린다)
+  if (++frames === 3) { window.READY = true; bootEl.classList.add('done'); }
+}
+
+// ── 시작 ──
+const T30 = window.T30 = { engine, G, view, api, ctx, sim: null, get world() { return world; }, get chars() { return chars; }, get fx() { return fx; }, get ui() { return ui; }, get audio() { return audio; }, get ending() { return ending; }, get story() { return story; }, get state() { return state; },
+  tp(x, y, yaw, pitch) { sim.me.x = x; sim.me.y = y; if (yaw != null) view.yaw = yaw; if (pitch != null) view.pitch = pitch; }, begin, setPaused };
+(async () => {
+  try {
+    boot(.03, '모듈을 읽는 중');
+    const [cWorld, cChars, cFx, cUI, cAudio, cPost, cEnd] = await Promise.all([mod('world', 'createWorld'), mod('chars', 'createChars'), mod('fx', 'createFx'), mod('ui', 'createUI'), mod('audio', 'createAudio'), mod('post', 'createPost'), mod('ending', 'createEnding')]);
+    const stubs = await import('./stubs.js'), make = async (name, f, key, ...a) => { try { return await f(...a); } catch (e) { console.error(`[${name}] 만들기 실패 → 임시 모듈`, e); return await stubs[key](...a); } };
+    sim = newSim(); T30.sim = sim;
+    const env = { engine, api, view, safe, auto: qs.has('auto'), mods: () => ({ ui, chars, world, fx, audio, ending }) }; tale = createStory(env); battle = createBattle(env); story = tale; tale.startAt = qs.get('at') || null;
+    ui = await make('ui', cUI, 'createUI', $('#ui'), api); boot(.08, '터널을 짓는 중');
+    world = await make('world', cWorld, 'createWorld', engine, sim, { onProgress: (f, s) => boot(.08 + f * .3, s || '터널을 짓는 중') }); if (world && world.heightAt) engine.heightAt = world.heightAt;
+    boot(.4, '2학년 3반을 부르는 중');
+    chars = await make('chars', cChars, 'createChars', engine, sim, { onProgress: (f, s) => boot(.4 + f * .45, s || '2학년 3반을 부르는 중') });
+    boot(.88, '불과 물을 준비하는 중'); fx = await make('fx', cFx, 'createFx', engine, sim, {});
+    audio = await make('audio', cAudio, 'createAudio', { mute }); safe(audio, 'setMute', mute);
+    if (!qs.has('nopost')) { try { engine.post = await cPost(engine); } catch (e) { console.error('[post] 실패', e); engine.post = null; } }
+    try { ending = await cEnd(engine); } catch (e) { console.error('[ending]', e); }
+    if (qs.has('auto')) auto = (await import('./autoplay.js')).createAuto();
+    engine.resize(); boot(.93, '불을 켜는 중'); engine.quality === quality || engine.setQuality(quality); await engine.warm(); boot(1, '준비됐다'); toTitle();
+    if (qs.has('battle')) api.startBattle({ duo: !qs.has('solo') }); else if (qs.has('play') || location.hash === '#play') begin(); if (location.hash === '#ending') { mode = 'story'; story = tale; begin('ending'); }
+    requestAnimationFrame(frame);
+  } catch (e) { console.error(e); bootMsg.textContent = '불러오지 못했다: ' + e.message; }
+})();

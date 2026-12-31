@@ -1,0 +1,18 @@
+터널 30 — 사용한 자료와 라이선스
+
+3D 라이브러리
+- three.js r170 (MIT) — vendor/LICENSE-three.txt
+- @pixiv/three-vrm 3.4.4 (MIT), (c) pixiv Inc.
+
+캐릭터 모델 (텍스처를 줄이고 옷과 머리 색을 바꿔 사용)
+- Sendagaya Shino, Sendagaya Shibu, Sakurada Fumiriya, HairSample_Female, HairSample_Male, Darkness Shibu — VRoid 샘플 모델, CC0 — https://github.com/madjin/vrm-samples
+- AvatarSample_A, AvatarSample_C — VRoid 샘플 모델 이용 조건 (pixiv Inc.) — https://vroid.pixiv.help/hc/en-us/articles/4402394424089
+- VRM1_Constraint_Twist_Sample — VRM Public License 1.0, (c) 2022 pixiv Inc. — https://vrm.dev/licenses/1.0/
+
+동작
+- Mixamo 리그의 대기, 걷기, 달리기 동작 (three.js 예제의 Xbot, Soldier 모델에서 변환)
+
+재질
+- Poly Haven (CC0) — rock_ground, concrete_block_wall, concrete_floor, concrete_floor_worn_001, rock_face_03, rust_coarse_01, wood_planks — https://polyhaven.com
+- 나머지 재질, 표지판, 효과, 소리는 이 게임을 위해 코드로 만들었다.
+- 표지판 글꼴: Gothic A1, Black Han Sans (SIL Open Font License 1.1)

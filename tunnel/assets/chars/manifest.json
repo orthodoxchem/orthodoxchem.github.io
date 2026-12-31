@@ -1,0 +1,824 @@
+{
+ "models": {
+  "shino": {
+   "file": "assets/chars/shino.vrm.json",
+   "gender": "f",
+   "height": 1.645,
+   "vrm": 0,
+   "hide": [],
+   "hair": {
+    "orig": {},
+    "ash": {
+     "F00_000_HairBack_00_HAIR": "assets/chars/var/shino_hair_ash_0.webp",
+     "F00_000_Hair_00_HAIR_01": "assets/chars/var/shino_hair_ash_1.webp",
+     "F00_000_00_FaceBrow_00_FACE": "assets/chars/var/shino_brow_ash.webp"
+    },
+    "black": {
+     "F00_000_HairBack_00_HAIR": "assets/chars/var/shino_hair_black_0.webp",
+     "F00_000_Hair_00_HAIR_01": "assets/chars/var/shino_hair_black_1.webp",
+     "F00_000_00_FaceBrow_00_FACE": "assets/chars/var/shino_brow_black.webp"
+    },
+    "darkbrown": {
+     "F00_000_HairBack_00_HAIR": "assets/chars/var/shino_hair_darkbrown_0.webp",
+     "F00_000_Hair_00_HAIR_01": "assets/chars/var/shino_hair_darkbrown_1.webp",
+     "F00_000_00_FaceBrow_00_FACE": "assets/chars/var/shino_brow_darkbrown.webp"
+    }
+   },
+   "outfits": {
+    "default": {
+     "type": "uniform",
+     "label": "교복 (하복 조끼)",
+     "textures": {}
+    },
+    "acc_wine": {
+     "type": "uniform",
+     "label": "교복 (남색 조끼, 와인색 리본)",
+     "textures": {
+      "F00_001_01_AccessoryNeck_01_CLOTH": "assets/chars/var/shino_acc_wine.webp",
+      "F00_000_Hair_00_HAIR_02": "assets/chars/var/shino_hrib_wine.webp"
+     }
+    },
+    "vest_grey": {
+     "type": "uniform",
+     "label": "교복 (회색 조끼, 남색 리본)",
+     "textures": {
+      "F00_001_01_Tops_01_CLOTH": "assets/chars/var/shino_top_grey.webp",
+      "F00_001_01_AccessoryNeck_01_CLOTH": "assets/chars/var/shino_acc_navy.webp",
+      "F00_000_Hair_00_HAIR_02": "assets/chars/var/shino_hrib_navy.webp"
+     }
+    },
+    "vest_ivory": {
+     "type": "uniform",
+     "label": "교복 (아이보리 조끼, 와인색 리본)",
+     "textures": {
+      "F00_001_01_Tops_01_CLOTH": "assets/chars/var/shino_top_ivory.webp",
+      "F00_001_01_AccessoryNeck_01_CLOTH": "assets/chars/var/shino_acc_wine.webp",
+      "F00_000_Hair_00_HAIR_02": "assets/chars/var/shino_hrib_wine.webp"
+     }
+    },
+    "vest_charcoal": {
+     "type": "uniform",
+     "label": "교복 (동복풍 짙은 회색 조끼, 녹색 리본)",
+     "textures": {
+      "F00_001_01_Tops_01_CLOTH": "assets/chars/var/shino_top_charcoal.webp",
+      "F00_001_01_AccessoryNeck_01_CLOTH": "assets/chars/var/shino_acc_green.webp",
+      "F00_000_Hair_00_HAIR_02": "assets/chars/var/shino_hrib_green.webp"
+     }
+    }
+   }
+  },
+  "shibu": {
+   "file": "assets/chars/shibu.vrm.json",
+   "gender": "f",
+   "height": 1.616,
+   "vrm": 0,
+   "hide": [],
+   "hair": {
+    "orig": {},
+    "black": {
+     "F00_000_HairBack_00_HAIR": "assets/chars/var/shibu_hair_black_0.webp",
+     "F00_000_Hair_00_HAIR_01": "assets/chars/var/shibu_hair_black_1.webp",
+     "F00_000_00_FaceBrow_00_FACE": "assets/chars/var/shibu_brow_black.webp"
+    },
+    "darkbrown": {
+     "F00_000_HairBack_00_HAIR": "assets/chars/var/shibu_hair_darkbrown_0.webp",
+     "F00_000_Hair_00_HAIR_01": "assets/chars/var/shibu_hair_darkbrown_1.webp",
+     "F00_000_00_FaceBrow_00_FACE": "assets/chars/var/shibu_brow_darkbrown.webp"
+    },
+    "wine": {
+     "F00_000_HairBack_00_HAIR": "assets/chars/var/shibu_hair_wine_0.webp",
+     "F00_000_Hair_00_HAIR_01": "assets/chars/var/shibu_hair_wine_1.webp",
+     "F00_000_00_FaceBrow_00_FACE": "assets/chars/var/shibu_brow_wine.webp"
+    }
+   },
+   "outfits": {
+    "default": {
+     "type": "uniform",
+     "label": "교복 (하복 조끼)",
+     "textures": {}
+    },
+    "acc_wine": {
+     "type": "uniform",
+     "label": "교복 (남색 조끼, 와인색 리본)",
+     "textures": {
+      "F00_001_01_AccessoryNeck_01_CLOTH": "assets/chars/var/shibu_acc_wine.webp",
+      "F00_000_Hair_00_HAIR_02": "assets/chars/var/shibu_hrib_wine.webp"
+     }
+    },
+    "vest_grey": {
+     "type": "uniform",
+     "label": "교복 (회색 조끼, 남색 리본)",
+     "textures": {
+      "F00_001_01_Tops_01_CLOTH": "assets/chars/var/shibu_top_grey.webp",
+      "F00_001_01_AccessoryNeck_01_CLOTH": "assets/chars/var/shibu_acc_navy.webp",
+      "F00_000_Hair_00_HAIR_02": "assets/chars/var/shibu_hrib_navy.webp"
+     }
+    },
+    "vest_ivory": {
+     "type": "uniform",
+     "label": "교복 (아이보리 조끼, 와인색 리본)",
+     "textures": {
+      "F00_001_01_Tops_01_CLOTH": "assets/chars/var/shibu_top_ivory.webp",
+      "F00_001_01_AccessoryNeck_01_CLOTH": "assets/chars/var/shibu_acc_wine.webp",
+      "F00_000_Hair_00_HAIR_02": "assets/chars/var/shibu_hrib_wine.webp"
+     }
+    },
+    "vest_charcoal": {
+     "type": "uniform",
+     "label": "교복 (동복풍 짙은 회색 조끼, 녹색 리본)",
+     "textures": {
+      "F00_001_01_Tops_01_CLOTH": "assets/chars/var/shibu_top_charcoal.webp",
+      "F00_001_01_AccessoryNeck_01_CLOTH": "assets/chars/var/shibu_acc_green.webp",
+      "F00_000_Hair_00_HAIR_02": "assets/chars/var/shibu_hrib_green.webp"
+     }
+    }
+   }
+  },
+  "fumi": {
+   "file": "assets/chars/fumi.vrm.json",
+   "gender": "m",
+   "height": 1.922,
+   "vrm": 0,
+   "hide": [],
+   "hair": {
+    "orig": {},
+    "black": {
+     "M00_000_HairBack_00_HAIR": "assets/chars/var/fumi_hair_black_0.webp",
+     "F00_000_Hair_00_HAIR_01": "assets/chars/var/fumi_hair_black_1.webp",
+     "F00_000_Hair_00_HAIR_02": "assets/chars/var/fumi_hair_black_2.webp",
+     "M00_000_00_FaceBrow_00_FACE": "assets/chars/var/fumi_brow_black.webp"
+    },
+    "brown": {
+     "M00_000_HairBack_00_HAIR": "assets/chars/var/fumi_hair_brown_0.webp",
+     "F00_000_Hair_00_HAIR_01": "assets/chars/var/fumi_hair_brown_1.webp",
+     "F00_000_Hair_00_HAIR_02": "assets/chars/var/fumi_hair_brown_2.webp",
+     "M00_000_00_FaceBrow_00_FACE": "assets/chars/var/fumi_brow_brown.webp"
+    },
+    "darkbrown": {
+     "M00_000_HairBack_00_HAIR": "assets/chars/var/fumi_hair_darkbrown_0.webp",
+     "F00_000_Hair_00_HAIR_01": "assets/chars/var/fumi_hair_darkbrown_1.webp",
+     "F00_000_Hair_00_HAIR_02": "assets/chars/var/fumi_hair_darkbrown_2.webp",
+     "M00_000_00_FaceBrow_00_FACE": "assets/chars/var/fumi_brow_darkbrown.webp"
+    }
+   },
+   "outfits": {
+    "default": {
+     "type": "uniform",
+     "label": "교복 (하복 조끼)",
+     "textures": {}
+    },
+    "acc_wine": {
+     "type": "uniform",
+     "label": "교복 (남색 조끼, 와인색 넥타이)",
+     "textures": {
+      "M00_001_01_AccessoryNeck_01_CLOTH": "assets/chars/var/fumi_acc_wine.webp"
+     }
+    },
+    "vest_grey": {
+     "type": "uniform",
+     "label": "교복 (회색 조끼, 남색 넥타이)",
+     "textures": {
+      "M00_001_01_Tops_01_CLOTH": "assets/chars/var/fumi_top_grey.webp",
+      "M00_001_01_AccessoryNeck_01_CLOTH": "assets/chars/var/fumi_acc_navy.webp"
+     }
+    },
+    "vest_ivory": {
+     "type": "uniform",
+     "label": "교복 (아이보리 조끼, 와인색 넥타이)",
+     "textures": {
+      "M00_001_01_Tops_01_CLOTH": "assets/chars/var/fumi_top_ivory.webp",
+      "M00_001_01_AccessoryNeck_01_CLOTH": "assets/chars/var/fumi_acc_wine.webp"
+     }
+    },
+    "vest_charcoal": {
+     "type": "uniform",
+     "label": "교복 (동복풍 짙은 회색 조끼, 녹색 넥타이)",
+     "textures": {
+      "M00_001_01_Tops_01_CLOTH": "assets/chars/var/fumi_top_charcoal.webp",
+      "M00_001_01_AccessoryNeck_01_CLOTH": "assets/chars/var/fumi_acc_green.webp"
+     }
+    }
+   }
+  },
+  "sampa": {
+   "file": "assets/chars/sampa.vrm.json",
+   "gender": "f",
+   "height": 1.558,
+   "vrm": 0,
+   "hide": [],
+   "hair": {
+    "orig": {},
+    "black": {
+     "F00_000_Hair_00_HAIR_01": "assets/chars/var/sampa_hair_black_0.webp",
+     "F00_000_Hair_00_HAIR_02": "assets/chars/var/sampa_hair_black_1.webp",
+     "F00_000_Hair_00_HAIR_03": "assets/chars/var/sampa_hair_black_2.webp",
+     "F00_000_00_FaceBrow_00_FACE": "assets/chars/var/sampa_brow_black.webp"
+    }
+   },
+   "outfits": {
+    "default": {
+     "type": "casual",
+     "label": "사복 (가디건)",
+     "textures": {}
+    },
+    "cardigan_navy": {
+     "type": "uniform",
+     "label": "교복 가디건 (남색)",
+     "textures": {
+      "F00_006_01_Tops_01_CLOTH": "assets/chars/var/sampa_top_navy.webp",
+      "F00_008_01_Bottoms_01_CLOTH": "assets/chars/var/sampa_bot_charcoal.webp"
+     }
+    },
+    "cardigan_grey": {
+     "type": "uniform",
+     "label": "교복 가디건 (회색)",
+     "textures": {
+      "F00_006_01_Tops_01_CLOTH": "assets/chars/var/sampa_top_grey.webp",
+      "F00_008_01_Bottoms_01_CLOTH": "assets/chars/var/sampa_bot_charcoal.webp"
+     }
+    },
+    "cardigan_pink": {
+     "type": "casual",
+     "label": "사복 (분홍 가디건)",
+     "textures": {
+      "F00_006_01_Tops_01_CLOTH": "assets/chars/var/sampa_top_pink.webp"
+     }
+    }
+   }
+  },
+  "sampc": {
+   "file": "assets/chars/sampc.vrm.json",
+   "gender": "m",
+   "height": 1.756,
+   "vrm": 0,
+   "hide": [],
+   "hair": {
+    "orig": {},
+    "black": {
+     "F00_000_Hair_00_HAIR": "assets/chars/var/sampc_hair_black_0.webp",
+     "M00_000_00_FaceBrow_00_FACE": "assets/chars/var/sampc_brow_black.webp"
+    },
+    "brown": {
+     "F00_000_Hair_00_HAIR": "assets/chars/var/sampc_hair_brown_0.webp",
+     "M00_000_00_FaceBrow_00_FACE": "assets/chars/var/sampc_brow_brown.webp"
+    },
+    "darkbrown": {
+     "F00_000_Hair_00_HAIR": "assets/chars/var/sampc_hair_darkbrown_0.webp",
+     "M00_000_00_FaceBrow_00_FACE": "assets/chars/var/sampc_brow_darkbrown.webp"
+    }
+   },
+   "outfits": {
+    "default": {
+     "type": "casual",
+     "label": "사복 (자켓)",
+     "textures": {}
+    },
+    "jacket_navy": {
+     "type": "casual",
+     "label": "사복 (남색 자켓 + 카키 바지)",
+     "textures": {
+      "M00_008_03_Tops_01_CLOTH": "assets/chars/var/sampc_top_navy.webp",
+      "M00_008_01_Bottoms_01_CLOTH": "assets/chars/var/sampc_bot_khaki.webp"
+     }
+    },
+    "jacket_olive": {
+     "type": "casual",
+     "label": "사복 (올리브 자켓)",
+     "textures": {
+      "M00_008_03_Tops_01_CLOTH": "assets/chars/var/sampc_top_olive.webp"
+     }
+    },
+    "jacket_wine": {
+     "type": "casual",
+     "label": "사복 (와인색 자켓)",
+     "textures": {
+      "M00_008_03_Tops_01_CLOTH": "assets/chars/var/sampc_top_wine.webp",
+      "M00_008_01_Bottoms_01_CLOTH": "assets/chars/var/sampc_bot_charcoal.webp"
+     }
+    },
+    "gym_navy": {
+     "type": "gym",
+     "label": "체육복 (남색 저지)",
+     "textures": {
+      "M00_008_03_Tops_01_CLOTH": "assets/chars/var/sampc_gymtop_navy.webp",
+      "M00_008_01_Bottoms_01_CLOTH": "assets/chars/var/sampc_gymbot_navy.webp"
+     }
+    },
+    "gym_green": {
+     "type": "gym",
+     "label": "체육복 (초록 저지)",
+     "textures": {
+      "M00_008_03_Tops_01_CLOTH": "assets/chars/var/sampc_gymtop_green.webp",
+      "M00_008_01_Bottoms_01_CLOTH": "assets/chars/var/sampc_gymbot_green.webp"
+     }
+    },
+    "gym_wine": {
+     "type": "gym",
+     "label": "체육복 (와인색 저지)",
+     "textures": {
+      "M00_008_03_Tops_01_CLOTH": "assets/chars/var/sampc_gymtop_wine.webp",
+      "M00_008_01_Bottoms_01_CLOTH": "assets/chars/var/sampc_gymbot_wine.webp"
+     }
+    }
+   }
+  },
+  "hairf": {
+   "file": "assets/chars/hairf.vrm.json",
+   "gender": "f",
+   "height": 1.644,
+   "vrm": 0,
+   "hide": [],
+   "hair": {
+    "orig": {},
+    "darkbrown": {
+     "F00_000_Hair_00_HAIR_01": "assets/chars/var/hairf_hair_darkbrown_0.webp",
+     "F00_000_00_FaceBrow_00_FACE": "assets/chars/var/hairf_brow_darkbrown.webp"
+    }
+   },
+   "outfits": {
+    "default": {
+     "type": "casual",
+     "label": "사복 (원피스)",
+     "textures": {}
+    },
+    "dress_lavender": {
+     "type": "casual",
+     "label": "사복 (연보라 원피스)",
+     "textures": {
+      "F00_002_01_Tops_01_CLOTH": "assets/chars/var/hairf_top_lavender.webp"
+     }
+    },
+    "dress_pink": {
+     "type": "casual",
+     "label": "사복 (연분홍 원피스)",
+     "textures": {
+      "F00_002_01_Tops_01_CLOTH": "assets/chars/var/hairf_top_pink.webp"
+     }
+    },
+    "dress_mint": {
+     "type": "casual",
+     "label": "사복 (민트 원피스)",
+     "textures": {
+      "F00_002_01_Tops_01_CLOTH": "assets/chars/var/hairf_top_mint.webp"
+     }
+    },
+    "dress_navy": {
+     "type": "casual",
+     "label": "사복 (남색 원피스)",
+     "textures": {
+      "F00_002_01_Tops_01_CLOTH": "assets/chars/var/hairf_top_navy.webp"
+     }
+    }
+   }
+  },
+  "hairm": {
+   "file": "assets/chars/hairm.vrm.json",
+   "gender": "m",
+   "height": 1.807,
+   "vrm": 0,
+   "hide": [],
+   "hair": {
+    "orig": {},
+    "ash": {
+     "F00_000_Hair_00_HAIR": "assets/chars/var/hairm_hair_ash_0.webp",
+     "M00_000_00_FaceBrow_00_FACE": "assets/chars/var/hairm_brow_ash.webp"
+    },
+    "black": {
+     "F00_000_Hair_00_HAIR": "assets/chars/var/hairm_hair_black_0.webp",
+     "M00_000_00_FaceBrow_00_FACE": "assets/chars/var/hairm_brow_black.webp"
+    },
+    "darkbrown": {
+     "F00_000_Hair_00_HAIR": "assets/chars/var/hairm_hair_darkbrown_0.webp",
+     "M00_000_00_FaceBrow_00_FACE": "assets/chars/var/hairm_brow_darkbrown.webp"
+    }
+   },
+   "outfits": {
+    "default": {
+     "type": "casual",
+     "label": "사복 (후드티)",
+     "textures": {}
+    },
+    "hoodie_grey": {
+     "type": "casual",
+     "label": "사복 (회색 후드티)",
+     "textures": {
+      "M00_006_01_Tops_01_CLOTH": "assets/chars/var/hairm_top_grey.webp"
+     }
+    },
+    "hoodie_navy": {
+     "type": "casual",
+     "label": "사복 (남색 후드티)",
+     "textures": {
+      "M00_006_01_Tops_01_CLOTH": "assets/chars/var/hairm_top_navy.webp"
+     }
+    },
+    "hoodie_black": {
+     "type": "casual",
+     "label": "사복 (검정 후드티)",
+     "textures": {
+      "M00_006_01_Tops_01_CLOTH": "assets/chars/var/hairm_top_black.webp"
+     }
+    },
+    "hoodie_mustard": {
+     "type": "casual",
+     "label": "사복 (머스터드 후드티)",
+     "textures": {
+      "M00_006_01_Tops_01_CLOTH": "assets/chars/var/hairm_top_mustard.webp"
+     }
+    },
+    "gym_navy": {
+     "type": "gym",
+     "label": "체육복 (남색 저지)",
+     "textures": {
+      "M00_006_01_Tops_01_CLOTH": "assets/chars/var/hairm_gymtop_navy.webp",
+      "M00_001_01_Bottoms_01_CLOTH": "assets/chars/var/hairm_gymbot_navy.webp"
+     }
+    },
+    "gym_wine": {
+     "type": "gym",
+     "label": "체육복 (와인색 저지)",
+     "textures": {
+      "M00_006_01_Tops_01_CLOTH": "assets/chars/var/hairm_gymtop_wine.webp",
+      "M00_001_01_Bottoms_01_CLOTH": "assets/chars/var/hairm_gymbot_wine.webp"
+     }
+    },
+    "gym_green": {
+     "type": "gym",
+     "label": "체육복 (초록 저지)",
+     "textures": {
+      "M00_006_01_Tops_01_CLOTH": "assets/chars/var/hairm_gymtop_green.webp",
+      "M00_001_01_Bottoms_01_CLOTH": "assets/chars/var/hairm_gymbot_green.webp"
+     }
+    }
+   }
+  },
+  "twist": {
+   "file": "assets/chars/twist.vrm.json",
+   "gender": "f",
+   "height": 1.615,
+   "vrm": 1,
+   "hide": [],
+   "hair": {
+    "orig": {},
+    "black": {
+     "HairBack_00_HAIR": "assets/chars/var/twist_hair_black_0.webp",
+     "Hair_00_HAIR": "assets/chars/var/twist_hair_black_1.webp",
+     "FaceBrow_00_FACE": "assets/chars/var/twist_brow_black.webp"
+    }
+   },
+   "outfits": {
+    "default": {
+     "type": "gym",
+     "label": "체육복 (흰 티 + 검정 반바지)",
+     "textures": {}
+    },
+    "gym_navy": {
+     "type": "gym",
+     "label": "체육복 (흰 티 + 남색 반바지)",
+     "textures": {
+      "Tops_01_CLOTH": "assets/chars/var/twist_top_navy.webp",
+      "Bottoms_01_CLOTH": "assets/chars/var/twist_bot_navy.webp"
+     }
+    },
+    "gym_wine": {
+     "type": "gym",
+     "label": "체육복 (흰 티 + 와인색 반바지)",
+     "textures": {
+      "Tops_01_CLOTH": "assets/chars/var/twist_top_wine.webp",
+      "Bottoms_01_CLOTH": "assets/chars/var/twist_bot_wine.webp"
+     }
+    }
+   }
+  },
+  "dark": {
+   "file": "assets/chars/dark.vrm.json",
+   "gender": "f",
+   "height": 1.65,
+   "vrm": 0,
+   "hide": [],
+   "hair": {
+    "orig": {},
+    "black": {
+     "F00_000_HairBack_00_HAIR": "assets/chars/var/dark_hair_black_0.webp",
+     "F00_000_Hair_00_HAIR_01": "assets/chars/var/dark_hair_black_1.webp",
+     "F00_000_00_FaceBrow_00_FACE": "assets/chars/var/dark_brow_black.webp"
+    },
+    "brown": {
+     "F00_000_HairBack_00_HAIR": "assets/chars/var/dark_hair_brown_0.webp",
+     "F00_000_Hair_00_HAIR_01": "assets/chars/var/dark_hair_brown_1.webp",
+     "F00_000_00_FaceBrow_00_FACE": "assets/chars/var/dark_brow_brown.webp"
+    }
+   },
+   "outfits": {
+    "default": {
+     "type": "casual",
+     "label": "사복 (꽃무늬 원피스)",
+     "textures": {}
+    },
+    "floral_navy": {
+     "type": "casual",
+     "label": "사복 (차분한 남색 꽃무늬 원피스)",
+     "textures": {
+      "F00_002_01_Tops_01_CLOTH": "assets/chars/var/dark_top_navy.webp"
+     }
+    },
+    "floral_wine": {
+     "type": "casual",
+     "label": "사복 (와인색 꽃무늬 원피스)",
+     "textures": {
+      "F00_002_01_Tops_01_CLOTH": "assets/chars/var/dark_top_wine.webp"
+     }
+    }
+   }
+  }
+ },
+ "roster": [
+  {
+   "model": "fumi",
+   "outfit": "default",
+   "hair": "black",
+   "scale": 0.96,
+   "glasses": true,
+   "role": "me"
+  },
+  {
+   "model": "shibu",
+   "outfit": "acc_wine",
+   "hair": "wine",
+   "scale": 1.0,
+   "glasses": false,
+   "role": "rian"
+  },
+  {
+   "model": "sampc",
+   "outfit": "jacket_navy",
+   "hair": "black",
+   "scale": 1.02,
+   "glasses": true,
+   "role": "sion"
+  },
+  {
+   "model": "shino",
+   "outfit": "default",
+   "hair": "black",
+   "scale": 0.98,
+   "glasses": true,
+   "role": "eunchae"
+  },
+  {
+   "model": "hairm",
+   "outfit": "hoodie_mustard",
+   "hair": "darkbrown",
+   "scale": 0.99,
+   "glasses": false,
+   "role": "siu"
+  },
+  {
+   "model": "shino",
+   "outfit": "vest_ivory",
+   "hair": "darkbrown",
+   "scale": 0.97,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "fumi",
+   "outfit": "vest_ivory",
+   "hair": "darkbrown",
+   "scale": 0.95,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "twist",
+   "outfit": "gym_navy",
+   "hair": "orig",
+   "scale": 1.0,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "hairm",
+   "outfit": "gym_navy",
+   "hair": "black",
+   "scale": 0.98,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "sampa",
+   "outfit": "cardigan_navy",
+   "hair": "black",
+   "scale": 1.02,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "sampc",
+   "outfit": "default",
+   "hair": "darkbrown",
+   "scale": 1.0,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "hairf",
+   "outfit": "dress_lavender",
+   "hair": "darkbrown",
+   "scale": 0.97,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "fumi",
+   "outfit": "acc_wine",
+   "hair": "black",
+   "scale": 0.97,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "shibu",
+   "outfit": "default",
+   "hair": "darkbrown",
+   "scale": 0.98,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "sampc",
+   "outfit": "gym_green",
+   "hair": "black",
+   "scale": 1.03,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "dark",
+   "outfit": "floral_navy",
+   "hair": "black",
+   "scale": 0.98,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "hairm",
+   "outfit": "hoodie_grey",
+   "hair": "black",
+   "scale": 1.0,
+   "glasses": true,
+   "role": null
+  },
+  {
+   "model": "shino",
+   "outfit": "acc_wine",
+   "hair": "ash",
+   "scale": 0.99,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "fumi",
+   "outfit": "vest_grey",
+   "hair": "brown",
+   "scale": 0.96,
+   "glasses": true,
+   "role": null
+  },
+  {
+   "model": "twist",
+   "outfit": "gym_wine",
+   "hair": "black",
+   "scale": 0.98,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "sampc",
+   "outfit": "jacket_olive",
+   "hair": "brown",
+   "scale": 1.04,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "sampa",
+   "outfit": "cardigan_grey",
+   "hair": "orig",
+   "scale": 1.03,
+   "glasses": true,
+   "role": null
+  },
+  {
+   "model": "hairm",
+   "outfit": "gym_wine",
+   "hair": "ash",
+   "scale": 0.97,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "shibu",
+   "outfit": "vest_ivory",
+   "hair": "black",
+   "scale": 1.02,
+   "glasses": true,
+   "role": null
+  },
+  {
+   "model": "fumi",
+   "outfit": "vest_charcoal",
+   "hair": "darkbrown",
+   "scale": 0.97,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "hairf",
+   "outfit": "dress_navy",
+   "hair": "orig",
+   "scale": 0.99,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "sampc",
+   "outfit": "gym_navy",
+   "hair": "darkbrown",
+   "scale": 1.01,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "shino",
+   "outfit": "vest_grey",
+   "hair": "black",
+   "scale": 1.0,
+   "glasses": false,
+   "role": null
+  },
+  {
+   "model": "hairm",
+   "outfit": "gym_green",
+   "hair": "darkbrown",
+   "scale": 1.0,
+   "glasses": true,
+   "role": null
+  },
+  {
+   "model": "dark",
+   "outfit": "floral_wine",
+   "hair": "brown",
+   "scale": 1.0,
+   "glasses": false,
+   "role": null
+  }
+ ],
+ "credits": [
+  {
+   "model": "shino",
+   "source": "Sendagaya Shino — https://github.com/madjin/vrm-samples (vroid/beta/Sendagaya_Shino.vrm)",
+   "license": "CC0"
+  },
+  {
+   "model": "shibu",
+   "source": "Sendagaya Shibu — https://github.com/madjin/vrm-samples (vroid/beta/Sendagaya_Shibu.vrm)",
+   "license": "CC0"
+  },
+  {
+   "model": "fumi",
+   "source": "Sakurada Fumiriya — https://github.com/madjin/vrm-samples (vroid/beta/Sakurada_Fumiriya.vrm)",
+   "license": "CC0"
+  },
+  {
+   "model": "sampa",
+   "source": "AvatarSample_A — https://github.com/madjin/vrm-samples (vroid/stable/AvatarSample_A.vrm)",
+   "license": "VRoid sample model terms (https://vroid.pixiv.help/hc/en-us/articles/4402394424089)"
+  },
+  {
+   "model": "sampc",
+   "source": "AvatarSample_C — https://github.com/madjin/vrm-samples (vroid/stable/AvatarSample_C.vrm)",
+   "license": "VRoid sample model terms (https://vroid.pixiv.help/hc/en-us/articles/4402394424089)"
+  },
+  {
+   "model": "hairf",
+   "source": "HairSample_Female — https://github.com/madjin/vrm-samples (vroid/beta/HairSample_Female.vrm)",
+   "license": "CC0"
+  },
+  {
+   "model": "hairm",
+   "source": "HairSample_Male — https://github.com/madjin/vrm-samples (vroid/beta/HairSample_Male.vrm)",
+   "license": "CC0"
+  },
+  {
+   "model": "twist",
+   "source": "VRM1_Constraint_Twist_Sample — https://github.com/pixiv/three-vrm (packages/three-vrm/examples/models/VRM1_Constraint_Twist_Sample.vrm)",
+   "license": "VRM Public License 1.0 (https://vrm.dev/licenses/1.0/), (c) 2022 pixiv Inc., credit unnecessary"
+  },
+  {
+   "model": "dark",
+   "source": "Darkness Shibu — https://github.com/madjin/vrm-samples (vroid/beta/Darkness_Shibu.vrm)",
+   "license": "CC0"
+  }
+ ]
+}
