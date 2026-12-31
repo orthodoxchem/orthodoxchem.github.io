@@ -1,51 +1,147 @@
-// G는 걷기만 돕는다. 답 선택, 장비 조절과 마지막 조작은 플레이어의 몫이다.
+import {location as mapLocation} from './minimap.js';
+// G로 걸어서 목표를 바라본다. 조사나 능력 사용은 별도 입력이 필요하다.
 export function makeGuide({tale,ui,root,onReach}){
-  const el=document.createElement('button');el.type='button';el.className='walk-to';el.hidden=true;
-  root.append(el);
-  const text=document.createElement('span'),key=document.createElement('kbd');
-  key.textContent='G';el.append(key,text);
-  let target=null,path=null,index=0,again=0,stall=0,total=0;
-  function cancel(){target=null;again=0;path=null;index=0;stall=total=0;}
-  const eligible=()=>tale.goal&&!tale.lock&&tale.goal.act!=='dial'&&!tale.hud.talk;
+  const el=document.createElement('button'),key=document.createElement('kbd'),text=document.createElement('span');
+  el.type='button'; el.className='walk-to'; el.hidden=true; el.append(key,text); root.append(el);
+  let sim,view,target=null,path=null,stamp='',ttl=0,stall=0,settle=0;
+  const eligible=()=>tale.goal&&!tale.lock&&!tale.hud.talk&&tale.goal.act!=='dial';
+  const near=()=>!!(eligible()&&tale.nearGoal(tale.goal));
+  const low=g=>g.low&&sim?.me.stance!=='sit'&&sim?.me.stance!=='crawl';
+  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  function cancel(){target=null;stall=settle=0;}
   function toggle(){
-    const g=tale.goal;
-    if(!eligible()){cancel();return;}
-    if(tale.hud.hot?.near){cancel();onReach?.();if(g.act==='pal')tale.pal();else tale.interact();return;}
-    if(target){cancel();return;}
-    target=g;
+    if(!eligible()||target){cancel();return;}
+    target=tale.goal;ttl=0;
   }
-  el.addEventListener('click',()=>{el.blur();toggle();});
+  el.addEventListener('click',()=>{
+    el.blur();
+    if(!near()){toggle();return;}
+    cancel();
+    if(low(tale.goal)){
+      // '앉기'를 직접 눌렀을 때만 동작 메뉴와 같은 자세로 전환한다.
+      const sit=Array.from(root.querySelectorAll('.mv-keys kbd')).find(k=>k.textContent==='C');
+      if(sit)sit.parentElement.click();else ui.toast('자세 낮추기','동작 메뉴에서 앉기를 선택해.',2);
+    }else if(tale.goal.act==='pal')tale.pal();
+    else {if(tale.hud.hot?.key==='E')onReach?.();tale.interact();}
+  });
+  const place=g=>mapLocation(sim,g.x,g.y);
+  // 중간에 막힌 경로는 제외한다. 좁은 문에서 몸을 돌릴 때 첫 타일의 중심을 이용한다.
+  function plan(g){
+    const me=sim.me,id=[g.id,g.x|0,g.y|0,me.x|0,me.y|0].join('/');
+    if(id!==stamp||ttl<=0){
+      path=sim.findPath(me.x,me.y,g.x,g.y,me,9000);
+      const end=path?.[path.length-1];
+      if(!end||(end[0]|0)!==(g.x|0)||(end[1]|0)!==(g.y|0))path=null;
+      stamp=id;ttl=.45;
+    }
+    if(path)path[path.length-1]=[g.x,g.y];
+  }
+  function distance(){
+    if(!path)return '';
+    let x=sim.me.x,y=sim.me.y,d=0;
+    for(let i=path.length>1?1:0;i<path.length;i++){
+      const [a,b]=path[i];d+=Math.hypot(x-a,y-b);x=a;y=b;
+    }
+    return Math.max(1,Math.ceil(d*.75))+' m';
+  }
+  function waypoint(){
+    if(!path)return null;
+    const {x,y}=sim.me;
+    // 좁은 문 모서리는 몸 전체가 통과할 때만 앞질러 간다.
+    for(let i=Math.min(3,path.length-1);i>=1;i--){
+      const [tx,ty]=path[i],dx=tx-x,dy=ty-y,n=Math.ceil(Math.hypot(dx,dy)*12);
+      let clear=true;
+      for(let j=1;j<=n;j++)if(sim.block(x+dx*j/n,y+dy*j/n)){clear=false;break;}
+      if(clear)return path[i];
+    }
+    if(path.length===1)return path[0];
+    if(path.length===2){
+      // 벽에 아주 가까운 목적지라면 먼저 그 타일의 열린 중심으로 들어간다.
+      const [a,b]=path[1];return [(a|0)+.5,(b|0)+.5];
+    }
+    if(Math.hypot(path[0][0]-x,path[0][1]-y)>.12)return path[0];
+    return path[1];
+  }
+  function direction(p){
+    if(!p)return '지도를 열어 통로 확인';
+    const a=wrap(Math.atan2(p[1]-sim.me.y,p[0]-sim.me.x)-view.yaw);
+    if(Math.abs(a)>2.56)return '뒤로 돌아서기';
+    if(Math.abs(a)>.75)return a>0?'오른쪽으로 돌기':'왼쪽으로 돌기';
+    return '물빛 고리를 따라 이동';
+  }
   function draw(visible){
-    if(!visible||!eligible()){el.hidden=true;cancel();return;}
-    if(target&&target!==tale.goal)cancel();
-    const g=tale.goal, near=tale.hud.hot?.near;
+    const g=tale.goal,h=tale.hud;
+    if(!visible||!g||tale.lock||h.talk||!sim){
+      el.hidden=true;h.nav=null;cancel();stamp='';return;
+    }
+    if(target&&target!==g)cancel();
+    const touch=root.classList.contains('is-touch');
+    if(g.act==='dial'){
+      el.hidden=true;cancel();
+      h.nav={title:g.label,place:place(g),range:tale.S.dial?.care?'응급처치':'장비 조절',help:touch?'좌우로 끌어 맞춘 뒤 조사로 고정':h.quest?.text||'A·D 조절  ·  R 미세 조절  ·  E 고정'};
+      return;
+    }
+    const here=near(),walking=!!target&&!here,sit=here&&low(g),k=sit?'C':here?h.hot?.key||'E':'G';
+    if(!here)plan(g);
+    const point=here?g.face||[g.x,g.y]:waypoint();
+    const pathHint=here?'':direction(point);
+    let arrow='';
+    if(point&&Math.hypot(point[0]-sim.me.x,point[1]-sim.me.y)>.18){
+      const a=wrap(Math.atan2(point[1]-sim.me.y,point[0]-sim.me.x)-view.yaw);
+      arrow='↑↗→↘↓↙←↖'[(Math.round(4*a/Math.PI)+8)%8];
+    }
+    let action=walking?'자동 이동 멈추기':'목표까지 자동 이동',help=pathHint;
+    if(here){
+      if(sit){action='앉기';help=touch?'동작 → 앉기 후 조사':'C 앉기 또는 Z 포복 후 E 조사';}
+      else if(k==='Space'){
+        const delay=Math.ceil(sim.me.scd||0);
+        action=delay>0?'부양 대기 · '+delay+'초':'5 cm 부양하기';
+        help=touch?'아래 부양 버튼을 눌러 떠오르기':'Space로 5 cm 떠오르기';
+      }else if(k==='R'){action='리안에게 부탁';help=touch?'아래 버튼으로 리안에게 부탁하기':'R로 리안에게 도움 요청';}
+      else {
+        action=g.label;
+        help=g.act==='float'?(touch?'떠 있는 동안 아래 버튼 누르기':'떠 있는 동안 E로 기록'):touch?'아래 버튼을 눌러 조사':arrow&&arrow!=='↑'?'E 조사  ·  G 목표 바라보기':'E로 조사';
+      }
+    }else if(walking)help=touch?'스틱을 움직이면 멈춰요':'WASD로 직접 이동 가능';
+    else if(g.low&&!low(g))help=pathHint+'  ·  낮은 자세 유지';
+    else if(g.low)help=touch?'도착하면 동작 → 앉기':'도착하면 C로 앉아 조사';
+    else if(g.act==='float')help=touch?'도착하면 부양하기':'도착하면 Space로 부양';
+    else if(g.act==='pal')help=touch?'도착하면 리안에게 부탁':'도착하면 R로 리안에게 부탁';
+    const range=here?'도착':distance()||'경로 확인';
+    h.nav={id:g.id,title:g.label,place:place(g),range,help,near:here,key:k,walking,arrow,path:here?null:path};
     el.hidden=false;
-    const k=near?tale.hud.hot.key:'G';
     if(key.textContent!==k)key.textContent=k;
-    if(near){const action=k==='Space'?'부양하기':g.label;if(text.textContent!==action)text.textContent=action;el.classList.add('following');return;}
-    const value=(target?'걷기 중 · 중지':'길 따라 걷기')+'　'+(tale.hud.hot?.label||g.label);
-    if(text.textContent!==value)text.textContent=value;
-    el.classList.toggle('following',!!target);
+    if(text.textContent!==action)text.textContent=action;
+    el.classList.toggle('following',walking);el.classList.toggle('arrived',here);
   }
-  function steer(dt,inp,view,sim){
+  function steer(dt,inp,camera,world){
+    sim=world;view=camera;ttl-=dt;
     const g=tale.goal;
     if(!target||target!==g||!eligible()||inp.mx||inp.my){cancel();return;}
-    const me=sim.me,x=g.ent?.x??g.x,y=g.ent?.y??g.y,d=Math.hypot(x-me.x,y-me.y);
-    const face=(px,py,speed)=>{
-      const a=Math.atan2(py-me.y,px-me.x),turn=a-view.yaw;
-      view.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*speed);
-      view.pitch+=(-.11-view.pitch)*Math.min(1,dt*6);
+    const me=sim.me;
+    function face(x,y,pitch){
+      const d=Math.hypot(x-me.x,y-me.y);
+      if(d>.18)view.yaw+=wrap(Math.atan2(y-me.y,x-me.x)-view.yaw)*(1-Math.exp(-dt*8));
+      view.pitch+=(pitch-view.pitch)*(1-Math.exp(-dt*6));
       inp.ax=me.x+3*Math.cos(view.yaw);inp.ay=me.y+3*Math.sin(view.yaw);
-    };
-    if(d<=g.r*.89){face(g.face?.[0]??x,g.face?.[1]??y,16);if((total+=dt)>.28)cancel();return;}
-    if((again-=dt)<=0||!path){
-      path=sim.findPath(me.x,me.y,x,y,me,6500);index=1;again=.4;
     }
-    while(path&&index<path.length-1&&Math.hypot(path[index][0]-me.x,path[index][1]-me.y)<.26)index++;
-    const [tx,ty]=path?.[index]||[x,y],len=Math.hypot(tx-me.x,ty-me.y)||1;
-    face(tx,ty,9);inp.mx=(tx-me.x)/len;inp.my=(ty-me.y)/len;
-    if(Math.hypot(me.vx,me.vy)<.25)stall+=dt;else stall=0;
-    if(stall>1.5){cancel();ui.toast('길을 확인해 줘','잠시 멈췄어. 방향을 바꿔서 걸어 봐.',2.4);}
+    if(near()){
+      const x=g.face?.[0]??g.x,y=g.face?.[1]??g.y;
+      const h=g.ent?(g.ent.pose==='sit'||g.ent.pose==='crouch'?.91:1.39):g.h??1;
+      const eye=me.stance==='sit'?1:me.stance==='crawl'?.46:1.56;
+      const pitch=Math.atan2(h-eye,Math.max(1,Math.hypot(x-me.x,y-me.y)*.75));
+      face(x,y,Math.max(-.51,Math.min(.18,pitch)));
+      if((settle+=dt)>.42)cancel();
+      return;
+    }
+    settle=0;plan(g);
+    const p=waypoint();
+    if(!p||(stall=Math.hypot(me.vx,me.vy)<.18?stall+dt:0)>1.35){
+      cancel();ttl=0;ui.toast('통로가 막혔어','지도를 열어 다른 입구를 확인해 봐.',2.5);return;
+    }
+    const dx=p[0]-me.x,dy=p[1]-me.y,d=Math.hypot(dx,dy)||1;
+    face(...p,-.15);
+    inp.mx=dx/d;inp.my=dy/d;
   }
-  return {toggle,draw,steer,cancel};
+  return {toggle,draw,steer,cancel,near};
 }

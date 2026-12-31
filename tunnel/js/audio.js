@@ -111,6 +111,119 @@ export function buildKit(ac, opt = {}) {
     nz(B.white,'bandpass',1700,640,.57,t,.23,.11,d,.055);
     nz(B.brown,'bandpass',400,180,.85,t+.07,.14,.19,d,.021);return .27;
   });
+  // 출발 직후의 가까운 생활음. 기존 버퍼와 효과음 버스를 재사용한다.
+  def('rideShutter',{pri:0,send:.054},(t,d)=>{
+    nz(B.white,'bandpass',4300,1730,1.2,t,.047,.164,d,.001);
+    nz(B.pink,'bandpass',670,350,.8,t+.008,.083,.174,d,.003);
+    nz(B.white,'bandpass',2870,1190,.93,t+.094,.063,.117,d,.002);
+    tone('triangle',356,218,t+.096,.05,.032,d,.001);
+    return .17;
+  });
+  def('rideBag',{pri:0,send:.046},(t,d)=>{
+    nz(B.white,'bandpass',1380,720,.57,t,.358,.11,d,.081,.03);
+    nz(B.brown,'bandpass',350,145,.7,t+.163,.245,.245,d,.045);
+    nz(B.pink,'bandpass',420,190,.86,t+.347,.191,.274,d,.007);
+    tone('sine',125,77,t+.347,.141,.062,d,.009);
+    return .55;
+  });
+  def('rideRail',{pri:0,send:.035},(t,d)=>{
+    for(const lag of [0,.126]){
+      const peak=lag?.71:1;
+      nz(B.brown,'bandpass',204,85,.69,t+lag,.179,.26*peak,d,.009);
+      nz(B.pink,'bandpass',863,330,.75,t+lag,.112,.125*peak,d,.005);
+    }
+    return .314;
+  });
+  // 제동 직전의 바퀴 마찰. 전체 장면의 시간은 프레임이 아니라 오디오 시계에 맞춘다.
+  def('knock',{pri:3,gap:.095,send:.31},(t,d)=>{
+    tone('sine',205,90,t,.12,.6,d,.002);
+    tone('triangle',437,310,t,.062,.16,d,.001);
+    nz(B.white,'bandpass',1450,470,1.1,t,.051,.24,d,.001);
+    nz(B.brown,'lowpass',640,230,.5,t+.032,.14,.3,d,.003);return .25;
+  });
+  def('railbrake',{pri:3,gap:.63,send:.19},(t,d)=>{
+    const skid=line(t,[0,0,.08,.26,.36,.58,.515,.48,.623,.9,.65,0],d);
+    nz(B.pink,'bandpass',490,2380,1.5,t,.65,.65,skid,.062,.52);
+    nz(B.white,'bandpass',1300,4700,2.9,t,.65,.34,skid,.122,.46);
+    nz(B.brown,'lowpass',310,590,.8,t,.65,.61,skid,.11,.51);
+    for(const f of [638,973,1541]){
+      const o=tone('triangle',f,f*1.46,t,.65,.056,skid,.088,.53);
+      o.detune.setValueAtTime(-14,t+.22);
+      o.detune.linearRampToValueAtTime(32,t+.38);
+      o.detune.linearRampToValueAtTime(-48,t+.62);
+    }
+    return .67;
+  });
+  // 차체 충격과 파열이 하나의 소리로 재생되어 화면 전환 뒤에도 꼬리가 남는다.
+  // 기존 월드 버스, 리미터, 음소거를 함께 쓰며 블립이 시작되기 전에 잦아든다.
+  def('derail',{pri:3,gap:.4,send:.31,v:.9},(t,d)=>{
+    const side=pan=>{
+      const node=panner();if(!node)return d;
+      node.pan.value=pan;node.connect(d);return node;
+    };
+    const left=side(-.54),right=side(.58);
+    // 정면 폭발, 객차 바닥을 타고 넘어오는 천둥 같은 저역과 차체 진동
+    nz(B.white,'bandpass',6200,740,.66,t,.312,.66,d,.002);
+    nz(B.pink,'bandpass',1360,177,.69,t,.76,.81,left,.004,.034);
+    nz(B.brown,'lowpass',507,85,.58,t,2.86,.91,d,.012,.128);
+    tone('sine',117,34,t,1.14,.674,d,.006);
+    tone('triangle',231,71,t,.42,.21,d,.003);
+    nz(B.brown,'bandpass',177,57,.74,t+.166,1.87,.61,right,.095,.185);
+    // 바퀴가 두 차례 들리며 옆으로 끌리는 소리
+    for(const delay of [.32,.436]){
+      nz(B.white,'bandpass',1743,371,.78,t+delay,.236,.32,left,.003);
+      tone('triangle',139,58,t+delay,.315,.278,d,.005);
+    }
+    nz(B.pink,'bandpass',1820,378,1.64,t+.313,1.12,.46,left,.085,.427);
+    // 두 번째 금속 파열과 객실 안쪽에 떨어지는 잔해
+    const hit=t+.55;
+    nz(B.white,'bandpass',5330,1080,.73,hit,.527,.681,right,.002,.021);
+    nz(B.brown,'lowpass',647,88,.57,hit,2.17,.834,d,.012,.076);
+    tone('sine',154,41,hit,.816,.592,d,.005);
+    for(const f of [294,744,1273,2137])tone('triangle',f,f*.72,hit,.53,59/(f+330),right,.003);
+    nz(B.crackle,'highpass',1690,403,.8,hit+.123,2.35,.65,right,.06,.173);
+    for(let i=0;i<11;i++){
+      const at=hit+.084+.013*i*i+rr(0,.059),out=i%2?right:left;
+      const f=rr(617,3720);
+      nz(B.white,'bandpass',f,f*.54,1.6,at,rr(.074,.151),.177,out,.003);
+      tone('sine',f,f*.934,at,rr(.075,.194),.036,out,.003);
+    }
+    // 0~8초. 소리를 되풀이하지 않고 차체를 타고 이동하는 충격과 굴착음을 겹친다.
+    // 완만하게 오르내리는 지속음. 저음이 약한 기기에서도 마찰과 붕괴를 들을 수 있게 한다.
+    const roll=(buf,hz,rate,env,dst,type='lowpass',q=.65)=>{
+      const f=filt(type,hz[1],q);
+      f.frequency.setValueAtTime(hz[1],t);
+      for(let i=2;i<hz.length;i+=2)f.frequency.exponentialRampToValueAtTime(hz[i+1],t+hz[i]);
+      const src=loopSrc(buf,rate,t,8.53);
+      src.playbackRate.setValueAtTime(rate,t);
+      src.playbackRate.exponentialRampToValueAtTime(rate*.53,t+8.35);
+      src.connect(f); f.connect(line(t,env,dst));
+    };
+    roll(B.brown,[0,560,2,220,3.12,690,4.2,310,5.8,520,7.38,305,8.4,61],.82,
+      [0,0,.24,.74,1.34,1.15,2.5,.82,3.12,1.25,4.8,.81,5.75,1.2,6.68,.87,7.39,1.02,7.91,.56,8.43,0],d);
+    roll(B.pink,[0,550,1.2,360,2.4,1020,3.5,405,4.88,1200,6.17,368,7.44,750,8.21,140],1.08,
+      [0,0,.42,.36,1.21,.61,2,.87,2.87,.52,3.4,.86,4.2,.63,5.26,.82,6.38,.55,7.4,.68,8.23,0],left,'bandpass',.68);
+    roll(B.pink,[0,1350,2.2,740,3.3,2400,5,450,6,2100,7.9,280],.94,
+      [0,0,1,.56,1.8,.8,2.74,.55,3.21,.79,4.5,.46,5.94,.76,7.32,.48,8.25,0],right,'bandpass',.82);
+    // 트랙 각부가 벽면을 치는 간격이 벌어지고 차체가 기울면서 반대편이 한 번 더 걸린다.
+    for(const [time,base,amp,side] of [[1.32,132,.67,left],[2.16,165,.53,right],[3.12,113,1,d],[4.51,143,.64,left],[5.76,118,.95,right],[7.34,135,.81,d]]){
+      const on=t+time;
+      tone('sine',base,36,on,1.01,.53*amp,d,.012);
+      nz(B.brown,'lowpass',640,91,.81,on,1.36,.97*amp,d,.008,.08);
+      nz(B.white,'bandpass',3860,570,.65,on,.64,.41*amp,side,.014);
+      nz(B.crackle,'highpass',1840,360,.66,on+.079,1.17,.64*amp,side,.05,.32,.78);
+      tone('triangle',base*2.27,base*.78,on+.035,.61,.126*amp,side,.006);
+    }
+    for(const [a,span,hz,out] of [[.79,2.01,921,right],[2.27,1.93,611,left],[4.18,2.81,778,right],[6.16,1.32,363,left]]){
+      const f=nz(B.white,'bandpass',hz*1.3,hz*.45,7,t+a,span,.17,out,.17,span*.55);
+      f.frequency.setValueAtTime(hz,t+a+.33);
+      f.frequency.linearRampToValueAtTime(hz*1.58,t+a+span*.59);
+      tone('triangle',hz*1.12,hz*.61,t+a,span,.039,out,.19,span*.49);
+    }
+    // 최후 충돌의 저역과 작은 낙하음이 사라진 다음에만 이명.
+    ring(t+8.02,.71);
+    return 8.91;
+  });
   // 폭발: 깊은 몸통 + 찢는 소리 + 잔해 꼬리
   def('boom', { r: 36, ref: 6, gap: .08, pri: 3, send: .5 }, (t, d) => {
     tone('sine', 95, 30, t, 1.1, .9, d, .003); tone('triangle', 180, 45, t, .26, .45, d, .002);
@@ -380,7 +493,7 @@ export function buildKit(ac, opt = {}) {
   }
 
   return {
-    ac, B, S, voices, spawn, sweep, blips, stopBlips, ring, loopSet, loopPan, loopOff, loops, bedSet, bedOn,
+    ac, B, S, duck, duckLP, voices, spawn, sweep, blips, stopBlips, ring, loopSet, loopPan, loopOff, loops, bedSet, bedOn,
     buses: { world, ui, body, music, ringBus, revIn, revOut, duck, sum, master },
     setMute(b, t) { master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(b ? 0 : 1, t, .05); },
     setMusic(v, t) { music.gain.setTargetAtTime(v, t, .8); },
@@ -443,7 +556,16 @@ export async function createAudio({ mute = false } = {}) {
     const now = K.ac.currentTime; if (now - d.last < d.gap) return null;
     let v = vol == null ? 1 : vol, pan = 0, cut = 20000, send = d.send;
     if (x != null && y != null && L.ok) { if (!locate(x, y, d, occ !== false)) return null; v *= P.vol; pan = P.pan; cut = P.cut; send = P.send; }
-    d.last = now; return K.spawn(d, now + .004, v * d.v, pan, cut, send, p);
+    if(name==='derail')K.stopBlips(now);
+    d.last=now;
+    const voice=K.spawn(d,now+.004,v*d.v,pan,cut,send,p);
+    // 브라우저가 다음 프레임을 늦게 그려도 제동과 충돌 사이에 공백이 생기지 않게 한다.
+    if(name==='railbrake'&&voice){
+      K.stopBlips(now);
+      const hit=K.S.derail;hit.last=now+.654;
+      K.spawn(hit,hit.last,hit.v,0,20000,hit.send);
+    }
+    return voice;
   }
   function play(name, x, y) { try { if (name === 'boilstop') { if (K) for (const v of K.voices) if (v.name === 'boil' && v.vin) { const t = K.ac.currentTime; v.vin.gain.setTargetAtTime(0, t, .15); v.end = Math.min(v.end, t + .8); K.S.boil.last = -9; } return; } if (name === 'note') { emit('note'); return; } emit(name, x, y); } catch (e) { warn(e); } }
   let warned = false; const warn = e => { if (!warned) { warned = true; console.error('[audio]', e); } };
@@ -496,6 +618,33 @@ export async function createAudio({ mute = false } = {}) {
   }
   function sidePan(x, y) { const dx = x - L.x, dz = y - L.z, d = Math.hypot(dx, dz); return clamp((-Math.sin(L.yaw) * dx + Math.cos(L.yaw) * dz) / Math.max(d, 1.2), -1, 1) * .8; }
 
+  let departureTime=0, railAt=1.64;
+  function departure(dt,now,active,ride){
+    if(!active||!ride||muted){
+      if(departureTime)for(const v of K.voices){
+        if(v.vin&&!v.dying&&v.name.startsWith('ride')){
+          v.vin.gain.setTargetAtTime(0,now,.009);
+          v.end=Math.min(v.end,now+.065);v.dying=true;
+        }
+      }
+      if(!ride){departureTime=0;railAt=1.64;}
+      if(!active||!ride)return;
+    }
+    const before=departureTime;
+    departureTime+=dt;
+    // 소리를 끈 동안 지난 동작은 다시 재생하지 않는다.
+    const playLocal=(name,pan,level)=>{
+      if(muted)return;
+      const d=K.S[name];
+      K.spawn(d,now+.004,level,pan,7600,d.send);
+    };
+    if(before<.73&&departureTime>=.73)playLocal('rideShutter',-.67,.49);
+    if(before<2.47&&departureTime>=2.47)playLocal('rideBag',.57,.54);
+    if(departureTime>=railAt){
+      playLocal('rideRail',rr(-.16,.16),rr(.24,.33));
+      railAt=departureTime+rr(2.49,2.73);
+    }
+  }
   function update(dt, ctx) {
     if (!K || disposed) return;
     try {
@@ -503,6 +652,8 @@ export async function createAudio({ mute = false } = {}) {
       L.x = v.x; L.z = v.z; L.yaw = v.yaw; L.sim = sim; L.ok = true; if (sim !== lastSim) resetSim(sim);
       K.sweep(now);
       const st = ctx.state, active = st === 'play' && !ctx.paused, story = ctx.story || null;
+      const departing=st==='play'&&ctx.ride==='ride';
+      departure(dt,now,active,departing);
       if ((scanT -= dt) <= 0) { scanT = .2; envTick(ctx, sim, me, now); }
       if ((panT -= dt) <= 0) { panT = .08; for (const k in lon) if (lon[k]) K.loopPan(k, sidePan(lx[k], ly[k]) * (k === 'water' ? .7 : 1), now); }
 
@@ -536,9 +687,12 @@ export async function createAudio({ mute = false } = {}) {
       // ── 배경: 물방울, 먼 쇳소리, 식는 금속 ──
       if (!muted) {
         const quiet = ctx.ride?0:ctx.paused ? .4 : 1;
-        if(ctx.ride){
+        if(now-K.S.derail.last<8.6||now-K.S.railbrake.last<.65){
+          tDrip=now+1.2;tGroan=now+4;tTick=now+.94;
+        }else if(ctx.ride){
           tDrip=tGroan=now+2;
-          if(now>=tTick){emit('mtick',null,null,.13,1.05,false); tTick=now+.79;}
+          if(departing)tTick=now+.51;
+          else if(now>=tTick){emit('mtick',null,null,.13,1.05,false); tTick=now+.79;}
         }
         if (now >= tDrip) { const a = R() * TAU, d = rr(3, 15); emit('adrip', L.x + Math.cos(a) * d, L.z + Math.sin(a) * d, (inCar ? .3 : .75) * quiet, rr(850, 1750), false); tDrip = now + (R() < .25 ? rr(.18, .5) : rr(1.4, 5.5)); }
         if (now >= tGroan) { const a = R() < .5 ? 0 : Math.PI; emit('groan', L.x + Math.cos(a) * rr(25, 50), L.z + rr(-3, 3), .6 * quiet, null, false); tGroan = now + rr(20, 40); }
@@ -565,7 +719,10 @@ export async function createAudio({ mute = false } = {}) {
       else if (k === 'boom') { if (me && now - tBoom > .5) { const r = (ev.r || 1) + 2.5, d = Math.hypot(ev.x - me.x, ev.y - me.y); if (d < r && ctx.sim.los(me.x, me.y, ev.x, ev.y)) { tBoom = now; K.ring(now, clamp(1 - d / r, .15, 1)); } } }
       else if (k === 'flash') { if (me && now - tBoom > .5) { const d = Math.hypot(ev.x - me.x, ev.y - me.y); if (d < 6.5 && ctx.sim.los(me.x, me.y, ev.x, ev.y)) { tBoom = now; K.ring(now, clamp(1.15 - d / 6.5, .2, 1)); } } }
       else if (k === 'rock') emit('rock', ev.x, ev.y);
-      else if (k === 'sit') emit(ev.id === 'quake' ? 'rumble' : ev.id === 'dark' ? 'powerdown' : 'alarm');
+      else if (k === 'sit') {
+        if(ev.id==='quake'&&(now-K.S.derail.last<8.6||now-K.S.railbrake.last<.8))return;
+        emit(ev.id === 'quake' ? 'rumble' : ev.id === 'dark' ? 'powerdown' : 'alarm');
+      }
       else if (k === 'swave') emit('swave');
       else if (k === 'zone') emit('zone');
       else if (k === 'over') { won = !!(ctx && ctx.sim && ctx.sim.winner === ctx.sim.me); emit(won ? 'win' : 'lose'); }
@@ -578,6 +735,7 @@ export async function createAudio({ mute = false } = {}) {
         else if (who === '홍리안') K.blips(now + .02, 392 * up, 'triangle', SCALE_PAL, text, .07 * soft);
         else K.blips(now + .02, (250 + nameHash(who) * 130) * up, 'sine', SCALE_ETC, text, .06 * soft);
       }
+      else if (ctx?.story && (k==='aff'||k==='step'||k==='quest'||k==='checkpoint'))return;
       else if (k === 'solve') emit('solve');
       else if (k === 'note') emit('note');
       else if (k === 'aff') emit((ev.d || 0) < 0 ? 'aff_down' : 'aff_up');
@@ -590,6 +748,22 @@ export async function createAudio({ mute = false } = {}) {
 
   return {
     unlock, update, onEvent, play,
+    impactTime(){ return K&&K.S.derail.last>=0 ? K.ac.currentTime-K.S.derail.last : null; },
+    stopScene(){
+      if(!K)return;
+      const now=K.ac.currentTime;
+      for(const v of K.voices){
+        if(!['railbrake','derail','ring'].includes(v.name))continue;
+        const g=(v.vin||v.nodes[0])?.gain;
+        if(g){g.cancelScheduledValues(now);g.setTargetAtTime(0,now,.012);}
+        v.end=now+.08;v.dying=true;
+      }
+      if(K.S.derail.last>=0){
+        K.duck.gain.cancelScheduledValues(now);K.duck.gain.setTargetAtTime(1,now,.022);
+        K.duckLP.frequency.cancelScheduledValues(now);K.duckLP.frequency.setTargetAtTime(Math.min(K.ac.sampleRate*.45,20000),now,.022);
+      }
+      K.S.derail.last=K.S.railbrake.last=-9;
+    },
     setMute(b) { muted = !!b; if (K) { try { K.setMute(muted, K.ac.currentTime); if (muted) K.stopBlips(K.ac.currentTime); } catch (e) { warn(e); } } },
     // 시험용: 지금 상태와 출력 크기
     debug() { if (!K) return { on: false, dead }; const an = K.analyser(); an.getFloatTimeDomainData(an.data); let pk = 0, sq = 0; for (let i = 0; i < an.data.length; i++) { const a = Math.abs(an.data[i]); if (a > pk) pk = a; sq += a * a; }

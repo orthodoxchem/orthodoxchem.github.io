@@ -3,7 +3,7 @@ export function createAuto(){
   let path=null,pi=1,again=0,cd=0,mark=-1;
   return {input(dt,inp,view,story,sim){
     inp.mx=inp.my=0;inp.use=-1;inp.pow=false;inp.atk=false;inp.aimed=true;
-    cd-=dt;
+    cd-=dt;inp.stance='stand';
     const g=story.goal, me=sim.me;
     if(story.lock||!g)return;
     if(g.act==='dial'){
@@ -23,7 +23,8 @@ export function createAuto(){
       inp.ax=x;inp.ay=y;
     };
     face(gx,gy);
-    if(d<=g.r*.94){
+    if(d<=g.r*.94&&story.nearGoal(g)){
+      if(g.low){inp.stance='sit';if(me.stance!=='sit')return;}
       if(g.act==='float'&&!sim.floating(me)){
         if(me.scd<=0){inp.pow=true;inp.mx=.32;}
       }else if(cd<=0){

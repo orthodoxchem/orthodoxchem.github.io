@@ -148,3 +148,15 @@
 #ui:not(.is-battle) .inv{max-width:55vw}
 #ui.show-bag .bag:empty::after{content:"아직 챙긴 물건이 없어."}
 #ui.show-bag .bag:empty{position:absolute;bottom:calc(100% + 85px);width:max-content;padding:9px 14px;border-radius:12px;background:#16171eef}
+
+/* 1·3인칭 모두 지도 아래의 시야를 비우고 조작을 같은 위치에 둔다. */
+#ui:not(.is-battle) .walk-to{top:auto;bottom:calc(var(--sb) + clamp(75px,11vh,104px));max-width:min(450px,56vw);word-break:keep-all;overflow-wrap:anywhere;border-color:#ffda9099;line-height:1.4;cursor:pointer}
+#ui:not(.is-battle) .walk-to kbd{padding:3px 6px;line-height:1.2}
+#ui:not(.is-battle) .walk-to.following{border-color:#91fbe07a}
+#ui:not(.is-battle) .walk-to.arrived{background:#bef8e7;color:#102936;border-color:#eafff9;box-shadow:0 3px 14px #05121fb3;font-weight:760}
+#ui:not(.is-battle) .walk-to.arrived kbd{background:#123332;color:#cefff4}
+#ui.is-touch:not(.is-battle) .walk-to{min-height:41px;max-width:min(44vw,350px);padding:7px 11px!important}
+#ui.is-touch:not(.is-battle) .walk-to kbd{display:none}
+@media(max-width:500px){
+  #ui.is-touch:not(.is-battle) .walk-to{max-width:54vw;bottom:calc(64px + var(--sb))}
+}

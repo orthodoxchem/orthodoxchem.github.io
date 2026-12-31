@@ -1,25 +1,48 @@
 import { RELAYS } from './relay.js';
 
 // 주파수 한 묶음은 본편의 한 휴지점에만 끼어든다. 응답하지 않아도 본편은 진행된다.
-const breaks=['q1','q2','q3','q4','radio','handoff','rest','pump','q7'];
-const titles=['들리지 않은 출석','자리가 움직인다','문 한가운데','뒤늦게 오는 열','끊어진 선','받았다고 말해 줘','눈에 보인 것','교대할 사람','마지막 수신자'];
+// 구조 도중에는 선택형 교신을 끼워 넣지 않는다. 대피실에 도착한 뒤에만 직접 녹음을 연다.
+const breaks=['rest','pump','q7'];
+const titles=['벽 너머 소리','자리가 움직인다','문 한가운데','뒤늦게 오는 열','끊어진 선','받았다고 말해 줘','눈에 보인 것','교대할 사람','마지막 수신자'];
 export function* afterChapter(id,t) {
-  const group=breaks.indexOf(id);
-  if(group<0)return;
+  const stop=breaks.indexOf(id);
+  if(stop<0)return;
+  const {F,choose,say}=t;
+  if(stop===0){
+    yield* say(null,'밤. 고장 난 무전기에 파일 쉰네 개가 남았다. 죄다 우리 목소리다. 한 번도 해 본 적 없는 말들.');
+    yield* say(5,'나 아직 재생 못 했어. 들으면 또 거기 들어갈 것 같아서.');
+  }
+  if(F.noTape)return;
+  const listen=yield* choose('relay-rest-'+id,'다음 교대까지 시간이 조금 남았다.', ['눈을 붙인다','무전기에 남은 다른 목소리를 듣는다','녹음은 꺼 두고 내일 일에 집중한다']);
+  if(listen===2)F.noTape=true;
+  if(listen!==1)return;
+  while(true){
+    const remaining=Array.from({length:9},(_,i)=>i).filter(i=>RELAYS.slice(i*6,i*6+6).some(r=>!F.echoes?.includes(r.id)));
+    if(!remaining.length)break;
+    let page=0,group;
+    while(true){
+      const batch=remaining.slice(page,page+2);
+      const c=yield* choose('relay-library','녹음 묶음 · '+(F.echoes?.length||0)+' / 54',['무전기를 내려놓는다',...batch.map(i=>titles[i]),...(remaining.length>2?['다음 녹음']:[])]);
+      if(!c)return;
+      if(c===3){page=page+2>=remaining.length?0:page+2;continue;}
+      group=batch[c-1];break;
+    }
+    const count=F.echoes?.length||0;
+    yield* recording(group,id,t);
+    if((F.echoes?.length||0)===count)return;
+  }
+}
+function* recording(group,id,t){
   const {F,sim,api,art,choose,say,snd,step,mission,dial,hud}=t;
   const G=api.G, records=RELAYS.slice(group*6,group*6+6);
   const done=new Set(F.echoes||[]);
-  if(group===0){
-    yield* say(null,'출석 방송이 끝났는데도 수신 표시가 남았다. 마이크 옆 작은 돌에, 아직 아무도 하지 않은 말이 새겨진다.');
-    yield* say(5,'그 돌에 대고 말해 봐. 대답에 따라 다음 소리가 달라져. 우리가 할 뻔했던 일 같아.');
-  }
   let battery=2, stayed=false;
   const name=r=>sim.ents[r.who].name;
   const remaining=()=>records.filter(r=>!done.has(r.id));
   while(remaining().length){
     const list=remaining();
-    const cmd=yield* choose('relay-'+id,'여진석 잔향  '+(group+1)+' / 9   ·   '+titles[group]+'   '+(6-list.length)+'/6',
-      ['본편으로 돌아가기',...list.slice(0,2).map(r=>name(r)+' · '+r.title),...(list.length>2?['다른 신호 찾기']:[])]);
+    const cmd=yield* choose('relay-'+id,'녹음  '+(group+1)+' / 9   ·   '+titles[group]+'   '+(6-list.length)+'/6',
+      ['듣기 중단',...list.slice(0,2).map(r=>name(r)+' · '+r.title),...(list.length>2?['다른 신호 찾기']:[])]);
     if(cmd===0)break;
     if(cmd===3){records.push(...records.splice(0,records.indexOf(list[1])+1));continue;}
     const r=list[cmd-1], skill=G.STONES[r.power];
@@ -28,19 +51,19 @@ export function* afterChapter(id,t) {
     yield* say(name(r),r.call,'잔향');
     const good=(r.index+r.who)%2;
     const answers=good?[r.miss,r.solution]:[r.solution,r.miss];
-    if(battery>0)answers.push('공명 · '+skill.name+'  ('+battery+'회 남음)');
+    if(battery>0)answers.push('능력 빌리기 · '+skill.name+'  ('+battery+'회 남음)');
     answers.push('수신 내용을 다시 듣기');
     let assisted=false, first=true;
     while(true){
       const k=yield* choose('relay-'+r.id+'-answer',r.title+'  /  '+name(r),answers,good,true);
       if(k===answers.length-1){yield* say(name(r),r.call,'다시 듣기');continue;}
       if(k===2){
-        const confirm=yield* choose('relay-'+r.id+'-cast',skill.name+'  ·  '+r.alternate,['공명 주파수 맞추기','다른 방법을 찾는다']);
+        const confirm=yield* choose('relay-'+r.id+'-cast',skill.name+'  ·  '+r.alternate,['무전기 주파수 맞추기','다른 방법을 찾는다']);
         if(confirm)continue;
         const goal=(3+(r.index*7+r.who)%15)/20;
         mission('잔향 수신기 · 두 눈금을 포개자',['주파수 맞추기','친구의 응답 확인'],
           ['좌우로 움직이거나 화면을 끌어 봐.','R을 누르면 조금씩 움직여.','수신값을 '+Math.round(goal*100)+' 근처에 맞추고 E.']);
-        yield* dial('resonance','공명',goal<.5?.86:.14,goal,.055,v=>{
+        yield* dial('resonance','주파수 맞추기',goal<.5?.86:.14,goal,.055,v=>{
           const n=Math.round(v*100),g=Math.round(goal*100);
           hud.quest.title=skill.name+'  ·  '+n+' / 목표 '+g;
           art.read('list',{title:'여진석 · '+name(r),rows:[r.title,'기준 신호   '+g,'수신 신호   '+n,Math.abs(v-goal)<=.055?'동조됨 · E':'잔향 강도   '+Math.round(100*(1-Math.abs(v-goal)))+'%'],active:2,hint:'A / D  ·  E'});
@@ -60,7 +83,7 @@ export function* afterChapter(id,t) {
       const old=api.store.get('echoLog',[]);
       api.store.set('echoLog',[...new Set([...old,r.id])]);
     }
-    t.U('toast','잔향 회수 · '+done.size+'/54',name(r)+'에게 답을 보냈다.',2.2);
+    t.U('toast','남겨 둔 답 · '+done.size+'/54',name(r)+'에게 답을 보냈다.',2.2);
     if(!remaining().length)yield* say(null,'마지막 목소리가 잦아들고, 흰 줄 여섯 개가 녹음 창을 끝까지 채웠다.');
   }
   if(stayed && group===8)yield* say(0,'여기 한겨울. '+F.echoName+', 나도 아직 여기 있어.');

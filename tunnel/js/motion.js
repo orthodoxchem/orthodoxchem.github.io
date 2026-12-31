@@ -35,7 +35,123 @@ export function createMotion(P,jointPos,ikArm,handQuat,curl) {
     if(c.crawl<.001)c.crawl=0;else if(c.crawl>.999)c.crawl=1;
     if(c.crawl===0||c.crawl===1)c.switchLow=false;
     c.stroke=(c.stroke+back*distance/(.58*M)+1)%1;
+    // 양쪽 화면이 같은 걸음 거리를 사용한다. 한 주기 0.96칸은 두 걸음 72cm다.
+    c.duckPhase=((e.walk||0)/.96)%1;
+    c.duck=e.stance==='sit'&&!e.down&&!e.pose&&!(e.root>0)?smooth(.037,.89,c.sp):0;
+    const speedNow=Math.hypot(e.vx,e.vy);
+    if(speedNow>.015){
+      const yaw=!c.me&&Number.isFinite(c.yaw)?c.yaw:Math.PI/2-e.dir;
+      c.duckForward=(e.vx*Math.sin(yaw)+e.vy*Math.cos(yaw))/speedNow;
+      c.duckSide=(e.vx*Math.cos(yaw)-e.vy*Math.sin(yaw))/speedNow;
+    }
     c.sprint+=((e.sprint&&!low?1:0)-c.sprint)*speed;
+  }
+
+  // 발목의 목표 위치와 각 학생의 다리 길이로 두 관절을 푼다. 무릎은 앞·바깥으로 접는다.
+  function placeAnkle(q,md,u,l,dx,dy,dz,pole,w){
+    const a=md.boneLen[u],b=md.boneLen[l],dist=Math.max(.0001,Math.hypot(dx,dy,dz));
+    const ex=dx/dist,ey=dy/dist,ez=dz/dist;
+    const along=(a*a-b*b+dist*dist)/(2*dist),bend=Math.sqrt(Math.max(0,a*a-along*along));
+    const dot=ex*pole+ez,px=pole-ex*dot,py=-ey*dot,pz=1-ez*dot;
+    const reach=bend/Math.max(.0001,Math.hypot(px,py,pz));
+    const x=ex*along+px*reach,y=ey*along+py*reach,z=ez*along+pz*reach;
+    aimBone(q,u,md.restDir.subarray(u*3),x,y,z,w);
+    aimBone(q,l,md.restDir.subarray(l*3),dx-x,dy-y,dz-z,w);
+  }
+
+  // 진행 방향을 몸 기준으로 바꿔 뒷걸음과 옆걸음을 구분한다. 발마다 별도의 보행선을 유지한다.
+  function gait(c,dt){
+    const w=c.wMove*(1-c.wSit)*(1-c.crawl);
+    if(!(w>.001)){
+      if(c.wSit>.01||c.crawl>.01||c.wHover>.01)return;
+      const md=c.model;
+      let floor=-Infinity;
+      for(const f of [BI.leftFoot,BI.rightFoot]){
+        floor=Math.max(floor,md.restPos[f*3+1]-jointPos(P,md,f,joint)[1]);
+      }
+      P.hips[1]+=floor/md.hipsHeight;
+      return;
+    }
+    const step=1-Math.exp(-dt*15),forward=c.duckForward??1,sideways=c.duckSide??0;
+    const fw=c.walkZ=lerp(c.walkZ??forward,forward,step);
+    const sideway=c.walkX=lerp(c.walkX??sideways,sideways,step);
+    const md=c.model,k=1/c.mscale,H=md.hipsHeight,q=P.q,t=c.phase;
+    const run=c.wRun,lateral=Math.abs(sideway),contact=lerp(.45,.326,run);
+    const balance=Math.sin(t*tau),motion=Math.cos(t*tau)*fw;
+    setWorldRot(q,BI.hips,0,0,0,1,w);
+    rotY(q,BI.hips,-.033*motion*w);
+    rotY(q,BI.chest,.079*motion*w);rotY(q,BI.neck,-.032*motion*w);
+    P.hips[0]=lerp(P.hips[0],.010*balance*k/H,w);
+    P.hips[1]=lerp(P.hips[1],1-(.053+.023*Math.cos(t*tau*2)+run*.013)*k/H,w);
+    P.hips[2]=lerp(P.hips[2],0,w);
+    let floor=-Infinity;
+    for(const side of sides){
+      const sign=side==='left'?1:-1,phase=(t+(sign>0?0:.5))%1;
+      const swing=clamp((phase-contact)/(1-contact),0,1);
+      const arc=Math.sin(Math.PI*swing)**2,lift=arc*(.078+.114*run);
+      const travel=c.stride*(phase<contact?contact/2-phase:contact*(smooth(0,1,swing)-.5));
+      const u=BI[side+'UpperLeg'],l=BI[side+'LowerLeg'],f=BI[side+'Foot'];
+      jointPos(P,md,u,joint);
+      const dx=(sign*(.083+.084*lateral)+sideway*travel*.246)*k-joint[0];
+      const dy=md.restPos[f*3+1]+lift*k-joint[1],dz=fw*travel*k-joint[2];
+      placeAnkle(q,md,u,l,dx,dy,dz,sign*.055,w);
+      const pitch=.5*(.23+.34*run)*arc*(1-swing);
+      setWorldRot(q,f,Math.sin(pitch),0,0,Math.cos(pitch),w);
+      floor=Math.max(floor,md.restPos[f*3+1]-jointPos(P,md,f,joint)[1]);
+      // 반대발과 함께 앞으로 내밀되, 손목은 팔뚝의 연장선에 둔다.
+      const arm=BI[side+'UpperArm'],elbow=BI[side+'LowerArm'];
+      const upper=-.092-.14*run-((.31+.23*run)*motion+.091*sideway*balance)*sign;
+      const fore=upper+.322+.80*run;
+      aimBone(q,arm,md.restDir.subarray(arm*3),sign*(.159+.042*lateral)+.043*sideway*balance,-Math.cos(upper),Math.sin(upper),w);
+      aimBone(q,elbow,md.restDir.subarray(elbow*3),sign*.018,-Math.cos(fore),Math.sin(fore),w);
+      handQuat(hand,sign<0,-sign*.012,-Math.cos(fore),Math.sin(fore),-sign,0,.035);
+      setWorldRot(q,BI[side+'Hand'],hand.x,hand.y,hand.z,hand.w,w);
+      curl(q,side,.16*w,.168*w,.11*w,.17*w);
+    }
+    P.hips[1]+=Math.max(floor*(1-run*w),floor)*(1-c.wSit)*(1-c.crawl)/H;
+  }
+
+  // C 자세에서 양발을 번갈아 딛는다. 정지 자세에서 일어서는 대신 골반만 조금 높인다.
+  // 캐릭터마다 다른 허벅지·정강이 길이와 밑창 높이를 써서 무릎 위치를 역산한다.
+  function duckWalk(c){
+    const w=c.duck*smooth(.17,.72,c.wSit);
+    if(!(w>.001))return;
+    const md=c.model,k=1/c.mscale,q=P.q,t=c.duckPhase;
+    const fw=c.duckForward??1,sideways=c.duckSide??0;
+    const balance=Math.sin(t*tau),motion=Math.cos(t*tau);
+    const lateral=Math.abs(sideways);
+    setWorldRot(q,BI.hips,0,0,0,1,w);
+    P.hips[0]=lerp(P.hips[0],.037*balance*k/md.hipsHeight,w);
+    P.hips[2]=lerp(P.hips[2],-.111*k/md.hipsHeight,w);
+    const height=(.411+.029*balance*balance)*k;
+    P.hips[1]+=(height-jointPos(P,md,BI.leftUpperLeg,joint)[1])*w/md.hipsHeight;
+    rotX(q,BI.spine,.124*w);rotX(q,BI.head,-.105*w);
+    rotZ(q,BI.chest,-.084*balance*w);rotZ(q,BI.head,.057*balance*w);
+    rotY(q,BI.chest,-.105*motion*w);
+    for(const side of sides){
+      const sign=side==='left'?1:-1,phase=(t+(sign>0?0:.5))%1;
+      const swing=clamp((phase-.54)/.46,0,1);
+      const lift=.073*Math.sin(Math.PI*swing)**2;
+      const travel=.72*(phase<.54?.27-phase:.54*smooth(0,1,swing)-.27);
+      const u=BI[side+'UpperLeg'],l=BI[side+'LowerLeg'],f=BI[side+'Foot'];
+      jointPos(P,md,u,joint);
+      const dx=(sign*(.128+.042*lateral)+sideways*travel*.58)*k-joint[0];
+      const dy=md.restPos[f*3+1]+lift*k-joint[1],dz=fw*travel*k-joint[2];
+      placeAnkle(q,md,u,l,dx,dy,dz,sign*(.215+.14*lateral),w);
+      const toe=sign*(.091+.022*lateral);
+      setWorldRot(q,f,0,Math.sin(toe),0,Math.cos(toe),w);
+      const arm=BI[side+'UpperArm'],elbow=BI[side+'LowerArm'];
+      const counter=sign*motion;
+      aimBone(q,arm,md.restDir.subarray(arm*3),sign*(.31+.13*lateral),-.76,.39-.34*counter,w);
+      aimBone(q,elbow,md.restDir.subarray(elbow*3),-sign*.267,.16-.172*counter,.883,w);
+    }
+    // 서기·정지와 섞는 중간 프레임도 낮은 쪽 발의 밑창이 땅을 통과하지 않는다.
+    let floor=0;
+    for(const side of sides){
+      const f=BI[side+'Foot'];
+      floor=Math.max(floor,md.restPos[f*3+1]-jointPos(P,md,f,joint)[1]);
+    }
+    P.hips[1]+=floor/md.hipsHeight;
   }
 
   function crawl(c){
@@ -122,10 +238,10 @@ export function createMotion(P,jointPos,ikArm,handQuat,curl) {
     const md=c.model,q=P.q;
     const air=smooth(.002,.21,e.jumpH||0);
     const land=Math.sin(Math.PI*clamp((e.landT||0)/.22,0,1));
-    if(c.sprint>.01&&c.wMove>.1){
-      const w=c.sprint*c.wMove;
-      rotX(q,BI.spine,.13*w);rotX(q,BI.neck,-.092*w);
-      rotY(q,BI.chest,.073*Math.sin(c.phase*tau)*w);
+    if(c.wRun>.01&&c.wMove>.1){
+      const w=c.wRun*c.wMove*(1-c.wSit)*(1-c.crawl);
+      rotX(q,BI.spine,.088*w);rotX(q,BI.neck,-.064*w);
+      rotY(q,BI.chest,.026*Math.sin(c.phase*tau)*w);
     }
     if(air>.001||land>.001){
       const rise=clamp((e.jumpV||0)/2.9,-1,1);
@@ -163,6 +279,7 @@ export function createMotion(P,jointPos,ikArm,handQuat,curl) {
       }
       rotX(q,BI.spine,.11*air+.24*land);rotX(q,BI.neck,-.12*land);
     }
+    if(c.duck&&!c.crawl&&!air&&!land)duckWalk(c);
     if(c.crawl)crawl(c);
   }
 
@@ -208,5 +325,5 @@ export function createMotion(P,jointPos,ikArm,handQuat,curl) {
     ikArm(P,md,'left',x*k,Math.max(.042*k,y),z,.67,-.86,-.36,w);
     setWorldRot(q,BI.leftHand,hand.x,hand.y,hand.z,hand.w,w);
   }
-  return {state,body,signal};
+  return {state,gait,body,signal};
 }

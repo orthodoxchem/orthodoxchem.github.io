@@ -17,12 +17,27 @@ export async function buildTrain(engine, sim, env) {
     paint: tex.mat('metal_paint', { vertexColors: true, normalScale: V2(.9), envMapIntensity: 1.5 }), panel: tex.mat('panel', { vertexColors: true, color: 0xe9e4da }), floor: tex.mat('car_floor', { vertexColors: true, color: 0xb4b9c2 }), fabric: tex.mat('fabric', { vertexColors: true, color: 0xffffff }),
     metal: tex.mat('metal_dark', { vertexColors: true, color: 0xc0c4c8 }), rust: tex.mat('rust', { vertexColors: true }), wood: tex.mat('wood', { vertexColors: true }), dark: flat(0x17181b, .7, .1), soft: flat(0xffffff, .85, 0), steel: flat(0xb9bec6, .28, .85),
     glass: new THREE.MeshStandardMaterial({ color: 0x0d1a1f, roughness: .08, metalness: .1, transparent: true, opacity: .34, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 3 }),
-    lit: basic(0xe8f0ff, 1.6), flick: basic(0xe8f0ff, 1.6), green: basic(0x39ff96, 1.2), red: basic(0xff3322, 1.3), screen: basic(0x9fd0ff, 1.1),
+    lit: basic(0xe3e9f0, 1.15), flick: basic(0xedf2ed, .94), green: basic(0x39ff96, 1.2), red: basic(0xff3322, 1.3), screen: basic(0x9fd0ff, 1.1),
     decal: engine.bakeMaterial(new THREE.MeshStandardMaterial({ map: tex.load('assets/tex/decals.webp', true), alphaTest: .4, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
   };
   const BAGS = [0x2f4a7a, 0xa33b3b, 0x3d3f47, 0xd8a23a, 0x5a7d5a, 0x7b5aa0, 0xe2dccf];
+  const shard=new THREE.BoxGeometry(1,1,1);
+  // 기존 표지판 아틀라스를 공유한다. 추가 조명이나 프레임별 파티클은 필요 없다.
+  mats.dust=engine.bakeMaterial(new THREE.MeshStandardMaterial({map:mats.decal.map,transparent:true,
+    opacity:.52,depthWrite:false,roughness:1,vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+  function floorDust(b,x,z,w,h,angle){
+    if(!D.stain)return;
+    const bucket=b.bk('dust'),start=bucket.p.length,cs=Math.cos(angle),sn=Math.sin(angle);
+    b.hex(0x8d8173);b.decal('dust',D.stain.uv,0,0,0,0,1,w,h);
+    for(let i=start;i<bucket.p.length;i+=3){
+      const u=bucket.p[i],v=bucket.p[i+1];
+      bucket.p[i]=x+u*cs+v*sn;bucket.p[i+1]=FH+.005;bucket.p[i+2]=z+u*sn-v*cs;
+      bucket.n[i+1]=1;bucket.n[i+2]=0;
+    }
+    b.tint(1);
+  }
 
-  // 충돌 칸의 실제 안쪽 폭은 외벽 두께를 뺀 1.43칸이다. 한 열 안에 창가·통로석 한 쌍을 넣는다.
+  // 3호차 안쪽은 창가와 통로석 중심을 출발 장면과 맞춘다. 측벽이 찌그러진 자리는 창턱과 벽체로 채운다.
   const parts = new Map();
   function rounded(dx, dy, dz, radius) {
     const key = [dx,dy,dz,radius].join('/');
@@ -39,30 +54,129 @@ export async function buildTrain(engine, sim, env) {
     }
     parts.set(key,geo);return geo;
   }
-  function seatPair(b,x,z,side,row){
+  // 유리 조각은 안쪽 창틀 안에만 그린다. 면으로 붙여서 한 줄마다 원통을 만들지 않는다.
+  function fracture(b,x,y,z,s,seed,large){
+    const r=i=>hash(seed,i+19), nx=x+.33+.28*r(2), ny=y+.39+.53*r(5);
+    const face=z-.007*s;
+    function line(a,c,width){
+      const dx=c[0]-a[0],dy=c[1]-a[1],d=Math.hypot(dx,dy);
+      if(d<.003)return;
+      const wx=dy*s*width/d,wy=-dx*s*width/d;
+      b.quad('soft',[a[0]-wx*.5,a[1]-wy*.5,face],[dx,dy,0],[wx,wy,0]);
+    }
+    const rim=[];
+    for(let j=0;j<(large?9:5);j++){
+      const a=j*(large?.699:1.257)+r(18+j)*.38;
+      const radius=(large?.34:.16)*(.67+1.22*r(j));
+      let last=[nx,ny];
+      for(let k=1;k<=5;k++){
+        const ang=a+(r(j*5+k+47)-.5)*.31;
+        const p=[clamp(nx+Math.cos(ang)*radius*k/5,x+.052,x+.948),
+          clamp(ny+Math.sin(ang)*radius*k/5,y+.10,y+1.18)];
+        b.hex(0xccdfdf,.4+.45*r(j+k));line(last,p,.002+.0015*(5-k));
+        if(k===2)rim.push(p);
+        if(k===3&&r(j+37)>.32)line(last,[p[0]+.053*Math.sin(a),p[1]-.053*Math.cos(a)],.003);
+        last=p;
+      }
+    }
+    b.hex(0xb5c2bf,.51);
+    for(let i=1;i<rim.length;i++)if(r(i+90)>.4)line(rim[i-1],rim[i],.003);
+    b.tint(1);
+  }
+  // 천장의 벌어진 이음매. 남은 철판과 지지대는 모두 캐릭터 머리보다 위에 둔다.
+  function brokenCeiling(b,x,z,y,scale){
+    const length=1.28*scale,w=.59*scale;
+    b.hex(0x24262c);b.cbox('soft',x,y-.049,z,length,.044,w);
+    for(const side of [-1,1]){
+      b.tint(.44);b.cbox('steel',x+side*.39*length,y-.092,z,.029,.118,w);
+      b.hex(0x73684f);b.cbox('soft',x,y-.077,z+side*w*.476,length,.047,.019);
+    }
+    for(let i=0;i<3;i++){
+      const zz=z+(i-1)*.086;
+      b.hex([0x313238,0x60483b,0x5f7475][i]);
+      const joint=[x+.16,y-.26-i*.056,zz];
+      b.tube('soft',[x-.31,y-.077,zz],joint,.013,5);
+      b.tube('soft',joint,[x+.45,y-.082,zz+.012],.013,5);
+    }
+    // 부러진 쪽의 길이가 제각각이고 한쪽 나사만 남아 있다.
+    for(let i=0;i<4;i++){
+      const span=length*(.50+.12*hash(i,63)),a=-.43-.04*hash(1,i);
+      b.hex(0xb9b5a8);
+      b.geo('soft',rounded(span,.038,w*.245,.009),
+        xf(x-length*.48+Math.cos(a)*span/2,y-.084+Math.sin(a)*span/2,z+(i-1.5)*w*.25,0,0,a));
+    }
+    b.tint(.76);b.tube('steel',[x-.52*scale,y-.118,z-w*.45],[x-.52*scale,y-.118,z+w*.45],.022,5);
+    b.tint(1);
+  }
+  // 찢어진 솔기 아래의 밝은 충전재와 실밥. 쿠션을 제외한 등판·커버·번호판·테이블을 같은 경첩으로 회전한다.
+  function tornSeat(b,cx,cy,cz,mark,angle){
+    const hole=[[-.11,.057],[-.066,.032],[-.032,.043],[.014,.009],[.023,-.023],[.092,-.057]];
+    for(let i=1;i<hole.length;i++){
+      const point=([z,y])=>[cx+.174+y*.105,cy+y,cz+z];
+      const a=point(hole[i-1]),d=point(hole[i]);
+      b.hex(0x101d24);b.tube('soft',a,d,.017,5);
+      b.hex(i===3?0x9eb4b1:0xd2ad7f);a[0]-=.016;d[0]-=.015;
+      b.tube('soft',a,d,.008,4);
+      b.hex(0xdacfc0);b.tube('soft',a,[a[0]-.012,a[1]-.038,a[2]+.009],.0028,4);
+    }
+    const pivot=FH+m(.43),dx=cx+.25,cs=Math.cos(angle),sn=Math.sin(angle);
+    for(const [key,start] of mark){
+      const {p,n}=b.bk(key);
+      for(let i=start;i<p.length;i+=3){
+        const x=p[i]-dx,y=p[i+1]-pivot,nx=n[i],ny=n[i+1];
+        p[i]=dx+cs*x-sn*y;p[i+1]=pivot+sn*x+cs*y;
+        n[i]=cs*nx-sn*ny;n[i+1]=sn*nx+cs*ny;
+      }
+    }
+  }
+  // 가방은 비어 있는 통로석 방석 위에 놓인다. 전화기와 혼동하지 않게 발광 표시는 쓰지 않는다.
+  function openPack(b,x,y,z,s){
+    const bag=0x923f3c;
+    b.hex(bag);b.geo('soft',rounded(.47,.225,.49,.07),xf(x,y+.109,z));
+    b.hex(0x242734);b.geo('soft',rounded(.39,.049,.418,.024),xf(x,y+.211,z));
+    for(const d of [-1,1]){
+      b.tint(.65);b.cbox('steel',x+d*.197,y+.238,z,.016,.016,.397);
+      b.hex(0x4b2928);b.cbox('soft',x+d*.17,y+.086,z-s*.246,.04,.14,.011);
+    }
+    b.hex(0xe1c49a);b.cbox('soft',x-.195,y+.252,z-s*.144,.031,.013,.076);
+    b.hex(bag);b.geo('soft',rounded(.43,.053,.24,.022),xf(x-.045,y+.27,z+s*.282,-s*.48,0,.059));
+    b.hex(0xe6d3c2);b.geo('soft',rounded(.227,.112,.323,.052),xf(x+.049,y+.269,z-.034,.078,.12,.08));
+    b.hex(0x4e948b);b.geo('soft',rounded(.135,.146,.304,.059),xf(x-.10,y+.289,z+.027,-.16,-.08,.14));
+    b.hex(0xfbe3be);b.geo('soft',rounded(.188,.028,.239,.011),xf(x+.062,y+.343,z-.082,.076,.28,-.08));
+    b.hex(0x9f6455);b.cbox('soft',x+.068,y+.36,z-.093,.09,.006,.049);
+    b.hex(0x462c33);
+    for(const d of [-1,1])b.tube('soft',[x+d*.116,y+.138,z-s*.228],[x+d*.086,y-.126,z-s*.31],.014,5);
+    b.cbox('soft',x,y-.127,z-s*.31,.175,.026,.024);
+    b.tint(1);
+  }
+  function seatPair(b,x,z,side,row,ci){
     const cx=x+.5, y=h=>FH+m(h), bend=-.105;
-    // 바로 옆의 통로 세 칸과 문 앞 횡단로는 비워 둔다.
+    // 통로는 한 칸. 좌석은 출발 때와 마찬가지로 55cm 간격.
     b.hex(0x292f3c);
     b.cbox('soft',cx+.03,y(.185),z,.32,m(.365),.64,'xXzZ');
     b.hex(0x505966);b.cbox('soft',cx,y(.33),z,.54,.11,1.28);
     b.hex(0x1a242c);b.cbox('soft',cx,y(.027),z,.48,.06,1.1);
     for(const j of [-1,1]){
-      const cz=z+j*.33;
-      b.hex(0x204659);
-      b.geo('soft',rounded(.155,1.08,.632,.054),xf(cx+.325,y(.816),cz,0,0,bend));
+      const cz=z+j*m(.275);
       b.hex(0x246381);
-      b.geo('weave',rounded(.685,.165,.614,.060),xf(cx-.06,y(.393),cz,0,0,bend*.34));
-      b.geo('weave',rounded(.153,.93,.611,.065),xf(cx+.259,y(.798),cz,0,0,bend));
+      b.geo('weave',rounded(.685,.165,.668,.060),xf(cx-.06,y(.393),cz,0,0,bend*.34));
+      const broken=ci===2?((side>0&&row===8&&j<0)||(side<0&&row===6&&j>0)||(side<0&&row===9&&j<0)):
+        (ci===4&&row===3&&side>0&&j<0);
+      const mark=broken?['soft','weave','guide'].map(key=>[key,b.bk(key).p.length]):null;
+      b.hex(0x204659);
+      b.geo('soft',rounded(.155,1.045,.694,.054),xf(cx+.325,y(.816),cz,0,0,bend));
+      b.hex(broken?0x285266:0x246381);
+      b.geo('weave',rounded(.153,.93,.669,.065),xf(cx+.259,y(.798),cz,0,0,bend));
       b.hex(0x3b7e98);
       for(const k of [-1,1])b.cbox('weave',cx-.05,y(.443),cz+k*.242,.576,.013,.012);
       // 아이보리 천, 청록 띠, 덮개 아래에 보이는 번호판.
-      b.hex(0xfff3dc);
-      b.geo('soft',rounded(.228,.267,.516,.043),xf(cx+.344,y(1.14),cz,0,0,bend));
+      b.hex(broken?0xc0b7a0:0xfff3dc);
+      b.geo('soft',rounded(.228,.258,.561,.043),xf(cx+.344,y(1.085),cz,0,0,bend));
       b.hex(0x39a69c);
-      b.geo('soft',rounded(.235,.027,.514,.012),xf(cx+.337,y(1.085),cz,0,0,bend));
+      b.geo('soft',rounded(.235,.027,.514,.012),xf(cx+.337,y(1.009),cz,0,0,bend));
       b.tint(1);
-      const idx=row*4+(side<0?0:2)+(j<0?0:1);
-      b.decal('guide',cards[idx],cx+.221,y(1.158),cz,-1,0,.173,.086);
+      const idx=row*4+(side>0?0:2)+(j>0?0:1);
+      b.decal('guide',cards[idx],cx+.221,y(1.086),cz,-1,0,.173,.086);
       // 반대 방향에서 보이는 등판과 래치가 있는 접이식 테이블.
       b.hex(0xc9d1cc);
       b.geo('soft',rounded(.045,.35,.502,.02),xf(cx+.421,y(.81),cz,0,0,bend));
@@ -73,12 +187,13 @@ export async function buildTrain(engine, sim, env) {
         b.hex(0xece1c8);b.cbox('soft',cx+.408,y(.64),cz-.02,.014,.062,.275);
         b.hex(0xdc7863);b.cbox('soft',cx+.418,y(.645),cz-.08,.012,.052,.088);
       }
+      if(mark)tornSeat(b,cx,y(.792),cz,mark,ci===4?.165:side>0?.342:.226);
     }
-    for(const off of [-.653,0,.653]){
+    for(const off of [-.733,0,.733]){
       b.tint(.65);b.cbox('steel',cx+.19,y(.55),z+off,.08,.233,.045);
       b.hex(0x2e414d);b.geo('soft',rounded(.544,.084,.079,.025),xf(cx-.022,y(.634),z+off));
     }
-    b.hex(0x2f6573);b.cbox('soft',cx+.284,y(.568),z-side*.677,.14,.438,.034);
+    b.hex(0x2f6573);b.cbox('soft',cx+.284,y(.568),z-side*.732,.14,.438,.034);
     b.tint(1);
   }
   function bag(b,x,y,z,k) {
@@ -222,19 +337,75 @@ export async function buildTrain(engine, sim, env) {
     // ── 조명 ──
     const nL = 3; for (let k = 0; k < nL; k++) {
       const x = c.x0 + 2.5 + k * 4, dead = ci !== 2 && ci !== 3 && ci !== 4 && hash(ci, k + 40) < .34, fl = !dead && (ci === 2 ? k === 1 : hash(ci, k + 60) < .35);
-      for (const z of cargo ? [c.y0 + 3.5] : [c.y0 + 2.3, c.y0 + 4.7]) { b.tint(1); b.box(dead ? 'soft' : fl ? 'flick' : 'lit', x - .95, y(CEIL) - .05, z - .07, x + .95, y(CEIL) - .02, z + .07, 'yxXzZ'); b.tint(.5); b.box('metal', x - 1, y(CEIL) - .06, z - .1, x + 1, y(CEIL) - .02, z - .07, 'yzZ'); b.box('metal', x - 1, y(CEIL) - .06, z + .07, x + 1, y(CEIL) - .02, z + .1, 'yzZ'); }
-      if (!dead) lamps.push({ x, y: y(CEIL) - .35, z: c.y0 + 3.5, color: cafe ? 0xffe2b8 : 0xdfeaff, intensity: cafe ? 21 : cargo ? 13 : 17, distance: 9.5, flicker: fl ? 1 : 0, emissive: fl ? mats.flick : mats.lit });
+      for(const z of cargo?[c.y0+3.5]:[c.y0+2.3,c.y0+4.7]){
+        const loose=(ci===2&&k===1&&z>c.y0+3.5)||(ci===4&&k===0&&z<c.y0+3.5);
+        if(loose){
+          const h=y(CEIL)-.228;
+          b.hex(0x44505b);b.geo('soft',rounded(1.96,.062,.193,.019),xf(x,h,z,.092,.072,-.16));
+          b.hex(0x92969a);b.geo('soft',rounded(1.83,.029,.132,.011),xf(x,h-.041,z,.092,.072,-.16));
+          for(const d of [-1,1])b.tube('steel',[x+d*.82,y(CEIL)-.03,z],[x+d*.805,h-d*.131,z-d*.058],.013,5);
+          continue;
+        }
+        if(dead)b.hex(0x60626a);else b.tint(1);
+        b.box(dead?'soft':fl?'flick':'lit',x-.95,y(CEIL)-.05,z-.07,x+.95,y(CEIL)-.02,z+.07,'yxXzZ');
+        b.tint(.5);
+        for(const d of [-1,1])b.cbox('metal',x,y(CEIL)-.04,z+d*.085,2,.04,.03,'yzZ');
+      }
+      // 길을 찾을 수 있는 조명은 두되 꺼진 등과 흔들리는 등에서 확산되는 빛은 줄인다.
+      const intensity=ci===2?[7.3,9.8,9.1][k]:ci===4?[8.2,11.8,10.3][k]:cafe?16.5:cargo?11:13.6;
+      if(!dead)lamps.push({x,y:y(CEIL)-.35,z:c.y0+3.5,color:cafe?0xffe2b8:ci===2?0xc5d2de:0xdfeaff,
+        intensity,distance:ci===2?7.6:8.6,flicker:fl?1:0,emissive:fl?mats.flick:mats.lit});
+
     }
     // ── 내부 ──
     if (!cargo && !cafe) {
+      if(ci===2) {
+        brokenCeiling(b,c.x0+8.21,c.y0+2.83,y(CEIL),1);
+        openPack(b,c.x0+7.408,y(m(.393))+.09,c.y0+2.60,-1);
+        floorDust(b,c.x0+8.16,c.y0+3.09,1.72,.91,.33);
+        floorDust(b,c.x0+4.22,c.y0+3.92,1.17,.65,-.46);
+      } else if(ci===4){
+        brokenCeiling(b,c.x0+3.57,c.y0+4.16,y(CEIL),.78);
+        floorDust(b,c.x0+3.51,c.y0+4.09,1.15,.73,-.55);
+      }
       for (let x=c.x0+4;x<=c.x0+8;x++){
         for (const s of [-1,1]){
-          const edge=s<0?za:zb;
-          if(tAt(x,s<0?c.y0+1:c.y1-1)===T.SEAT)seatPair(b,x,edge-s*.774,s,x-c.x0-4+(ci===2?5:0));
+          if(tAt(x,s<0?c.y0+1:c.y1-1)===T.SEAT)seatPair(b,x,c.y0+3.5+s*m(.95),s,x-c.x0-4+(ci===2?5:0),ci);
         }
       }
       for(const s of [-1,1]){
-        const z=s<0?za+WT/2:zb-WT/2, yy=y(m(1.96));
+        const z=c.y0+3.5+s*m(1.565), yy=y(m(1.887)), a=c.x0+4;
+        const outer=s<0?za+WT/2:zb-WT/2,midZ=(z+outer)/2,dz=Math.abs(outer-z);
+        b.hex(0xaba89f); b.cbox('panel',a+2.5,y(SILL*.5),midZ,5,SILL,dz);
+        b.hex(0xd5d4c6); b.cbox('soft',a+2.5,y(SILL),midZ,5,.055,dz+.105);
+        b.hex(0x777e87); b.cbox('panel',a+2.5,(y(HEAD)+y(CEIL))/2,midZ,5,CEIL-HEAD,dz);
+        for(let q=0;q<=5;q++){
+          b.hex(0xb6b4a8); b.cbox('panel',a+q,y((HEAD+SILL)/2),midZ,.09,HEAD-SILL,dz);
+          if(q===5)continue;
+          b.hex(0x263f4c);b.cbox('soft',a+q+.5,y(SILL)+.063,z,1,.068,.084);
+          const severe=ci===2&&((s<0&&q===3)||(s>0&&q===1));
+          const chipped=(ci===2&&(q===0||q===4))||(ci===4&&q===2&&s<0)||(ci===6&&q===0&&s>0);
+          if(severe||chipped)fracture(b,a+q,y(SILL),z,s,ci*7+q+s*13,severe);
+          if(severe&&D.stain){
+            b.hex(0xc0b4a4);b.decal('dust',D.stain.uv,a+q+.5,y(SILL)+.32,z-.004*s,0,-s,.91,.48);b.tint(1);
+          }
+          if(severe||chipped)for(let i=0;i<(severe?14:5);i++){
+            const w=.009+.033*hash(i,q+4),xx=a+q+.098+.80*hash(q+s,i+5);
+            b.hex(i%4?0xc4cecc:0x7d756e);
+            b.geo('soft',shard,xf(xx,y(SILL)+.034,z+s*(.081+.26*hash(i,q)),.04,hash(i,q+7)*3,.17,w,.011,w*.59));
+          }
+        }
+        if(ci===2){
+          // 끊어진 내장재와 떨어진 짐. 대피로와 표식 옆은 비운다.
+          b.hex(0x655e52);
+          b.geo('soft',rounded(1.56,.071,.26,.016),xf(a+1.18,y(m(1.82)),z-s*.39,.066,0,s*.21));
+          bag(b,s>0?43.53:37.5,FH,s>0?19.52:15.38,s>0?3:7);
+          for(let i=0;i<24;i++){
+            const xx=a+.04+hash(i,31+s)*4.92,zz=c.y0+3.5+s*(.08+.43*hash(i,17));
+            b.hex([0x635b51,0x869294,0xbda890,0x383c40][i%4]);
+            b.geo('soft',shard,xf(xx,FH+.02,zz,.1,hash(i,13)*5.1,.04,.034+.128*hash(i,47),.025,.045));
+          }
+        }
         // 승객 출입문 앞에서는 짐 선반을 끊어 위쪽 출구 표시가 가려지지 않게 한다.
         const row=s<0?c.y0:c.y1;
         const lo=tAt(c.x0+3,row)===T.CAR?c.x0+4.08:xa+.16;
@@ -251,7 +422,7 @@ export async function buildTrain(engine, sim, env) {
           if(i<spans&&hash(ci*13+i,3+s)<.82)bag(b,x+length/(2*spans),yy+.038,z-s*.405,ci*8+i+(s>0?7:0));
         }
         // 낮은 바닥 안내 띠와 천장 마감
-        b.hex(0x29444d);b.cbox('soft',(xa+xb)/2,FH+.006,c.y0+3.5+s*.772,xb-xa-.3,.006,.046,'Y');
+        b.hex(0x29444d);b.cbox('soft',(xa+xb)/2,FH+.006,c.y0+3.5+s*.51,xb-xa-.3,.006,.046,'Y');
         b.hex(0x6e797a);b.cbox('soft',(xa+xb)/2,y(CEIL)-.06,c.y0+3.5+s*1.73,xb-xa-.2,.09,.035);
         b.hex(0xdadbd3);b.cbox('soft',(xa+xb)/2,y(CEIL)-.076,c.y0+3.5+s*2.1,xb-xa-.2,.104,.684);
       }

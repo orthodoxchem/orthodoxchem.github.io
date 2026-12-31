@@ -58,7 +58,7 @@ export function renderClassbook(box,found,seen,el){
   const heading=el('div','cb-heading');
   heading.append(el('strong',null,'2학년 3반 · 겨울이의 수학여행 수첩'),
     el('p',null,(found.has('capacity')?'첫 분배 기준':'사고 직후 위치')+
-      (found.has('response')?' · 번호등 순':' · 가나다순. 점호를 마치면 번호가 보여.')));
+      (found.has('response')?' · 번호등 순':' · 가나다순. 민서를 구하면 구조등 번호가 보여.')));
   const bar=el('div','cb-filter'), list=el('div','cb-grid');
   bar.setAttribute('role','group');bar.setAttribute('aria-label','친구들 위치');
   function showGroup(which){

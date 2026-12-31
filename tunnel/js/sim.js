@@ -57,9 +57,9 @@ class Sim {
   }
   motion(e,dt) {
     const c=e.c, moving=!!(c.mx||c.my), floating=this.floating(e);
-    // 앉기 해제 후 이동을 멈춰도 같은 입력으로 다시 앉지 않는다. 포복은 이동하면서 유지한다.
+    // C는 토글이다. 이동으로 풀지 않고 점프로 일어난 뒤에만 이전 자세 입력을 무시한다.
     if(c.stance!=='sit')e.sitCancelled=false;
-    else if(moving||c.jump)e.sitCancelled=true;
+    else if(c.jump||c.pow)e.sitCancelled=true;
     const blocked=floating||e.root>0||e.quiz||e.down||e.stun>0;
     if(blocked)e.jumpQueued=false;
     else if(c.jump&&!e.jumpHeld)e.jumpQueued=true;
@@ -152,8 +152,8 @@ class Sim {
       set(x0, y0 + 3, T.CAR); set(x1, y0 + 3, T.CAR);
       if (names[c] === '화물칸') for (let i = 0; i < 6; i++) set(x0 + this.ri(3, 9), this.pick([y0 + 1, y0 + 5]), T.RUBBLE);
       else if (names[c] === '카페칸') rect(x0 + 4, y0 + 2, x0 + 8, y0 + 2, T.SEAT);
-      // 여객실 양쪽은 창가·통로석이 한 쌍인 5열. 가운데 세 칸과 출입문 앞은 비운다.
-      else for (let i = x0 + 4; i <= x0 + 8; i++) { set(i, y0 + 1, T.SEAT); set(i, y1 - 1, T.SEAT); }
+      // 출발 장면과 같은 2+2 배치. 가운데 한 칸(75cm)과 양 끝 출입문 앞만 통행한다.
+      else for (let i = x0 + 4; i <= x0 + 8; i++) for(let k=1;k<=2;k++){set(i,y0+k,T.SEAT);set(i,y1-k,T.SEAT);}
       this.cars.push({ x0, y0, x1, y1, name: names[c] });
       this.labels.push({ x: x0 + 6.5, y: y0 + 3.6, s: names[c] });
     }
@@ -350,7 +350,7 @@ class Sim {
     if (!e.alive || !e.stone || e.scd > 0) return; const st = (this.skills || STONES)[e.stone]; e.act = st.act; e.scd = st.cd; this.snd('power', e.x, e.y); this.ev.push({ k: 'power', e, id: e.stone });
     if (this.powerRules?.activate(this,e)) return;
     const dx = Math.cos(e.dir), dy = Math.sin(e.dir);
-    if (e.stone === 'float') this.sfx('두둥(5cm)', e.x, e.y - .8, st.col, .9);
+    if (e.stone === 'float') this.sfx(this.story?'부양':'두둥(5cm)', e.x, e.y - .8, st.col, .9);
     if (e.stone === 'drop') this.sfx('퐁', e.x, e.y - .8, st.col);
     if (e.stone === 'echo') { this.sfx('위이잉', e.x, e.y - .8, st.col); e.echo = 4; }
     if (e.stone === 'mag') this.sfx('철컥', e.x, e.y - .8, st.col);
@@ -430,8 +430,8 @@ class Sim {
     const sticky=onIce&&this.multiplayer&&e.stone==='sticky'&&e.act>0, ice=onIce&&!sticky;
     const c = e.c; let mx = c.mx, my = c.my; const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
     // 질주 최고 속도와 충돌 반경은 종전과 같다. 앉아도 빙판과 외력은 사라지지 않는다.
-    let sp = !this.multiplayer&&!e.me ? 4.1*.9 : e.stance==='crawl'?1.2 : e.sprint?4.1:3.05;
-    if(e.stance==='sit'&&!ice)e.vx=e.vy=0;
+    let sp = !this.multiplayer&&!e.me ? 4.1*.9 : e.stance==='crawl'?1.2 : e.stance==='sit'?1.68 : e.sprint?4.1:3.05;
+    if(e.stance==='sit'&&!ice&&!mx&&!my)e.vx=e.vy=0;
     if (e.slow > 0) sp *= .55; if (e.root > 0) sp = 0; if (this.t[i] === T.CANAL && !fl && !ice) sp *= .75; if ((this.multiplayer || e.me) && e.quiz) sp *= .5;
     if (this.powerRules) sp = this.powerRules.speed(this,e,sp);
     // 점착 신발의 즉시 정지·방향 전환만 보장하고 넉백과 최고 속도는 유지한다.

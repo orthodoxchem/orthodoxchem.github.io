@@ -47,7 +47,7 @@
 .t30 .tag span { display: block; font-size: 12.5px; font-weight: 700; padding: 1px 9px; border-radius: 11px; background: rgba(18, 15, 22, .55); color: #fff; }
 .t30 .tag.pal { width: auto; padding: 0; }
 .t30 .tag.pal span { background: var(--pink); color: #3b0f20; }
-.t30 .tag.pal span::after { content: " ♥"; }
+.t30.is-battle .tag.pal span::after { content: " ♥"; }
 
 /* HUD */
 .t30 .hud { display: none; transition: opacity .25s; }
@@ -167,7 +167,7 @@
 .t30 .notices { position: absolute; right: calc(16px + var(--sr)); top: calc(178px + var(--st)); width: min(320px, 74vw); display: grid; gap: 10px; justify-items: end; }
 .t30[data-mode=title] .notices, .t30[data-mode=result] .notices { display: none; }
 .t30 .toast { display: flex; gap: 11px; align-items: center; padding: 11px 16px; border-radius: 16px; background: rgba(18, 15, 22, .82); box-shadow: 0 0 0 1px var(--line); animation: slide .3s cubic-bezier(.2, 1.3, .4, 1); }
-.t30 .toast.out, .t30 .affpop.out, .t30 .hintcard.out { opacity: 0; transform: translateX(20px); transition: .25s; }
+.t30 .toast.out, .t30 .hintcard.out { opacity: 0; transform: translateX(20px); transition: .25s; }
 @keyframes slide { from { opacity: 0; transform: translateX(40px); } }
 .t30 .t-b { display: grid; gap: 1px; }
 .t30 .t-t { font-size: 15px; } .t30 .t-s { font-size: 13px; opacity: .8; } .t30 .t-k { font-size: 12px; color: #a5406a; font-weight: 700; }
@@ -178,20 +178,9 @@
 .t30 .hintcard { position: relative; width: 100%; padding: 17px 17px 15px; background: #ffe9a8; color: #3a2b14; border-radius: 4px 4px 18px 4px; transform: rotate(1.2deg); box-shadow: 0 12px 28px rgba(0, 0, 0, .45); animation: slide .35s cubic-bezier(.2, 1.3, .4, 1); }
 .t30 .tape { position: absolute; left: 50%; top: -9px; width: 80px; height: 19px; margin-left: -40px; background: rgba(255, 255, 255, .55); transform: rotate(-3deg); }
 .t30 .hint-h { display: flex; gap: 8px; align-items: center; font-size: 14px; }
-.t30 .hint-h .ava { width: 28px; height: 28px; border-radius: 50%; }
+.t30 .hint-h .ic { width: 19px; height: 19px; }
 .t30 .hint-n { margin-left: auto; font-size: 12.5px; opacity: .7; font-weight: 700; }
 .t30 .hintcard p { margin-top: 8px !important; font-size: 15.5px; font-weight: 600; line-height: 1.55; }
-.t30 .affpop { display: flex; gap: 10px; align-items: center; padding: 8px 17px 8px 9px; border-radius: 28px; background: #ffe3ec; color: #7c1f43; animation: slide .35s cubic-bezier(.2, 1.5, .4, 1); }
-.t30 .affpop.down { background: #d7dae3; color: #3a4152; }
-.t30 .aff-heart { position: relative; width: 38px; height: 38px; flex: none; }
-.t30 .aff-heart > svg { width: 38px; height: 38px; } .t30 .aff-heart .hb { fill: #ffc4d6; }
-.t30 .aff-heart b { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; transition: height .7s; }
-.t30 .aff-heart b svg { position: absolute; left: 0; bottom: 0; width: 38px; height: 38px; }
-.t30 .aff-heart .crack { position: absolute; inset: 0; fill: none; stroke: #3a4152; stroke-width: 1.6; }
-.t30 .aff-b { display: grid; line-height: 1.3; } .t30 .aff-b span { font-size: 13px; }
-.t30 .spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--pink); left: 16px; top: 14px; animation: spark .8s ease-out both; }
-.t30 .s1 { --x: -22px; --y: -18px; } .t30 .s2 { --x: 22px; --y: -20px; } .t30 .s3 { --x: 4px; --y: -28px; }
-@keyframes spark { to { transform: translate(var(--x), var(--y)) scale(0); } }
 
 /* 장 제목, 암전 */
 .t30 .fade { background: #050407; opacity: 0; }
@@ -337,3 +326,34 @@
   #ui .cb-person {padding:12px}
   #ui .cb-person h3 {gap:5px}
 }
+
+/* 탐색 중에는 현재 목표 하나와 바로 할 수 있는 조작만 남긴다. */
+#ui:not(.is-battle) .quest:not(.focused){display:none}
+#ui .quest.focused{padding:12px 15px 11px;background:linear-gradient(124deg,#12252ff2,#10202ce8);border:1px solid #afcee14a;word-break:keep-all;overflow-wrap:anywhere}
+#ui .quest.focused .q-steps,#ui .quest.focused .q-bulbs{display:none}
+#ui .quest.focused .q-head{gap:6px;line-height:1.3;font-weight:700}
+#ui .quest.focused .q-chip{flex-shrink:0;color:#ffd187}
+#ui .quest.focused .q-prog{font-variant-numeric:tabular-nums;font-weight:720;color:#fff4d2;text-align:right}
+#ui .quest.focused .q-title{font-size:17px;line-height:1.38;margin-top:5px!important}
+#ui .quest.focused .q-text{display:block;opacity:1;color:#c5d9e9;line-height:1.4;font-size:13px}
+#ui .quest.focused.arrived{border-color:#7fe4cb9e}
+#ui .quest.focused.arrived :is(.q-prog,.q-text){color:#99f9d9}
+#ui .quest.focused .q-hint{font-size:12px;gap:5px;margin-top:7px;pointer-events:auto;cursor:pointer;width:max-content}
+#ui .quest.focused .q-hint:hover{opacity:1;color:#ffe5ae}
+#ui:is(.is-vn,.is-paused) .quest.focused .q-hint{pointer-events:none}
+#ui:not(.is-battle) .tb.hot{outline:2px solid #a2ffe6;outline-offset:2px;color:#c9ffee}
+@media(max-width:760px),(max-height:540px){
+  #ui .quest.focused{padding:9px 11px}
+  #ui .quest.focused .q-title{font-size:14px;margin-top:3px!important}
+  #ui .quest.focused .q-head{font-size:11px}
+  #ui .quest.focused .q-text{font-size:12px}
+  #ui .quest.focused .q-chip svg{display:none}
+  #ui .quest.focused .q-hint{margin-top:4px}
+}
+
+/* 탑승 장면은 대화와 모바일 일시정지 버튼만 사용한다. */
+#ui[data-mode=play].is-ride:not(.is-battle) .hud{opacity:1;transition:none}
+#ui[data-mode=play].is-ride:not(.is-battle) .hud>:not(.tr),
+#ui[data-mode=play].is-ride:not(.is-battle) :is(.cross,.hot,.tags,.feed,.strip,.notices,.touch,.walk-to,.mv,.fxl),
+#ui[data-mode=play].is-waking:not(.is-battle) :is(.vit,.t-save){display:none!important}
+#ui:not(.is-battle) .tb-pal.hot{background:#175049!important;color:#d8fff2}

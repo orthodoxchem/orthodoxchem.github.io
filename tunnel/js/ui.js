@@ -39,8 +39,8 @@ const MOOD = {
 const AVATAR = `<svg class="ava" viewBox="0 0 48 48" aria-hidden="true"><defs><clipPath id="t30ava"><circle cx="24" cy="24" r="24"/></clipPath></defs><g clip-path="url(#t30ava)"><rect width="48" height="48" fill="#4a2338"/><path d="M7 33C3.500 17 11 5.500 24 5.500S44.500 17 41 33l-2 15H9z" fill="#1b1520"/><path d="M17 36h14v12H17z" fill="#f6cfbd"/><path d="M6 48c1-7 8-9.500 18-9.500S41 41 42 48z" fill="#e9e4dc"/><path d="M19 39.500l5 4 5-4" fill="none" stroke="#e23b2e" stroke-width="2.200" stroke-linecap="round"/><ellipse cx="24" cy="26.500" rx="10.800" ry="11.300" fill="#ffe4d6"/><path d="M12 26c-.5-10 5-15.500 12-15.500S36.500 16 36 26c-3.300-1.200-5.800-3.800-7.200-7.500C26 22.300 20.500 25.300 12 26z" fill="#1b1520"/><ellipse cx="19.300" cy="28.300" rx="1.500" ry="2.100" fill="#35202c"/><ellipse cx="28.700" cy="28.300" rx="1.500" ry="2.100" fill="#35202c"/><path d="M16.500 24.800l4.300.700M31.500 24.800l-4.300.700" stroke="#1b1520" stroke-width="1.300" stroke-linecap="round"/><ellipse cx="16.600" cy="32" rx="2.300" ry="1.300" fill="#ff8fb0" opacity=".75"/><ellipse cx="31.400" cy="32" rx="2.300" ry="1.300" fill="#ff8fb0" opacity=".75"/><path d="M22.300 34.300q1.700 1 3.400 0" stroke="#a8455c" stroke-width="1.200" fill="none" stroke-linecap="round"/></g></svg>`.replace(/(\d)\.(\d)00\b/g, '$1.$2');
 const HEART5 = n => { let s = ''; for (let i = 0; i < n; i++) s += `<i class="hrt"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="hb" d="${HEART}"/></svg><b><svg viewBox="0 0 24 24" aria-hidden="true"><path class="hf" d="${HEART}"/></svg></b></i>`; return s; };
 
-const KEYS = [['W A S D', '이동'], ['마우스', '시점'], ['E / F', '조사 · 사용'], ['Enter', '대사 넘기기'], ['1 – 6', '물건 쓰기 · 던지기'], ['스페이스', '초능력'], ['R', '리안에게 부탁'], ['G', '길 따라 걷기'], ['H', '힌트'], ['N', '과학 노트'], ['Esc', '메뉴'], ['클릭 · Q', '공격 (배틀로얄)'], ['M','동작'], ['C / Z', '앉기 / 포복'], ['J / Shift','점프 / 달리기'], ['T / X','손 흔들기 / 앞 가리키기'], ['V','1인칭과 3인칭 전환'], ['B','소지품 보기'], ['← →','장비 한 칸씩 조절']];
-const TOUCHES = [['왼쪽 화면', '끌어서 이동'], ['오른쪽 화면', '끌어서 둘러보기'], ['조사', '가까운 것을 조사 · 사용'], ['능력', '초능력 사용'], ['리안', '리안에게 부탁'], ['힌트', '리안의 힌트'], ['대사창', '눌러서 넘기기'], ['물건 칸', '눌러서 쓰기'], ['동작','앉기, 포복, 점프, 달리기, 신호, 시점, 가방']];
+const KEYS = [['W A S D', '이동'], ['마우스', '시점'], ['E / F', '조사 · 사용'], ['Enter', '대사 넘기기'], ['1 – 6', '물건 쓰기 · 던지기'], ['스페이스', '초능력'], ['R', '리안에게 부탁'], ['G', '길 따라 걷기'], ['H', '힌트'], ['N', '과학 노트'], ['Esc', '메뉴'], ['클릭 · Q', '공격 (배틀로얄)'], ['M','동작'], ['Tab','전체 지도 열기 · 닫기'], ['K','미니맵 접기 · 펼치기'],['C / Z', '앉기와 오리걸음 / 포복'], ['J / Shift','점프 / 달리기'], ['T / X','손 흔들기 / 앞 가리키기'], ['V','1인칭과 3인칭 전환'], ['B','소지품 보기'], ['← →','장비 한 칸씩 조절']];
+const TOUCHES = [['왼쪽 화면', '끌어서 이동'], ['오른쪽 화면', '끌어서 둘러보기'], ['조사', '가까운 것을 조사 · 사용'], ['능력', '초능력 사용'], ['지원', '리안에게 도움 요청'], ['힌트', '리안의 힌트'], ['대사창', '눌러서 넘기기'], ['물건 칸', '눌러서 쓰기'], ['지도','지도를 누르면 전체 보기, 꺾쇠로 접기'],['동작','앉기와 오리걸음, 포복, 점프, 달리기, 신호, 시점, 가방']];
 const QUAL = [['low', '낮음'], ['mid', '보통'], ['high', '높음']];
 const SPEAKER = { '한겨울': 'me', '홍리안': 'pal' };
 
@@ -58,9 +58,9 @@ const TEMPLATE = `
   </section>
   <div class="tr">
     <button class="tb tb-pause" type="button" tabindex="-1" aria-label="멈춤">${IC.pause}</button>
-    <section class="pal glass">
+    <section class="pal glass" hidden>
       <div class="pal-top">${AVATAR}<div class="pal-who"><b>홍리안</b><span class="pal-st">곁에 있음</span></div></div>
-      <div class="pal-aff" role="img" aria-label="호감도"><span class="pal-aff-l">호감도</span><span class="hearts">${HEART5(5)}</span></div>
+      <div class="pal-aff" role="img" aria-label="체력"><span class="pal-aff-l">체력</span><span class="hearts">${HEART5(5)}</span></div>
       <div class="pal-pow" hidden><kbd class="key">R</kbd>${IC.snow}<span class="pal-pow-t">영하 10도 손</span><i class="pal-pow-bar"></i></div>
     </section>
   </div>
@@ -101,12 +101,12 @@ const TEMPLATE = `
 <div class="chapter" hidden aria-live="polite"><i class="lb lb-t"></i><i class="lb lb-b"></i><div class="chap-in"><span class="chap-rule"></span><h2 class="chap-t"></h2><p class="chap-s"></p></div></div>
 <section class="title" hidden>
   <div class="title-in">
-    <p class="title-kick">과학으로 빠져나오는 재난 어드벤처</p>
+    <p class="title-kick"><i></i> 해솔행 &nbsp; / &nbsp; 03호차 &nbsp; / &nbsp; 07:42</p>
     <h1 class="logo"><span class="logo-a">터널</span><span class="logo-b">30</span><svg class="logo-scarf" viewBox="0 0 220 18" aria-hidden="true"><path d="M3 9c22-8 38 8 60 1s40-8 62 0 44 6 92-3"/></svg></h1>
-    <p class="title-sub"><span>터널  ·  달 없는 땅</span></p>
-    <p class="title-hook">수학여행 첫날, 우리 반 서른 명이 열차에 탔다.<br>그런데 출석등은 스물아홉 개만 켜졌다.</p>
-    <div class="title-go"><button class="btn-start" type="button"><span>스토리 <small>1인</small></span></button><button class="btn-cont" type="button" hidden><b>이어서 하기</b><span></span></button><button class="btn-battle" type="button"><b>배틀로얄</b><span>온라인 · 2~30인</span></button></div>
-    <div class="title-row"><button class="pill" type="button" data-act="notes">${IC.note}<span>과학 노트</span><b class="notes-count">0/0</b></button><button class="pill" type="button" data-act="help"><span>조작법</span></button></div>
+    <p class="title-sub"><span>T U N N E L &nbsp; / &nbsp; 3 0</span></p>
+    <p class="title-hook">수학여행 첫날, 열차가 터널 안에서 멈췄다.<br>불 꺼진 옆 칸에서 누군가 세 번 두드렸다.</p>
+    <div class="title-go"><button class="btn-start" type="button"><b>스토리 시작</b><span>1인</span></button><button class="btn-cont" type="button" hidden><b>이어서 하기</b><span></span></button><button class="btn-battle" type="button"><b>배틀로얄</b><span>온라인 · 2~30인</span></button></div>
+    <div class="title-row"><button class="pill view-pref" type="button">시점 · 1인칭</button><button class="pill" type="button" data-act="notes">${IC.note}<span>과학 노트</span><b class="notes-count">0/0</b></button><button class="pill" type="button" data-act="help"><span>조작법</span></button></div>
     <div class="title-row set-slot"></div>
   </div>
   <p class="title-keys" aria-hidden="true"></p>
@@ -165,7 +165,7 @@ export async function createUI(root, api) {
     const total = o.total != null ? o.total : allNotes().length, found = o.found != null ? o.found : (api.found ? api.found.size : 0);
     for (const c of $$('.notes-count')) c.textContent = `${found}/${total}`;
     refreshSettings(); const sv = api.saved; show(contEl, !!sv); if (sv) contEl.querySelector('span').textContent = sv.title;
-    try { $('.btn-start').focus({ preventScroll: true }); } catch { }
+    try { (sv?contEl:$('.btn-start')).focus({ preventScroll: true }); } catch { }
   }
 
   // ── 과학 노트 / 조작법 ──
@@ -322,7 +322,7 @@ export async function createUI(root, api) {
   }
   addEventListener('keydown', onKey, true);
 
-  // ── 알림: 토스트, 힌트, 호감도 ──
+  // ── 알림: 토스트, 힌트 ──
   const notices = $('.notices');
   function dropNotice(n) { if (!n.isConnected || n.dataset.out) return; n.dataset.out = 1; n.classList.add('out'); later(() => n.remove(), RM.matches ? 0 : 260); }
   function toast(title, text, seconds, kind) {
@@ -342,18 +342,11 @@ export async function createUI(root, api) {
   let hintEl = null, hintT = 0;
   function hint(n, max, text) {
     if (hintEl) { hintEl.remove(); hintEl = null; } if (hintT) { cancel(hintT); hintT = 0; } if (text == null || text === '') return;
-    const h = el('div', 'hintcard'); const hd = el('div', 'hint-h'); hd.innerHTML = AVATAR; hd.append(el('b', null, '리안의 힌트'), el('span', 'hint-n', max ? `${n}/${max}` : String(n || '')));
+    const h = el('div', 'hintcard'); const hd = el('div', 'hint-h'); hd.innerHTML = IC.bulb; hd.append(el('b', null, '리안의 힌트'), el('span', 'hint-n', max ? `${n}/${max}` : String(n || '')));
     h.append(el('i', 'tape'), hd, el('p', null, String(text))); notices.prepend(h); hintEl = h; hintT = later(() => { hintT = 0; if (hintEl === h) hintEl = null; dropNotice(h); }, 8000);
   }
-  let affEl = null, affT = 0;
-  function affection(value, delta, reason) {
-    value = clamp(+value || 0, 0, 100); delta = +delta || 0; affShown = -1; palAff(value, true);
-    if (affEl) { affEl.remove(); affEl = null; } if (affT) { cancel(affT); affT = 0; }
-    const up = delta >= 0, a = el('div', 'affpop ' + (up ? 'up' : 'down')), hb = el('span', 'aff-heart');
-    hb.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path class="hb" d="${HEART}"/></svg><b style="height:${Math.round(value)}%"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="hf" d="${HEART}"/></svg></b>` + (up ? '<i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i>' : '<svg class="crack" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.500 5.500l-2.300 4.200 3.300 2.300-2.800 3.500 1.600 3.800"/></svg>'.replace(/(\d)\.(\d)00\b/g, '$1.$2'));
-    const b = el('div', 'aff-b'); b.append(el('b', null, (up ? '+' : '−') + (Math.abs(delta) ? Math.abs(Math.round(delta)) + ' ' : '') + '호감')); if (reason) b.append(el('span', null, String(reason)));
-    a.append(hb, b); notices.append(a); affEl = a; affT = later(() => { affT = 0; if (affEl === a) affEl = null; dropNotice(a); }, 3200);
-  }
+  // 예전 대본의 이벤트도 받을 수 있게 호출부만 남긴다.
+  function affection() {}
 
   // ── 장 제목, 암전 ──
   const chapEl = $('.chapter'), fadeEl = $('.fade'); let chapT = 0, chapT2 = 0;
@@ -388,9 +381,8 @@ export async function createUI(root, api) {
     const st = $('.res-stats'); st.replaceChildren(); let k = lines.length;
     const stat = (name, val, extra) => { const w = el('div', 'stat'); w.style.setProperty('--i', k++); const dd = el('dd'); if (extra) dd.append(extra); dd.append(typeof val === 'string' ? document.createTextNode(val) : val); w.append(el('dt', null, name), dd); st.append(w); };
     const frac = (a, b) => { const s = el('span', 'frac'); s.append(el('b', null, String(a)), el('small', null, ' / ' + b)); return s; };
-    for (const [n, v] of d.stats || []) stat(n, String(v));
+    for (const [n, v] of d.stats || []) if(api.mode==='battle'||!/호감|♥|하트/.test(n)) stat(n, String(v));
     if (d.saved != null) stat('구한 친구', frac(d.saved, d.total != null ? d.total : d.saved));
-    if (d.aff != null || d.affRank) { const hs = el('span', 'hearts'); hs.innerHTML = HEART5(5); setHearts(hs, d.aff || 0); stat('호감도', el('b', 'rank', d.affRank || `${Math.round(d.aff)}`), hs); }
     if (d.notes != null) stat('찾은 과학 노트', frac(d.notes, d.noteTotal != null ? d.noteTotal : allNotes().length));
     if (d.time != null) stat('걸린 시간', fmtTime(d.time));
     if (d.hints != null) stat('쓴 힌트', `${d.hints}번`);
@@ -413,12 +405,39 @@ export async function createUI(root, api) {
   const setTxt = (e, key, v) => { if (C[key] !== v) { C[key] = v; e.textContent = v; } };
 
   function setHearts(box, aff) { const k = box.children; for (let i = 0; i < k.length; i++) { const f = clamp((aff - i * 20) / 20, 0, 1); k[i].lastElementChild.style.width = Math.round(f * 100) + '%'; k[i].classList.toggle('full', f >= 1); } }
-  function palAff(v, pop) { v = Math.round(clamp(+v || 0, 0, 100)); if (v === affShown) return; affShown = v; setHearts(palHearts, v); palEl.querySelector('.pal-aff').setAttribute('aria-label', `호감도 ${v}`); if (pop && !RM.matches) { palEl.classList.remove('pop'); void palEl.offsetWidth; palEl.classList.add('pop'); } }
+  function palAff(v, pop) { v = Math.round(clamp(+v || 0, 0, 100)); if (v === affShown) return; affShown = v; setHearts(palHearts, v); palEl.querySelector('.pal-aff').setAttribute('aria-label', `체력 ${v}`); if (pop && !RM.matches) { palEl.classList.remove('pop'); void palEl.offsetWidth; palEl.classList.add('pop'); } }
 
   const stripEl = $('.strip'), spI = { safe: $('.sp-safe'), next: $('.sp-next'), vent: $('.sp-vent'), pal: $('.sp-pal'), me: $('.sp-me') }, feedEl = $('.feed'); let spLast = null;
   function updStrip(st) { const s = st && st.strip; show(stripEl, !!s); if (!s || s === spLast) return; spLast = s; const pc = v => (clamp(v, 0, 1) * 100).toFixed(1) + '%'; spI.safe.style.left = pc(s.L); spI.safe.style.width = pc(s.R - s.L); spI.next.style.left = pc(s.tL); spI.next.style.width = pc(s.tR - s.tL); spI.vent.style.left = pc(s.vent); spI.me.style.left = pc(s.me); spI.pal.style.left = pc(s.pal); show(spI.pal, s.pal >= 0); }
   function feed(text, mine) { const d = el('div', mine ? 'mine' : '', text); feedEl.append(d); while (feedEl.children.length > 4) feedEl.firstChild.remove(); later(() => d.remove(), 5200); }
+  const qChip = $('.q-chip span'), palButtonText = $('.tb-pal span');
+  qHint.setAttribute('role','button');
+  qHint.setAttribute('aria-keyshortcuts','H');
+  qHint.addEventListener('click',()=>{ if(!vnOn)input.hint=true; });
   function updQuest(st) {
+    const nav = st?.nav;
+    if(nav){
+      if(!C.focused){
+        C.focused=true; show(qEl,true); qEl.classList.add('focused'); qEl.classList.remove('new');
+        show(qText,true);
+      }
+      const support=st.hot?.key==='R';
+      const request=touchOn?'지원 버튼으로 리안에게 부탁하기':'R로 리안에게 도움 요청';
+      setTxt(qChip,'questRole',support?'리안의 지원':'지금 할 일');
+      setTxt(qProg,'destination',nav.place+'  ·  '+nav.range);
+      setTxt(qTitle,'objective',nav.title);
+      setTxt(qText,'nextAction',support?(nav.near?request:touchOn?'목표에 도착하면 지원 누르기':'목표에 도착하면 R로 리안에게 부탁'):nav.help);
+      cls(qEl,'arrived',!!nav.near);
+      const available=st.hintMax|0;
+      show(qHint,available>0);
+      setTxt(qHintT,'hintAction',available&&st.hintN>=available?'힌트 다시 보기':st.hintN?'다음 힌트':'힌트 보기');
+      return;
+    }
+    if(C.focused||qEl.classList.contains('focused')){
+      qEl.classList.remove('focused','arrived'); C.focused=false;
+      C.questRole=C.destination=C.objective=C.nextAction=C.hintAction=C.qt=C.qx=C.hm=C.hn=C.q=null; C.qcur=-2;
+      qChip.textContent=root.classList.contains('is-battle')?'배틀로얄':'퀘스트';
+    }
     const q = st && st.quest; if (!q) { if (C.q !== 0) { C.q = 0; show(qEl, false); stepSig = null; C.qt = C.qx = null; } return; }
     if (C.q !== 1) { C.q = 1; show(qEl, true); }
     if (C.qt !== q.title) { C.qt = q.title; qTitle.textContent = q.title || ''; if (!RM.matches) { qEl.classList.remove('new'); void qEl.offsetWidth; qEl.classList.add('new'); } }
@@ -435,6 +454,13 @@ export async function createUI(root, api) {
     if (C.hn !== hn || C.hm !== hm) { C.hn = hn; C.hm = hm; show(qHint, hm > 0); qHintT.textContent = `힌트 (${hn}/${hm})`; let s = ''; for (let i = 0; i < Math.min(hm, 6); i++) s += `<i${i < hn ? ' class="used"' : ''}></i>`; qBulbs.innerHTML = s; }
   }
   function updPal(sim, me, st) {
+    if(sim.story){
+      // R은 부탁할 일이 있을 때만 보여 준다. 장비를 볼 때는 미세 조절 키로 바뀐다.
+      const fine=!!st?.instrument;
+      show(tbPal,fine||!!(st?.hot?.near&&st.hot.key==='R'));
+      setTxt(palButtonText,'palButton',fine?'미세 조절':'지원');
+      return;
+    }
     const pal = sim.ents[1]; if (!pal) return;
     palAff(st ? st.aff : 0, C.affInit === 1); C.affInit = 1;
     const d = Math.hypot(pal.x - me.x, pal.y - me.y), sp = Math.hypot(pal.vx || 0, pal.vy || 0);
@@ -489,7 +515,11 @@ export async function createUI(root, api) {
     if (C.hr !== ring) { C.hr = ring; cls(hotEl, 'on', ring); }
     if (ring) { setTxt(hotLabel, 'hl', hot.label || ''); const nr = !!hot.near; if (C.hn2 !== nr) { C.hn2 = nr; cls(hotEl, 'near', nr); } }
     const near = !talk && ((hot && hot.near && !hot.guided) || pr), label = near ? (hot && hot.near ? hot.label : pr.text) || '' : '', key = near ? (hot && hot.near ? hot.key : pr.key) || 'F' : 'F';
-    if (C.pn !== !!near) { C.pn = !!near; show(promptEl, !!near); cls(tbAct, 'hot', !!near); }
+    if (C.pn !== !!near) { C.pn = !!near; show(promptEl, !!near); }
+    const action=!talk&&st?.nav?.near?st.nav.key:'';
+    cls(tbAct,'hot',!!near||action==='E');
+    cls(tbPow,'hot',action==='Space');
+    cls(tbPal,'hot',action==='R');
     if (near) { setTxt(promptT, 'pt', label); setTxt(promptKey, 'pk', key); }
   }
   // 3D 이름표: 가까운 순으로 10개까지. 시야 검사는 0.12초마다, 위치는 매 프레임(transform 만).
@@ -502,7 +532,7 @@ export async function createUI(root, api) {
       let k = candN < TAGN ? candN++ : TAGN - 1; while (k > 0 && candD[k - 1] > d) { candD[k] = candD[k - 1]; candId[k] = candId[k - 1]; k--; } candD[k] = d; candId[k] = i;
     }
     for (let s = 0; s < TAGN; s++) { if (tagId[s] < 0) continue; let keep = false; for (let k = 0; k < candN; k++) if (candId[k] === tagId[s]) { keep = true; break; } if (!keep) { tagId[s] = -1; hideTag(tags[s]); } }
-    for (let k = 0; k < candN; k++) { const id = candId[k]; let has = false, free = -1; for (let s = 0; s < TAGN; s++) { if (tagId[s] === id) { has = true; break; } if (tagId[s] < 0 && free < 0) free = s; } if (!has && free >= 0) { tagId[free] = id; const t = tags[free], pal = !sim.multiplayer && id === 1; t.name.textContent = ents[id].name || ''; if (t.pal !== pal) { t.pal = pal; t.el.className = pal ? 'tag pal' : 'tag'; } } }
+    for (let k = 0; k < candN; k++) { const id = candId[k]; let has = false, free = -1; for (let s = 0; s < TAGN; s++) { if (tagId[s] === id) { has = true; break; } if (tagId[s] < 0 && free < 0) free = s; } if (!has && free >= 0) { tagId[free] = id; const t = tags[free], pal = !sim.story && !sim.multiplayer && id === 1; t.name.textContent = ents[id].name || ''; if (t.pal !== pal) { t.pal = pal; t.el.className = pal ? 'tag pal' : 'tag'; } } }
   }
   function hideTag(t) { t.el.setAttribute("aria-hidden","true"); if (t.op !== 0) { t.op = 0; t.el.style.opacity = 0; } }
   function hideTags() { if (!tagsOn) return; tagsOn = false; for (let s = 0; s < TAGN; s++) { tagId[s] = -1; hideTag(tags[s]); } }
@@ -562,6 +592,10 @@ export async function createUI(root, api) {
     if (disposed || !ctx || !ctx.sim) return; const sim = ctx.sim, me = sim.me || ctx.me, st = ctx.story || null;
     if (mode !== 'play' || !me) { hideTags(); return; }
     const talk = !!(st && st.talk); if (talk !== storyTalk) { storyTalk = talk; syncVN(); }
+    const riding=sim.story&&!!ctx.ride;
+    cls(root,'is-ride',riding);
+    cls(root,'is-waking',sim.story&&!!ctx.glassesOffer);
+    if(riding){hideTags();updateCoach(null);return;}
     updateCoach(st?.panel);
     updQuest(st); updPal(sim, me, st); updStrip(st); updVit(me, st); updSlots(me, st); updFeedback(dt, me); updHot(ctx, st); updTags(dt, ctx, sim, me);
   }
@@ -570,11 +604,22 @@ export async function createUI(root, api) {
     if (ev.k === 'zap') { if (me && Math.hypot(ev.x - me.x, ev.y - me.y) < 3.5) { fxZap.classList.remove('go'); void fxZap.offsetWidth; fxZap.classList.add('go'); } }
     else if (ev.k === 'got') { const it = ITEMS[ev.id]; if (it) itemToast(it.sym, it.name, it.col); }
     else if (ev.k === 'stone') { const s = STONES[ev.id]; if (s) toast('여진석: ' + s.name, s.desc, 4.5); }
-    else if (ev.k === 'checkpoint') toast('여기까지 저장했다', '', 2, 'save');
+    else if (ev.k === 'checkpoint' && !(ctx?.sim?.story&&(ev.id==='intro'||ctx.ride||ctx.glassesOffer))) toast('여기까지 저장했다', '', 2, 'save');
   }
-  function startMatch(sm) { const bat = sm && !sm.story; cls(root, 'is-battle', bat); $('.pal-aff-l').textContent = bat ? '체력' : '호감도'; $('.q-chip span').textContent = bat ? '배틀로얄' : '퀘스트'; $('.tb-pow span').textContent=bat?'능력':'5cm'; $('.tb-act span').textContent = bat ? '휘두르기' : '조사'; show($('.pal'), !bat || sm.duo); feedEl.replaceChildren(); spLast = null;
+  function startMatch(sm) {
+    const bat = sm && !sm.story;
+    root.classList.remove('is-ride','is-waking');
+    cls(root,'is-battle',bat);
+    $('.q-chip span').textContent=bat?'배틀로얄':'퀘스트';
+    $('.tb-pow span').textContent=bat?'능력':'5cm';
+    $('.tb-act span').textContent=bat?'휘두르기':'조사';
+    palButtonText.textContent=bat?'리안':'지원';
+    tbPal.classList.remove('hot','ready','cool');
+    if(bat&&sm.duo){$('.tr').append(palEl);show(palEl,true);}
+    else palEl.remove();
+    feedEl.replaceChildren(); spLast = null;
     closeAll(); setMode('play'); show(titleEl, false); show(resEl, false); show(pauseEl, false); cls(root, 'is-paused', false); fade(0, 0); blur();
-    notices.replaceChildren(); hintEl = affEl = null; for (const k in C) delete C[k]; for (const s of slotEls) { s.id = undefined; s.cnt = -1; } steps.length = 0; qSteps.replaceChildren(); bagSig = '\u0000'; affShown = -1; lastHp = -1; hurtA = 0; storyTalk = false; syncVN();
+    notices.replaceChildren(); hintEl = null; for (const k in C) delete C[k]; for (const s of slotEls) { s.id = undefined; s.cnt = -1; } steps.length = 0; qSteps.replaceChildren(); bagSig = '\u0000'; affShown = -1; lastHp = -1; hurtA = 0; storyTalk = false; syncVN();
     for (const e of [fxHurt, fxWhite, fxFrost, fxBurn]) e.style.opacity = 0; cls(fxGasp, 'on', false); show(promptEl, false); show(qEl, false); hideTags(); resetTouch();
   }
   function closeAll() { hideTags();show(coach,false); closeLine(); closeChoice(); show(chEl, false); chapter(null); notes(false); help(false); }
@@ -605,7 +650,7 @@ export async function createUI(root, api) {
     showTitle, startMatch, update, onEvent, line, skipLine: finishLine, choice, closeChoice, pick, quiz: (q, o, cb) => choice(q, o, cb, { kind: 'science' }), closeQuiz: closeChoice,
     feed, toast, narr: toast, hint, affection, chapter, fade, setPaused, result, notes, help,
     loading() { }, prompt() { }, hurt() { }, flashWhite() { },
-    dispose() { disposed = true; removeEventListener('keydown', onKey, true); removeEventListener('touchstart', firstTouch); document.removeEventListener('gesturestart', noZoom); if (ln.raf) cancelAnimationFrame(ln.raf); for (const id of timers) clearTimeout(id); timers.clear(); root.replaceChildren(); root.classList.remove('t30', 'is-touch', 'is-vn', 'is-line', 'is-bark', 'is-paused'); delete root.dataset.mode; },
+    dispose() { disposed = true; removeEventListener('keydown', onKey, true); removeEventListener('touchstart', firstTouch); document.removeEventListener('gesturestart', noZoom); if (ln.raf) cancelAnimationFrame(ln.raf); for (const id of timers) clearTimeout(id); timers.clear(); root.replaceChildren(); root.classList.remove('t30', 'is-touch', 'is-vn', 'is-line', 'is-bark', 'is-paused', 'is-waking', 'is-ride'); delete root.dataset.mode; },
   });
   setMode('boot'); refreshSettings();
   return ui;

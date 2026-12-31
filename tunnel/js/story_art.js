@@ -1,10 +1,11 @@
 // 이야기 모드에서만 만드는 소품과 측정창. 카메라, 조명, 길찾기는 원래 월드를 공유한다.
 import { m, clamp } from './const.js';
+import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 
 export function createFieldArt(engine,sim,view) {
   const T=engine.THREE;
   const nil=()=>{};
-  if(!T||!engine.scene||typeof document==='undefined') return {set:nil,read:nil,clear:nil,dispose:nil,update:nil,hideRoute:nil,route:g=>g};
+  if(!T||!engine.scene||typeof document==='undefined') return {set:nil,chair:nil,read:nil,clear:nil,dispose:nil,update:nil,hideRoute:nil,route:g=>g};
   const all=new T.Group(), route=new T.Group(), props=new T.Group();
   all.name='T30 · 야간 점검'; all.add(props,route); engine.scene.add(all);
   const scale=m(1), floor=(x,y)=>engine.heightAt(x,y);
@@ -27,22 +28,141 @@ export function createFieldArt(engine,sim,view) {
   (document.querySelector('#ui .hud')||document.body).append(card);
   const ctx=card.getContext('2d'); ctx.scale(2,2);
   function empty(parent) {
-    for(const o of parent.children){o.geometry?.dispose();o.material?.dispose();}
+    parent.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
     parent.clear();
   }
-  let gateState=null;
-  function clear() { empty(props); updateProp=nil; graphic=null;gateState=null;card.hidden=true; }
+  let gateState=null,released=0,seat=null;
+  // 좌판 중심이 (x,z)다. 차체는 +X 방향이고 손잡이는 뒤에서 미는 학생 쪽을 향한다.
+  // 접힌 천, 프레임, 앞뒤 차축을 각각 한 메시로 묶어 이동 중에는 변환만 갱신한다.
+  function buildChair(){
+    const root=new T.Group(), up=new T.Vector3(0,1,0), wheels=[];
+    root.name='운반판 · 접이식 이동 의자';props.add(root);
+    const frame=[],fabric=[], alloy=0xb5c5cc,hinge=0x536475,grip=0x212b35;
+    const web=0x105464,canvas=0x297986,trim=0xeaad53;
+    function piece(group,geo,c,x,y,z){
+      const attr=new T.BufferAttribute(new Float32Array(geo.attributes.position.count*3),3);
+      const tint=new T.Color(c);
+      for(let i=0;i<attr.count;i++)attr.setXYZ(i,tint.r,tint.g,tint.b);
+      geo.setAttribute('color',attr);group.push(geo.translate(x,y,z));
+    }
+    function finish(parts,metal,rough){
+      const obj=mesh(root,mergeGeometries(parts),0xffffff,0,0,0);
+      for(const geo of parts)geo.dispose();
+      Object.assign(obj.material,{vertexColors:true,metalness:metal,roughness:rough,emissiveIntensity:0});
+      return obj;
+    }
+    function block(parts,c,x,y,z,w,h,d,angle=0){
+      piece(parts,new T.BoxGeometry(w,h,d).rotateZ(angle),c,x,y,z);
+    }
+    function tube(parts,c,r,a,b){
+      const d=new T.Vector3().subVectors(b,a);
+      const geo=new T.CylinderGeometry(r,r,d.length(),8);
+      geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,d.normalize()));
+      piece(parts,geo,c,(a.x+b.x)*.5,(a.y+b.y)*.5,(a.z+b.z)*.5);
+    }
+    const V=(x,y,z)=>new T.Vector3(x,y,z);
+    // 살짝 처진 좌판과 등판, 가장자리의 다른 색 직조 띠.
+    function sling(back,h,at,c){
+      const geo=new T.BoxGeometry(back?.036:h,back?h:.044,.64,1,1,12);
+      const p=geo.attributes.position;
+      for(let i=0;i<p.count;i++){
+        const sag=.033*(1-(p.getZ(i)/.32)**2);
+        if(back)p.setX(i,p.getX(i)-sag);
+        else p.setY(i,p.getY(i)-sag);
+      }
+      geo.computeVertexNormals();
+      if(back)geo.rotateZ(.104);
+      piece(fabric,geo,c,back?-.264-(at-.64)*.104:at,back?at:.628,0);
+    }
+    sling(false,.52,.013,web);sling(false,.04,.293,trim);
+    sling(true,.484,.925,canvas);sling(true,.045,1.19,trim);
+    sling(true,.053,.656,web);
+    const rear=[],front=[];
+    for(const side of [-1,1]){
+      const z=side*.32;
+      const rail=(c,r,x,y,xx,yy)=>tube(frame,c,r,V(x,y,z),V(xx,yy,z));
+      rail(alloy,.019,-.224,.215,-.328,1.241);
+      rail(alloy,.018,-.328,1.241,-.53,1.241);
+      rail(grip,.028,-.389,1.241,-.556,1.241);
+      rail(hinge,.014,-.364,1.238,-.505,1.178);
+      rail(alloy,.019,-.232,.289,.339,.289);
+      rail(alloy,.017,-.264,.618,.34,.618);
+      rail(alloy,.017,.339,.232,.339,.619);
+      rail(hinge,.016,.339,.619,.263,.886);
+      rail(alloy,.017,-.29,.881,.263,.881);
+      block(fabric,grip,.006,.909,z,.568,.054,.077);
+      block(fabric,trim,.251,.91,z,.039,.055,.078);
+      // X자형 가새와 축 고정 핀
+      const x=.06+side*.024;
+      tube(frame,hinge,.019,V(x,.29,z),V(x,.618,-z));
+      tube(frame,alloy,.024,V(-.224,.215,z),V(-.224,.215,side*.418));
+      for(const [a,b] of [[-.26,.615],[.34,.61],[.34,.289]])tube(frame,hinge,.032,V(a,b,z-.026),V(a,b,z+.026));
+      rail(alloy,.017,.336,.58,.523,.151);
+      block(fabric,grip,.563,.143,side*.181,.266,.033,.309);
+      for(let j=0;j<4;j++)block(frame,hinge,.474+.05*j,.163,side*.184,.018,.009,.267);
+      // 작은 앞바퀴의 포크는 고정하고 좌우 바퀴만 같은 축을 따라 굴린다.
+      for(const k of [-1,1])tube(frame,alloy,.015,V(.337,.257,z+.044*k),V(.304,.107,z+.044*k));
+      for(const [axle,r,cz] of [[rear,.215,side*.387],[front,.107,z]]){
+        const t=r>.15?.031:.024;
+        piece(axle,new T.TorusGeometry(r-t,t,8,28),grip,0,0,cz);
+        piece(axle,new T.TorusGeometry(r-1.81*t,.012,6,24),alloy,0,0,cz);
+        tube(axle,hinge,.033,V(0,0,cz-.04),V(0,0,cz+.04));
+        for(let j=0;j<6;j++){
+          const a=j*Math.PI/3;
+          tube(axle,alloy,.009,V(0,0,cz),V((r-1.81*t)*Math.cos(a),(r-1.81*t)*Math.sin(a),cz));
+        }
+      }
+    }
+    finish(frame,.48,.41);finish(fabric,.02,.89);
+    for(const [parts,x,r] of [[rear,-.224,.215],[front,.304,.107]]){
+      const wheel=finish(parts,.17,.58);wheel.position.set(x,r,0);
+      wheels.push({wheel,r});
+    }
+    return {root,wheels};
+  }
+  function chair(x,z,visible=true){
+    if(!visible){if(seat)seat.root.visible=false;return;}
+    if(!Number.isFinite(x)||!Number.isFinite(z))return;
+    const {root,wheels}=seat??=buildChair();
+    root.visible=true;
+    root.position.set(x-props.position.x,floor(x,z)-props.position.y,z-props.position.z);
+    for(const {wheel,r} of wheels)wheel.rotation.z=-root.position.x/r;
+  }
+
+  function clear() { empty(props); seat=null; updateProp=nil; graphic=null;gateState=null;card.hidden=true; }
   function set(kind,x,z) {
-    empty(props); updateProp=nil;gateState=null;
+    empty(props); seat=null; updateProp=nil;gateState=null;
     props.position.set(x,floor(x,z)+.018,z);
     if(kind==='glass'){
+      released=0;
       box(.035,1.52,2.35,0x9cdadd,0,.76,0,true,.17);
       for (const i of [-1,1]) box(.045,1.55,.065,0x747989,0,.775,i*1.15);
       for(let i=-4;i<=4;i++) box(.05,.035,.018,0xb0eee6,.012,.38,i*.25,true);
       const dot=orb(.062,0xffcd5c,.035,.42,0,true);
-      box(.65,.29,.56,0x453344,1.35,.15,.16);
-      orb(.072,0xffd565,1.33,.12,-.16,true);
-      updateProp=()=>{dot.position.z=clamp((sim.me.y-z-.16)*.5,-1.08,1.08); dot.scale.setScalar(.87+.12*Math.sin(6*clock));};
+      const bags=[];
+      function caseAt(x,y,z,w,h,d,color,angle){
+        const i=props.children.length;
+        box(w,h,d,color,x,y,z).rotation.x=angle;
+        for(const k of [-1,1]){
+          box(w+.016,.044,d+.012,0x212d36,x,y+k*h*.314,z+k*h*.314*angle).rotation.x=angle;
+          box(.068,.044,.043,0x929793,x+w*.51,y+k*h*.314,z+k*h*.314*angle);
+        }
+        box(.052,.05,.21,0x302b2e,x,y+h/2+.028,z);
+        for(const o of props.children.slice(i))bags.push([o,o.position.y,o.position.z,o.rotation.x]);
+      }
+      caseAt(.968,.23,-.3,.47,.44,.78,0x173849,.058);
+      caseAt(.955,.35,.396,.43,.7,.57,0x593638,-.085);
+      caseAt(.89,.832,.024,.445,.4,.94,0xb06936,.195);
+      box(.05,.16,.072,0x20b49f,1.214,.271,-.13);
+      const light=orb(.065,0xffca4e,1.253,.19,-.14,true);
+      updateProp=()=>{
+        dot.position.z=clamp((sim.me.y-z-.16)*.5,-1.08,1.08);
+        dot.scale.setScalar(.87+.12*Math.sin(6*clock));light.scale.copy(dot.scale);
+        for(const [o,y,z,r]of bags){
+          const d=z<0?-1:1;o.position.z=z+released*d*.78;
+          o.position.y=y-Math.max(0,y-.38)*released;o.rotation.x=r-d*released*.35;
+        }
+      };
     } else if(kind==='stone'){
       for(let i=0;i<2;i++){
         const stone=mesh(props,new T.OctahedronGeometry(.135),i?0x92efff:0xff8ac1,i*.35,.14,0,true);
@@ -168,9 +288,16 @@ export function createFieldArt(engine,sim,view) {
     return g;
   }
   return {
-    route:guide,hideRoute(){route.visible=false;},set,clear,
+    route:guide,hideRoute(){route.visible=false;},set,clear,chair,
+    release(v){released=v;},
     gate(values){if(gateState)Object.assign(gateState,values);},
-    read(kind,data={}){graphic=kind?{kind,...data}:null;card.hidden=!graphic;if(graphic) paint(ctx,graphic);},
+    read(kind,data={}){
+      graphic=kind?{kind,...data}:null;card.hidden=!graphic;
+      if(graphic){
+        card.style.top=graphic.overhead?'5%':'26%';
+        paint(ctx,graphic);
+      }
+    },
     update(dt){clock+=dt; updateProp();},
     dispose(){clear();empty(route);engine.scene.remove(all);card.remove();}
   };
@@ -188,7 +315,36 @@ function paint(c,g){
   c.clearRect(0,0,450,200);rect(0,0,450,200,'rgba(13,29,45,.96)');
   rect(0,0,5,200,mint);text(g.title||'관측 기록',20,28,17,mint);text(g.tag||'',430,28,14,amber,'right');
   line(18,42,432,42,shade,1);text(g.hint||'',21,182,15,paper);
-  if(g.kind==='glass'){
+  if(g.kind==='care'){
+    const x=58+334*v;
+    if(g.wind){
+      const cover=Math.abs(v-.26)<=.088, air=cover?grey:mint;
+      rect(40,57,369,14,grey);rect(113,57,64,14,'#112132');
+      for(const f of [121,145,169]){
+        line(f,52,f,cover?72:114,air,2);
+        if(!cover){line(f-4,107,f,115,air);line(f+4,107,f,115,air);}
+      }
+      rect(x-60,75,120,14,cover?mint:amber);
+      for(let i=0;i<6;i++)line(x-50+i*18,77,x-44+i*18,87,'#4b535b',2);
+      for(let a=0;a<280;a+=4){
+        const y=cover?127:127-14*Math.sin((a+38)*.058)*Math.exp(-a*.009);
+        rect(88+a,y,4,151-y,'#3a7084');rect(88+a,y,4,3,air);
+      }
+      text('담요',300,146,13,paper);
+    }else{
+      rect(50,87,335,44,'#c98d70');dot(386,109,22,'#c98d70');
+      rect(43,79,106,60,'#4c7883');rect(130,79,19,60,'#7497a1');
+      const wound=58+334*.66,match=Math.abs(v-.66)<=.066;
+      dot(wound,109,12,'#862e34');line(wound,55,wound,76,amber,3);
+      line(wound,142,wound,158,amber,3);
+      const edge=match?mint:paper;
+      rect(x-42,76,84,66,edge);rect(x-39,79,78,60,'#ede7dcce');
+      for(let i=0;i<10;i++)line(x-37,82+6*i,x+37,82+6*i,'#9a958a66',1);
+      for(let i=0;i<12;i++)line(x-33+6*i,82,x-33+6*i,136,'#9a958a66',1);
+      line(x-9,109,x+9,109,'#0b514d',3);line(x,100,x,118,'#0b514d',3);
+      text('‹',x-51,116,24,edge,'center');text('›',x+51,116,24,edge,'center');
+    }
+  } else if(g.kind==='glass'){
     const eye=120+v*210;
     line(50,102,400,102,grey,3);text('유리',18,107,12,grey);
     for(const x of [120,eye]){

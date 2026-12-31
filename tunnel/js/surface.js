@@ -233,7 +233,7 @@ export function createSurface({root,store,onTitle,engine,api,chars}){
   el.hidden=false;
   const banner='<div class="sf-route"><small>2부 '+no(n.c)+' · '+esc(n.day)+' · 자동 저장</small><b>'+esc(chapters[n.c-1])+'</b></div>';
   const head='<div class="sf-actions">'+banner+btn('close','돌아가기',0,'sf-confirm')+'</div>';
-  const stats='<p>리안 · '+rank(s.aff)+'　'+s.aff+' / 100　　조사 '+s.found+'　 실험 '+s.labs+'　 힌트 '+s.hints+'</p>';
+  const stats='<p>조사 '+s.found+'　 실험 '+s.labs+'　 힌트 '+s.hints+'</p>';
   const speaker=s.flags.plan===0?'후미 L8 · 준영과 가온':s.flags.plan===1?'5호차 C5 · 준영':s.flags.plan===2?'5호차 C5 · 가온':'후미 L8 · 태린';
   const body=which==='log'?stats+'<div class="sf-entry"><small>터널에서 온 기록</small><p>'+speaker+'　·　'+(s.flags.broadcast?'매일 아침 방송':'셋씩 인계')+(s.flags.echoes?.length?'　·　잔향 '+s.flags.echoes.length+'개':'')+'</p></div>'+[...s.journal].reverse().map(([,d,title,text,lines])=>lines?.length>1?'<details class="sf-entry"><summary>'+esc(d)+' · '+esc(title)+'　<small>대화 '+lines.length+'줄</small></summary>'+lines.map(([who,words])=>'<p><b>'+esc(who)+'</b>　'+esc(words)+'</p>').join('')+'</details>':'<div class="sf-entry"><small>'+esc(d)+' · '+esc(title)+'</small><p>'+esc(text)+'</p></div>').join(''):
    stats+'<div class="sf-actions">'+btn('log','기억과 선택 보기')+btn('mute',api?.mute?'소리 켜기':'소리 끄기')+btn('title','저장하고 제목으로')+'</div><p>장면을 끌어 시선을 돌리고 표시된 물건을 눌러 조사한다. 조사할 곳은 대화창 아래에서도 고를 수 있다. 수첩은 지난 대화와 선택을 기억한다.</p><p>W A S D 이동　방향키 시선　E · 스페이스 진행　숫자 선택　N 수첩　H 실험 힌트　Esc 메뉴</p><p>실험은 위아래 키로 줄을 고르고 좌우 키로 값을 바꾼다. 틀려도 재시도할 수 있다. 여진석과 결정화는 작품 속 설정이다.</p><div class="sf-chapters">'+chapters.map((name,i)=>'<span class="'+(n.c===i+1?'sf-current':'')+'">'+no(i+1)+'　'+esc(name)+(n.c>i+1?'　✓':'')+'</span>').join('')+'</div>';
@@ -288,7 +288,7 @@ export function createSurface({root,store,onTitle,engine,api,chars}){
   if(k==='KeyH'){if(!e.repeat)command('hint');return;}
   if(['KeyE','Space','Enter'].includes(k)){if(!e.repeat)command('advance');return;}
   if(n.kind==='lab'&&!s.success&&k.startsWith('Arrow')){
-   if(k==='ArrowUp'||k==='ArrowDown'){s.active=(s.active+(k==='ArrowUp'?-1:1)+n.rows.length)%n.rows.length;paint();}
+   if(k==='ArrowUp'||k==='ArrowDown'){command('focus',(s.active+(k==='ArrowUp'?-1:1)+n.rows.length)%n.rows.length);}
    else command(k==='ArrowLeft'?'minus':'plus',s.active);return;
   }
   if(k.startsWith('Digit')||k.startsWith('Numpad')){

@@ -166,26 +166,26 @@ export function createCoach(engine,chars) {
     box(ink,x,.246,z,.42,.135,.425,.025);
     box(bolster,x,.334,z-.003,.503,.092,.505,.035);
     box(wool,x,.398,z-.012,.491,.094,.493,.042);
-    box(shell,x,.847,z+.303,.508,.97,.09,.042,.115);
-    box(bolster,x,.866,z+.244,.49,.936,.132,.061,.115);
-    box(wool,x,.792,z+.195,.413,.69,.092,.041,.12);
+    box(shell,x,.765,z+.296,.508,.797,.09,.042,.115);
+    box(bolster,x,.786,z+.235,.49,.755,.132,.061,.115);
+    box(wool,x,.73,z+.184,.413,.577,.092,.041,.12);
     for(const sign of [-1,1]){
-      box(wool,x+sign*.209,.831,z+.177,.075,.748,.14,.037,.115,sign*.16);
-      box(piping,x+sign*.173,.812,z+.146,.006,.608,.008,0,.115);
-      box(bolster,x+sign*.21,1.20,z+.197,.079,.255,.179,.039,.02,sign*.18);
+      box(wool,x+sign*.209,.75,z+.171,.075,.6,.14,.037,.115,sign*.16);
+      box(piping,x+sign*.173,.735,z+.14,.006,.47,.008,0,.115);
+      box(bolster,x+sign*.21,1.03,z+.182,.079,.255,.179,.039,.02,sign*.18);
     }
-    box(wool,x,1.206,z+.249,.462,.27,.19,.07,.07);
-    box(cotton,x,1.255,z+.252,.365,.194,.212,.039,.075);
-    box(teal,x,1.172,z+.136,.361,.009,.006,.002,.075);
-    panel(logo,x,1.253,z+.144,.142,.04,pi,-.075);
-    box(cotton,x,1.255,z+.365,.356,.17,.026,.012,.073);
-    box(teal,x,1.183,z+.374,.346,.009,.006,.002,.073);
-    panel(logo,x,1.259,z+.38,.142,.04,0,.075);
+    box(wool,x,1.04,z+.235,.462,.27,.19,.07,.07);
+    box(cotton,x,1.085,z+.252,.365,.194,.212,.039,.075);
+    box(teal,x,1.002,z+.136,.361,.009,.006,.002,.075);
+    panel(logo,x,1.083,z+.144,.142,.04,pi,-.075);
+    box(cotton,x,1.085,z+.365,.356,.17,.026,.012,.073);
+    box(teal,x,1.013,z+.374,.346,.009,.006,.002,.073);
+    panel(logo,x,1.089,z+.38,.142,.04,0,.075);
     // 접이식 테이블과 망사 주머니가 있는 좌석 뒷면
-    box(seam,x,.94,z+.358,.425,.345,.037,.014,.115);
-    box(white,x,.94,z+.371,.411,.316,.035,.016,.115);
-    box(chrome,x,1.105,z+.408,.085,.037,.023,.01);
-    box(ink,x,1.094,z+.419,.052,.015,.008,.004);
+    box(seam,x,.832,z+.358,.425,.345,.037,.014,.115);
+    box(white,x,.832,z+.371,.411,.316,.035,.016,.115);
+    box(chrome,x,.986,z+.408,.085,.037,.023,.01);
+    box(ink,x,.976,z+.419,.052,.015,.008,.004);
     box(ink,x,.565,z+.294,.386,.195,.064,.02);
     panel(folder,x-.052,.633,z+.327,.219,.159,0,.07);
     box(trim,x,.563,z+.334,.392,.176,.011,.005);
@@ -283,13 +283,20 @@ export function createCoach(engine,chars) {
   handprint.rotation.y=-pi/2;
   handprint.visible=false;
   scene.add(handprint);
+  // 출발 사진. 카메라는 비어 있는 8C의 주인 겨울. 한 자리에는 한 명만.
   const riders=[
-    [1,1.225,0,'rian'],[5,-.675,0,'phone'],[6,-1.225,0,'chat',-.52],
-    [11,.675,-1,'chat',-.38],[12,1.225,-1,'sleep',.19],[2,-.675,-1,'look',.32],[14,-1.225,-1,'look',.85],
-    [16,.675,1,'chat',.41],[17,1.225,1,'look',-.67],[7,-.675,1,'chat',.63],[9,-1.225,1,'phone'],
-    [10,.675,2,'sleep'],[15,1.225,2,'look',-.4],[3,-.675,2,'chat',.49],[13,-1.225,2,'chat',-.5],
+    [1,1.225,0,'rian'],[2,-.675,0,'chat',-.96],[14,-1.225,0,'look',.99],
+    [11,.675,1,'peek',.52],[12,1.225,1,'look',.63],[5,-.675,1,'phone'],[17,-1.225,1,'chat',-.92],
+    [10,.675,2,'sleep',-.64],[15,1.225,2,'look',.57],[3,-.675,2,'peek',-.6],[13,-1.225,2,'chat',-.56],
+    [4,.675,3,'chat',-.93],[21,1.225,3,'chat',1.02],[9,-.675,3,'look',-.74],[22,-1.225,3,'phone'],
+    [19,.675,4,'peek',.84],[27,1.225,4,'look',.9],[8,-.675,4,'chat',.74],[25,-1.225,4,'chat',-.68],
+    [18,.675,5,'chat',-.72],[29,1.225,5,'look',1],[26,-.675,5,'peek',-.98],[28,-1.225,5,'phone'],
+    [24,.675,6,'chat',.7],[20,-.675,6,'look',-.6],
+    [6,-.2,.52,'snap',-.20,[-1.225,6]],[7,.18,1.42,'call',.12,[1.225,6]],
+    [23,-.20,2.65,'lean',1.36,[-.675,7]],[16,.28,3.48,'stow',-1.57,[.675,7]]
   ];
-  for(const [id,x,z,pose,turn=0] of riders)seats.push({id,x,z,pose,turn});
+  if(new Set(riders.map(r=>r[0])).size!==29)throw Error('3호차 출발 명단을 확인하세요');
+  for(const [id,x,z,pose,turn=0,home] of riders)seats.push({id,x,z,pose,turn,home});
   const pv=new T.Vector3(),pt=new T.Vector3(),aim=new T.Vector3();
   let board=null,clock=0,beat=null,since=0,tunnel=0;
   const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -304,20 +311,29 @@ export function createCoach(engine,chars) {
     since+=dt;clock+=dt;
     const sw=reduced?0:1, jolt=beat==='impact'?Math.min(1,since*2.4):0;
     const drift=sw*sin(clock*.86)*.013, pulse=sw*sin(clock*7)*.0025;
+    const hit=(s)=>Math.exp(-Math.abs(since-s)*9.2);
+    const slam=jolt?hit(.55)+.71*hit(1.32)+.42*hit(2.16)+hit(3.12)+.67*hit(4.51):0;
+    const burst=beat==='impact'?Math.exp(-since*14)+.84*slam:0;
     const night=beat==='palm'||beat==='impact';
-    tunnel=Math.min(night?1:0,tunnel+dt*1.17);
+    tunnel=night?Math.min(1,Math.max(beat==='impact'?1:.78,tunnel+dt*1.33)):0;
     scenery.update(clock,tunnel);
     dew.opacity=T.MathUtils.smoothstep(tunnel,.38,.89);
     handprint.visible=dew.opacity>0;
-    sun.intensity=(1-tunnel)*2.12;fill.intensity=night?.48:.68;
+    sun.intensity=(1-tunnel)*2.12;fill.intensity=(night?.48:.68)+burst*sw*2.9;
     hemi.intensity=(1.73-.76*tunnel)*(jolt>.28?.24:1);
     scene.environmentIntensity=.29-.19*tunnel;
     const ar=engine.camera.aspect, narrow=ar<.93, portrait=ar<.66;
-    const aisle=beat==='ride',title=beat==='title';
+    const portraitShot=beat==='classPic',aisle=beat==='ride'||portraitShot,title=beat==='title';
     if(aisle){
       // 통로로 들어서서 반 전체를 보는 첫 장면
-      pv.set(.06+drift,1.366+pulse,-2.43+sw*.31*(1-Math.exp(-.34*since)));
-      pt.set(.05,1.135,1.48);
+      const push=sw*(1-Math.exp(-.36*since));
+      if(portraitShot){
+        pv.set(-.27+drift,1.58+pulse,-1.49+push*.18);
+        pt.set(.03+.18*push,1.29,.76);
+      }else{
+        pv.set(.035+drift,1.904+pulse,(narrow?-2.27:-1.63)+push*.14);
+        pt.set(.02,1.132,1.02);
+      }
     }else{
       const x=title?.11:narrow?.09:.30;
       pv.set(x+drift,1.165+pulse,title?-.61:-.54);
@@ -326,9 +342,9 @@ export function createCoach(engine,chars) {
       if(beat==='voice')pt.y-=.058;
       if(beat==='palm'){pt.x+=.1;pt.y+=.09;}
     }
-    const fov=aisle?(narrow?78:60):title?(narrow?66:55):portrait?69:narrow?64:51;
+    const fov=aisle?(narrow?74:portraitShot?48:ar>1.87?53:57):title?(narrow?66:55):portrait?69:narrow?64:51;
     camera.fov=fov;camera.aspect=ar;camera.updateProjectionMatrix();
-    const cue={beat:title?'ride':beat,talk:!title&&rian?.talk>0,mood:rian?.mood,look:pv.toArray()};
+    const cue={title,beat:title?'ride':beat,talk:!title&&rian?.talk>0,mood:rian?.mood,look:pv.toArray()};
     board.update(dt,clock,cue);
     const eye=board.eyePos?.(1);
     if(eye&&!aisle){
@@ -339,7 +355,14 @@ export function createCoach(engine,chars) {
     else aim.lerp(pt,1-Math.exp(-dt*5.8));
     camera.position.copy(pv);camera.lookAt(aim);
     camera.rotateZ(sw*(sin(clock*1.54)*.0038+jolt*(.17+sin(clock*45)*.039)));
-    if(jolt){camera.position.y-=sw*jolt*.105;camera.position.x+=sw*jolt*.065;}
+    if(jolt){
+      const slide=jolt*T.MathUtils.smoothstep(since,.57,3.14);
+      camera.position.y-=sw*(jolt*.105+slide*.21+.037*slam);
+      camera.position.x+=sw*(jolt*.065+sin(7*since)*.037*slide);
+      camera.rotateZ(sw*(slide*.33+slam*.089));
+      camera.rotateX(sw*(-.135*slide+.042*slam+sin(33*since)*slide*.011));
+      if(since>.78){fill.intensity*=.13+.42*slam;hemi.intensity*=.36;scene.environmentIntensity=.034;}
+    }
   }
   function dispose(){exit();scenery.dispose();sun.shadow.dispose();for(const a of spent)a.dispose();}
   return {update,exit,dispose,scene,camera,get active(){return !!board;}};

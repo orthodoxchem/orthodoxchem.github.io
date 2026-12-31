@@ -1,0 +1,66 @@
+/* 터널에 남은 신호 */
+#boot,#ui .title{
+ background:#080f1b linear-gradient(90deg,rgba(5,10,19,.58),rgba(5,10,19,.09) 44%,transparent 69%) center / cover;
+ background-image:linear-gradient(90deg,#050a13bc,#050a1333 42%,transparent 69%),linear-gradient(0deg,#070b138c,transparent 30%),url('./tunnel-cover.png');
+ background-repeat:no-repeat;
+}
+#boot{place-content:end start;justify-items:start;padding:7vw;color:#f1e8d6;text-shadow:0 2px 8px #090c13}
+#boot b{font-size:clamp(49px,8vw,133px);line-height:1.15;letter-spacing:-.06em;font-weight:950}
+#bootbar{height:3px;background:#e8cea13d}
+#bootbar i{background:#f5714b}
+#ui .title-in{width:max-content;max-width:100%;gap:clamp(9px,1.48vh,21px);padding:calc(26px + var(--st)) 0 calc(26px + var(--sb)) max(7vw,var(--sl));text-shadow:0 2px 12px #060a10}
+#ui .title-kick{display:flex;align-items:center;gap:10px;font-size:clamp(12px,1vw,17px);letter-spacing:.13em;color:#b9cdd0;line-height:2}
+#ui .title-kick i{display:block;width:7px;height:7px;transform:rotate(45deg);background:#ff7049;box-shadow:0 0 11px #ec4525}
+#ui .title .logo{gap:.112em;font-weight:1000;letter-spacing:-.095em;font-size:clamp(75px,min(9vw,14vh),180px);line-height:1.04;transform:skewX(-6deg);color:#fff3db;-webkit-text-stroke:.017em;text-shadow:0 4px 12px #08101c42}
+#ui .title .logo-b{font-family:Impact,'Arial Black',sans-serif;font-weight:800;font-size:1.06em;color:#fb643a;letter-spacing:.014em;-webkit-text-stroke:0;margin-left:.065em;font-kerning:none}
+#ui .title .title-sub,#ui .title-keys,#ui .logo-scarf{display:none!important}
+#ui .title .title-hook{margin:.4em 0 .77em!important;font-weight:500;font-size:clamp(14px,min(1.38vw,2.35vh),24px);line-height:1.68;letter-spacing:-.026em;opacity:.96;color:#f4ebdc}
+#ui .title .title-go{width:clamp(326px,28.5vw,520px);max-width:86vw;display:grid;grid-template-columns:1fr;gap:8px}
+#ui .title .title-go button:not([hidden]){
+  display:flex!important;align-items:center;justify-content:flex-start;gap:14px;min-height:clamp(48px,7.92vh,77px);width:100%;border-radius:3px;
+  background:linear-gradient(110deg,#192731ed,#1c2a34b0)!important;color:#faefdc!important;
+  padding:8px clamp(16px,1.52vw,28px)!important;border:1px solid #97b0ba5e!important;
+  box-shadow:none;text-align:left;transition:transform .22s,filter .2s;transform:none
+}
+#ui .title .title-go button::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);margin-left:auto;opacity:.85}
+#ui .title .title-go button b{font-size:clamp(17px,1.51vw,25px);font-weight:850;white-space:nowrap;letter-spacing:-.04em}
+#ui .title .title-go button span{font-size:clamp(12px,1.02vw,18px);opacity:.85;font-weight:550;white-space:nowrap;letter-spacing:-.025em}
+#ui .title .btn-cont{order:-1}
+#ui .title .title-go .btn-cont:not([hidden]),#ui .title .title-go:has(.btn-cont[hidden]) .btn-start{background:linear-gradient(105deg,#ff7247,#f3522e)!important;color:#1b1414!important;border-color:#ffa275!important;text-shadow:none}
+#ui .title .title-go .btn-cont[hidden]{display:none!important}
+#ui .title .title-go button:is(:hover,:focus-visible){filter:brightness(1.16);transform:translateX(4px);outline:1px solid #fffad999;outline-offset:2px}
+#ui .title .title-row{margin:0!important;align-items:center;gap:16px}
+#ui .title .title-row .pill{padding:3px 0 !important;color:#f4ebda!important;font-size:clamp(13px,1vw,17px);background:none!important;box-shadow:none;border-radius:2px;min-height:34px;gap:6px;text-shadow:0 1px 6px black}
+#ui .title .title-row .pill:hover{color:#ff916b!important}
+#ui .title .title-row .notes-count{display:none}
+#ui .title .set-slot{gap:18px;border-top:1px solid #b7c9d12e;padding-top:9px}
+#ui .title .seg{background:#0a131dad;border:1px solid #eee2;border-radius:4px}
+#ui .title .seg button{border-radius:2px}
+#ui .title .seg .on{color:#0c1a21!important;background:#e8e2d4!important}
+#ui .mv .mv-view{margin-right:5px;white-space:pre;display:flex;font-size:13px;color:#e0efed}
+#ui .mv{display:flex;align-items:center;flex-direction:row-reverse}
+#ui .mv .mv-open{white-space:nowrap}
+@media(max-width:760px){
+ #ui .mv{flex-direction:column-reverse;gap:3px;align-items:flex-end}
+ #ui .mv .mv-view{padding:4px 8px;font-size:12px;min-height:30px;margin:0;border-radius:20px}
+ #ui .mv .mv-keys{bottom:84px}
+}
+@media(max-aspect-ratio:10/11) {
+ #boot,#ui .title{background-size:cover,cover,auto 68%;background-position:center,center,81% top;background-image:linear-gradient(0deg,#060d18 32%,#060d18ec 42%,#060d1875 57%,transparent 76%),linear-gradient(90deg,#050c193d,transparent),url('./tunnel-cover.png')}
+ #ui .title-in{justify-content:flex-end;width:100%;padding:calc(23vh + var(--st)) 6.5vw calc(18px + var(--sb));gap:9px}
+ #ui .title .title-go{width:100%;max-width:440px}
+ #ui .title .title-go button:not([hidden]){min-height:clamp(41px,6.2vh,65px)}
+ #ui .title .logo{font-size:clamp(58px,9vh,105px)}
+ #ui .title .title-hook{margin:0 0 4px!important;font-size:clamp(13px,1.85vh,18px)}
+ #ui .title-kick{display:none}
+}
+@media(max-height:560px) and (orientation:landscape){
+ #ui .title-in{padding:12px 0 12px 5vw;gap:5px}
+ #ui .title .logo{font-size:clamp(38px,13vh,69px)}
+ #ui .title .title-kick,#ui .title .title-hook{display:none}
+ #ui .title .title-go{width:min(305px,45vw);gap:4px}
+ #ui .title .title-go button:not([hidden]){min-height:39px;padding:5px 12px!important}
+ #ui .title .title-row{gap:12px}
+ #ui .title .set-slot{padding-top:2px}
+}
+@media(prefers-reduced-motion:reduce){#ui .title .title-go button{transition:none}}

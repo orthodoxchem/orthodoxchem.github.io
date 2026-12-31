@@ -59,8 +59,8 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
   const code = id => items.indexOf(id);
   const questions = G.QUIZ;
   let seq=0, lastFrame=0, frameClock=0, inputClock=0, fullClock=0, finalFrames=0, quizId=0;
-  let pending=null, lastPicks='', lastGround='', lastFeed=-1, idle=0, sentJump=false;
-  const batch=[], seenEvents=new WeakSet();
+  let pending=null, lastPicks='', lastGround='', lastFeed=-1, idle=0, sentJump=false, sentStance='stand', sentLowMove=false;
+  const batch=[], seenEvents=new WeakSet(), throwHistory=[];
   const refs = new WeakMap();
   let nextRef = 1;
   function ref(object) {
@@ -181,6 +181,12 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
       boxes:sim.boxes.map(b=>b.open?-1:round(b.lock||0)),
       sit:sim.sit?{id:sim.sit.id,cx:sim.sit.cx,t:sim.sit.t,dur:sim.sit.dur}:null,
       rocks:sim.rocks.map(r=>[ref(r),r.x,r.y,r.fall,r.stone])};
+    // 원본 events는 그대로 둔다. 바로 전 두 화면의 투척 표시만 선택 필드에 싣는다.
+    // seq는 방장 입력과도 공유하므로 번호 차이 대신 실제 전송한 화면 수를 센다.
+    if(throwHistory[0]||throwHistory[1])msg.recentThrows=throwHistory.filter(Boolean);
+    const thrown=msg.events.filter(v=>Array.isArray(v)&&v[0]===2);
+    throwHistory.push(thrown.length?[msg.seq,thrown]:null);
+    if(throwHistory.length>2)throwHistory.shift();
     const picks=sim.picks.map(p=>[ref(p),round(p.x),round(p.y),p.k==='item'?code(p.id):-1-stones.indexOf(p.id),p.n||0]);
     const pk=JSON.stringify(picks);
     if (full || pk!==lastPicks) { msg.picks=picks; lastPicks=pk; }
@@ -227,6 +233,7 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
           !row[0].every(Number.isFinite) || !Array.isArray(row[5]) || row[5].length!==6 || typeof row[1]!=='boolean' ||
           !validMotion(row[7])) return false;
     }
+    let receivedThrough=lastFrame;
     lastFrame=m.seq;
     idle=0; sim.time=m.time; sim.dark=m.dark; sim.zone={...m.zone}; sim.sit=m.sit;
     sim.over=m.over; sim.winner=m.over ? bySeat[m.winner] : null;
@@ -249,6 +256,18 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
       for(let n=0;n<row.length;n+=2) arr[row[n]]=key==='na' ? bySeat[row[n+1]].id : row[n+1]/10;
     });
     if (m.feed) sim.feed=m.feed.map(([k,v,c,t])=>({k,v,c,t,mine:k===sim.me.name||v===sim.me.name}));
+    // 이미 받은 원본과 이미 복구한 화면은 건너뛴다. 피해, 투사체, 소지품은 현재 판정만 쓴다.
+    if(Array.isArray(m.recentThrows)&&m.recentThrows.length<=2)for(const frame of m.recentThrows){
+      if(!Array.isArray(frame))continue;
+      const [id,rows]=frame;
+      if(!Number.isSafeInteger(id)||id<=receivedThrough||id>=m.seq||!Array.isArray(rows)||rows.length>count)continue;
+      receivedThrough=id;
+      for(const raw of rows){
+        if(!Array.isArray(raw)||raw[0]!==2||!index(raw[1],count)||!items.includes(raw[2])||
+            !Number.isFinite(raw[3])||!Number.isFinite(raw[4]))continue;
+        sim.ev.push({...eventData(raw),e:bySeat[raw[1]]});
+      }
+    }
     for(const raw of m.events) {
       const ev=eventData(raw);
       if (!ev?.k) continue;
@@ -277,14 +296,21 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
     if (!host) {
       if (sim.over) return;
       inputClock-=dt;
-      if (sim.me.alive && (inputClock<=1e-8 || inp.atk || inp.pow || (inp.jump===true)!==sentJump || inp.gesture || index(inp.use,6) || pending)) {
+      // 앉기 전환과 걷기·정지 경계는 다음 정기 전송을 기다리지 않는다.
+      const stance=G.Sim.stances.includes(inp.stance)?inp.stance:'stand';
+      const lowMove=stance==='sit'&&!!(inp.mx||inp.my);
+      if (sim.me.alive && (inputClock<=1e-8 || inp.atk || inp.pow || (inp.jump===true)!==sentJump || stance!==sentStance || lowMove!==sentLowMove || inp.gesture || index(inp.use,6) || pending)) {
+        sentStance=stance;sentLowMove=lowMove;
         sentJump=inp.jump===true;
         send(0,makeInput(inp,pending)); pending=null; inputClock=.05;
       }
       // 다음 좌표가 오기 전까지 이미 확인받은 움직임만 짧게 이어 간다.
       idle+=dt;
       if (lastFrame && idle<=.11) for (const e of bySeat) if (e.alive) {
-        sim.shift(e,e.vx*dt,e.vy*dt);G.Sim.advanceMotion(e,dt);
+        const x=e.x,y=e.y;
+        sim.shift(e,e.vx*dt,e.vy*dt);
+        if(e.stance==='sit')e.walk+=Math.hypot(e.x-x,e.y-y);
+        G.Sim.advanceMotion(e,dt);
       }
       return;
     }
