@@ -34,7 +34,8 @@ function eventData(v) {
     case 4: return {k:'zap',x:v[1],y:v[2]};
   }
 }
-const controls = () => ({ mx:0, my:0, ax:0, ay:0, aimed:false, atk:false, pow:false, use:-1 });
+const controls = () => ({ mx:0, my:0, ax:0, ay:0, aimed:false, atk:false, pow:false, use:-1,
+  stance:'stand',sprint:false,jump:false,gesture:'' });
 
 export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }) {
   if (!Array.isArray(players) || players.length < 2 || players.length > 30) throw new RangeError('배틀은 2~30명이 필요해.');
@@ -53,12 +54,12 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
   [sim.ents[0], sim.ents[seat]] = [sim.ents[seat], sim.ents[0]];
   sim.seatOrder = sim.ents.map((e, i) => { e.id=i; e.me=i===0; return e.seat; });
   sim.me = sim.ents[0];
-  const actors = bySeat.map(() => ({ seq:0, last:-1, control:controls(), action:null, quiz:null, nextAt:0 }));
+  const actors = bySeat.map(() => ({ seq:0, last:-1, control:controls(), action:null, quiz:null, nextAt:0,jumpHeld:false }));
   const items = Object.keys(G.ITEMS), stones = Object.keys(G.STONES);
   const code = id => items.indexOf(id);
   const questions = G.QUIZ;
   let seq=0, lastFrame=0, frameClock=0, inputClock=0, fullClock=0, finalFrames=0, quizId=0;
-  let pending=null, lastPicks='', lastGround='', lastFeed=-1, idle=0;
+  let pending=null, lastPicks='', lastGround='', lastFeed=-1, idle=0, sentJump=false;
   const batch=[], seenEvents=new WeakSet();
   const refs = new WeakMap();
   let nextRef = 1;
@@ -73,14 +74,20 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
     const aimed = inp.aimed === true && Number.isFinite(inp.ax) && Number.isFinite(inp.ay);
     return { type:'input', seed, seq:++seq, mx:unit(inp.mx), my:unit(inp.my),
       dx:aimed ? round(clamp(inp.ax-sim.me.x,-6.5,6.5)) : 0, dy:aimed ? round(clamp(inp.ay-sim.me.y,-6.5,6.5)) : 0,
-      atk:inp.atk===true, pow:inp.pow===true, use:index(inp.use,6)?inp.use:-1, action };
+      atk:inp.atk===true, pow:inp.pow===true, use:index(inp.use,6)?inp.use:-1, action,
+      stance:G.Sim.stances.includes(inp.stance)?inp.stance:'stand',sprint:inp.sprint===true,
+      jump:inp.jump===true,gesture:G.Sim.validGesture(inp.gesture)?inp.gesture:'' };
   }
   function accept(id,m) {
     if (!index(id,count) || sim.over || !bySeat[id].alive || m.type !== 'input') return false;
     const a=actors[id];
     if (!Number.isSafeInteger(m.seq) || m.seq<=a.seq || ![m.mx,m.my,m.dx,m.dy].every(Number.isFinite) ||
         Math.abs(m.mx)>1 || Math.abs(m.my)>1 || Math.abs(m.dx)>6.5 || Math.abs(m.dy)>6.5 ||
-        !(m.use===-1 || index(m.use,6)) || typeof m.atk!=='boolean' || typeof m.pow!=='boolean') return false;
+        !(m.use===-1 || index(m.use,6)) || typeof m.atk!=='boolean' || typeof m.pow!=='boolean' ||
+        (m.stance!==undefined&&!G.Sim.stances.includes(m.stance)) ||
+        (m.sprint!==undefined&&typeof m.sprint!=='boolean') || (m.jump!==undefined&&typeof m.jump!=='boolean') ||
+        (m.gesture!==undefined&&!G.Sim.validGesture(m.gesture)) ||
+        m.jumpH!==undefined||m.jumpV!==undefined||m.landT!==undefined||m.gestureT!==undefined) return false;
     const action=m.action;
     if (action != null) {
       if (!Array.isArray(action) || !(
@@ -94,6 +101,11 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
     const c=a.control, d=Math.max(1,Math.hypot(m.dx,m.dy)/6.5);
     c.mx=m.mx; c.my=m.my; c.dx=m.dx/d; c.dy=m.dy/d;
     c.atk ||= m.atk; c.pow ||= m.pow;
+    c.stance=m.stance??'stand';c.sprint=m.sprint===true;
+    // 다음 네트워크 입력이 먼저 와도 방장이 아직 처리하지 않은 단발 동작은 지우지 않는다.
+    if(m.jump===true&&!a.jumpHeld)c.jump=true;
+    a.jumpHeld=m.jump===true;
+    if(m.gesture&&!c.gesture)c.gesture=m.gesture;
     if (m.use!==-1) c.use=m.use;
     return true;
   }
@@ -124,9 +136,13 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
       }
     }
     e.quiz=!!a.quiz;
-    if (!e.alive || a.quiz || sim.time-a.last>.35) return controls();
+    if (!e.alive || a.quiz || sim.time-a.last>.35) {
+      e.jumpQueued=a.jumpHeld=false;
+      return controls();
+    }
     const c=a.control;
-    return {mx:c.mx,my:c.my,ax:e.x+c.dx,ay:e.y+c.dy,aimed:!!(c.dx||c.dy),atk:c.atk,pow:c.pow,use:c.use};
+    return {mx:c.mx,my:c.my,ax:e.x+c.dx,ay:e.y+c.dy,aimed:!!(c.dx||c.dy),atk:c.atk,pow:c.pow,use:c.use,
+      stance:c.stance,sprint:c.sprint,jump:c.jump,gesture:c.gesture};
   }
   function collect() {
     // 메인 루프는 sim.ev를 한 프레임에 한 번 비운다. 원격 참가자 개인 알림은 방장 UI에 노출하지 않는다.
@@ -159,7 +175,8 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
     const msg={type:'snapshot',seed,seq:++seq,time:round(sim.time),over:sim.over,winner:sim.winner?.seat??-1,
       zone:{...sim.zone},dark:round(sim.dark),events:packEffects(batch.splice(0)),
       people:bySeat.map(e=>[columns.map(k=>round(e[k]||0)),e.alive,stones.indexOf(e.stone),e.killer?.seat??-1,e.cause||'',
-        e.inv.map(p=>p ? (code(p.id)+1)*16+p.n : 0),actors[e.seat].quiz]),
+        e.inv.map(p=>p ? (code(p.id)+1)*16+p.n : 0),actors[e.seat].quiz,
+        [e.stance,e.sprint,round(e.jumpH),round(e.jumpV),round(e.landT),e.gesture,round(e.gestureT)]]),
       proj:sim.proj.map(p=>[ref(p),p.id,round(p.x),round(p.y),round(p.t),p.src.seat,p.sx,p.sy,p.dur,p.vx,p.vy,p.fly]),
       boxes:sim.boxes.map(b=>b.open?-1:round(b.lock||0)),
       sit:sim.sit?{id:sim.sit.id,cx:sim.sit.cx,t:sim.sit.t,dur:sim.sit.dur}:null,
@@ -192,6 +209,13 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
       list.push(object);
     }
   }
+  function validMotion(state){
+    if(!Array.isArray(state)||state.length!==7)return false;
+    const [stance,sprint,h,v,land,gesture,remaining]=state;
+    return G.Sim.stances.includes(stance)&&typeof sprint==='boolean'&&G.Sim.validGesture(gesture)&&
+      [h,v,land,remaining].every(Number.isFinite)&&h>=0&&h<=.43&&Math.abs(v)<=2.9&&land>=0&&land<=.22&&
+      remaining>=0&&remaining<=(G.Sim.gestureSeconds[gesture]||0);
+  }
   function apply(m) {
     if (m.type!=='snapshot' || !Number.isSafeInteger(m.seq) || m.seq<=lastFrame || !Number.isFinite(m.time) ||
         typeof m.over !=='boolean' || (sim.over && !m.over) || (m.over && !index(m.winner,count)) ||
@@ -200,17 +224,19 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
         !Array.isArray(m.boxes) || m.boxes.length!==sim.boxes.length) return false;
     for(const row of m.people) {
       if (!Array.isArray(row) || !Array.isArray(row[0]) || row[0].length!==columns.length ||
-          !row[0].every(Number.isFinite) || !Array.isArray(row[5]) || row[5].length!==6 || typeof row[1]!=='boolean') return false;
+          !row[0].every(Number.isFinite) || !Array.isArray(row[5]) || row[5].length!==6 || typeof row[1]!=='boolean' ||
+          !validMotion(row[7])) return false;
     }
     lastFrame=m.seq;
     idle=0; sim.time=m.time; sim.dark=m.dark; sim.zone={...m.zone}; sim.sit=m.sit;
     sim.over=m.over; sim.winner=m.over ? bySeat[m.winner] : null;
-    m.people.forEach(([values,alive,stone,killer,cause,bag,quiz],i)=>{
+    m.people.forEach(([values,alive,stone,killer,cause,bag,quiz,motion],i)=>{
       const e=bySeat[i];
       columns.forEach((key,n)=>{e[key]=values[n];});
       e.alive=alive; e.stone=stones[stone]||null; e.killer=bySeat[killer]||null; e.cause=cause;
       e.inv=bag.map(v=>v?{id:items[(v>>4)-1],n:v%16}:null);
       e.quiz=!!quiz;
+      [e.stance,e.sprint,e.jumpH,e.jumpV,e.landT,e.gesture,e.gestureT]=motion;
       if (i===seat) sim.prompt=quiz;
     });
     m.boxes.forEach((v,i)=>{sim.boxes[i].open=v===-1; sim.boxes[i].lock=v<0?0:v;});
@@ -251,12 +277,15 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
     if (!host) {
       if (sim.over) return;
       inputClock-=dt;
-      if (sim.me.alive && (inputClock<=1e-8 || inp.atk || inp.pow || index(inp.use,6) || pending)) {
+      if (sim.me.alive && (inputClock<=1e-8 || inp.atk || inp.pow || (inp.jump===true)!==sentJump || inp.gesture || index(inp.use,6) || pending)) {
+        sentJump=inp.jump===true;
         send(0,makeInput(inp,pending)); pending=null; inputClock=.05;
       }
-      // 다음 좌표가 오기 전까지 아주 짧게 이동만 보간한다. 충돌 피해나 획득은 예측하지 않는다.
+      // 다음 좌표가 오기 전까지 이미 확인받은 움직임만 짧게 이어 간다.
       idle+=dt;
-      if (lastFrame && idle<=.11) for (const e of bySeat) if (e.alive) sim.shift(e,e.vx*dt,e.vy*dt);
+      if (lastFrame && idle<=.11) for (const e of bySeat) if (e.alive) {
+        sim.shift(e,e.vx*dt,e.vy*dt);G.Sim.advanceMotion(e,dt);
+      }
       return;
     }
     frameClock-=dt; fullClock-=dt;
@@ -266,7 +295,10 @@ export function createMatch({ G, mapSeed = 30, seed, players, seat, host, send }
       for (let time=dt; time>1e-9 && !sim.over;) {
         const d=Math.min(time,1/30), inputs=actors.map((a,i)=>command(bySeat[i],a));
         sim.step(d,inputs);
-        for (const a of actors) { a.control.atk=a.control.pow=false; a.control.use=-1; }
+        for (const a of actors) {
+          a.control.atk=a.control.pow=a.control.jump=false;
+          a.control.use=-1;a.control.gesture='';
+        }
         time-=d;
       }
       sim.prompt=actors[0].quiz;

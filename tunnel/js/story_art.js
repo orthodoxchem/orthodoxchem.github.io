@@ -30,9 +30,10 @@ export function createFieldArt(engine,sim,view) {
     for(const o of parent.children){o.geometry?.dispose();o.material?.dispose();}
     parent.clear();
   }
-  function clear() { empty(props); updateProp=nil; graphic=null;card.hidden=true; }
+  let gateState=null;
+  function clear() { empty(props); updateProp=nil; graphic=null;gateState=null;card.hidden=true; }
   function set(kind,x,z) {
-    empty(props); updateProp=nil;
+    empty(props); updateProp=nil;gateState=null;
     props.position.set(x,floor(x,z)+.018,z);
     if(kind==='glass'){
       box(.035,1.52,2.35,0x9cdadd,0,.76,0,true,.17);
@@ -73,12 +74,39 @@ export function createFieldArt(engine,sim,view) {
       for(const y of [.24,.96]) box(1.2,.075,.8,steel,0,y,0);
       box(.62,.44,.54,0xb48860,-.18,.5,0);
       box(.72,.23,.61,0x654263,.15,1.12,0);
-      const ball=orb(.17,0xe18137,-1,.17,.6);
-      const bottle=mesh(props,new T.CylinderGeometry(.09,.09,.36,10),0xadd9e8,.55,.1,-.59);
+      // 객차 끝문이 원점이다. 카트가 움직여도 유리와 걸쇠의 위치는 바뀌지 않는다.
+      const trolley=props.children.map(o=>[o,o.position.x,o.position.z]);
+      const state=gateState={slot:0,open:0,tag:0,aside:0,roll:0};
+      const leafStart=props.children.length;
+      const trim=0x446271;
+      for(const edge of [-1,1])box(.08,2.78,.053,trim,-.062,1.39,edge*.464);
+      box(.065,.93,.91,trim,-.062,.465,0);
+      box(.065,.063,.91,steel,-.062,1.405,0);
+      box(.065,.069,.91,trim,-.062,2.74,0);
+      box(.022,1.27,.88,0xaadae4,-.062,2.08,0,true,.094);
+      const low=box(.024,.43,.87,0xaad8d8,-.062,1.15,0,true,.26);
+      const latch=box(.082,.08,.18,0xf7b34e,-.116,1.28,-.24);
+      const rim=box(.062,.045,.85,steel,-.079,.948,0);
+      const leaf=props.children.slice(leafStart).map(o=>[o,o.position.z]);
+      const tag=box(.019,.215,.246,0xffe7a2,-.26,1.052,-.168,true);
+      const ribbon=box(.18,.042,.065,0xdd5360,-.176,1.156,-.168);
+      const ball=orb(.17,0xe18137,-.56,.17,.32);
+      const bottle=mesh(props,new T.CylinderGeometry(.09,.09,.36,10),0xadd9e8,1.42,.1,-.59);
       bottle.rotation.x=Math.PI/2;
       updateProp=()=>{
         const v=graphic?.kind==='slope'?graphic.value:0;
-        props.position.x=x-v*.38; ball.position.x=-1-v*.95; bottle.position.x=.55-v*.68;
+        const {open,slot,aside,roll}=state;
+        for(const [o,ox,oz] of trolley){
+          o.position.x=ox+1.92-roll*(1-open)*1.13;
+          o.position.z=oz-aside*.82;
+        }
+        for(const [o,oz] of leaf){o.visible=open<.99;o.position.z=oz+open*.985;}
+        low.position.y=1.15-slot*.47;rim.position.y=.948-slot*.47;latch.position.y=1.28-slot*.47;
+        tag.visible=ribbon.visible=state.tag>.01;
+        tag.position.x=-.09-.185*state.tag;tag.scale.y=ribbon.scale.x=state.tag;
+        tag.rotation.x=-.14+.05*Math.sin(clock*2.6);
+        ball.visible=bottle.visible=graphic?.kind==='slope';
+        ball.position.x=-.56-v*.95; bottle.position.x=1.42-v*.68;
         ball.position.y=.17+(graphic?.shot?Math.sin(v*Math.PI)*1.55:0);
       };
     } else if(kind==='pump'){
@@ -141,6 +169,7 @@ export function createFieldArt(engine,sim,view) {
   }
   return {
     route:guide,hideRoute(){route.visible=false;},set,clear,
+    gate(values){if(gateState)Object.assign(gateState,values);},
     read(kind,data={}){graphic=kind?{kind,...data}:null;card.hidden=!graphic;if(graphic) paint(ctx,graphic);},
     update(dt){clock+=dt; updateProp();},
     dispose(){clear();empty(route);engine.scene.remove(all);card.remove();}

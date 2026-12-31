@@ -37,6 +37,7 @@ export function createStory(env) {
     const relayed = mood==='잔향'||mood==='수신 확인'||mood==='다시 듣기';
     S.focus = !S.ending && !relayed && id > 0 && dist(me,actor) < 7 ? actor : null;
     if(relayed)mood=undefined;
+    S.speaker=id;
     if (actor) { actor.talk = clamp(text.length*.07, .65, 3.8); if (mood !== undefined) actor.mood = mood; }
     U('line',name,text,{mood,wait:true}); ev('line',{who:name,text});
     let elapsed = 0;
@@ -49,7 +50,7 @@ export function createStory(env) {
         else if (elapsed > .08) break;
       }
     } while (true);
-    U('line',null); S.focus = null; S.lock = false; hud.talk = false;
+    U('line',null); S.speaker=-1; S.focus = null; S.lock = false; hud.talk = false;
   }
   function* lines(...rows) {
     for (const row of rows) {
@@ -187,7 +188,7 @@ export function createStory(env) {
     return {x:p[0],y:p[1],h:p[2]??1};
   }
   function* visit(p,label,options={}) {
-    const g={...target(p),id:++visitId,label,act:options.act||'interact',r:options.r??1.7,accept:options.accept};
+    const g={...target(p),id:++visitId,label,act:options.act||'interact',r:options.r??1.7,face:options.face,accept:options.accept};
     if(sim.block(g.x,g.y)&&!g.ent) {
       const q=sim.near(g.x|0,g.y|0); g.x=q.x; g.y=q.y;
     }
@@ -212,7 +213,7 @@ export function createStory(env) {
   function* dial(kind, label, from, target, tolerance, onMove, fail, extra={}) {
     const origin=[me.x,me.y], home=view.yaw, old=hud.quest.text;
     let value=from, fine=false, attempts=0, idle=0;
-    S.dial={kind, value,target,tolerance}; S.used=false;
+    S.dial={kind, value,target,tolerance}; S.nudge=0; S.used=false;
     const g={x:me.x,y:me.y,h:1,id:++visitId,label,act:'dial',r:2};
     S.goal=g; S.lock=false;
     while(true){
@@ -224,16 +225,17 @@ export function createStory(env) {
         U('toast','장비 조절','A·D 또는 왼쪽 스틱으로 움직여. R로 미세 조절, E로 확정.',4);
         idle=0;
       }
-      value=clamp(value+(fine?.22:.68)*(dir*S.dt+(view.yaw-home)*1.4),0,1);
-      shift(me,...origin,home); view.yaw=home;
+      value=clamp(value+S.nudge+(fine?.22:.68)*(dir*S.dt+(view.yaw-home)*1.4),0,1);
+      S.nudge=0; shift(me,...origin,home); view.yaw=home;
       if(S.toggle){ fine=!fine; S.toggle=false; }
       S.dial.value=value; S.dial.fine=fine;
       onMove(value,attempts);
-      g.label=label+(fine?' · 미세':' · 고정');
-      hud.quest.text=extra.guide || '좌우 이동 또는 화면을 끌어 조절 · R 미세 조절 · E 고정';
+      g.label=label+(fine?' · 미세':'')+' 고정';
+      hud.quest.text=extra.guide || 'A·D 또는 드래그로 조절 · ← → 한 칸씩 · R 미세 조절 · E 고정';
       if(S.used){
         S.used=false;
-        if(Math.abs(value-target)<=tolerance || (hud.hintN>=3&&attempts>=1)){
+        const aligned=kind==='surface'?Math.round(value*15)>=12:kind==='pumpA'||kind==='pumpB'?Math.round(value*25)===Math.round(target*25):Math.abs(value-target)<=tolerance;
+        if(aligned || (hud.hintN>=3&&attempts>=1)){
           value=target; onMove(value,attempts); break;
         }
         attempts++; S.dial.attempts=attempts;
@@ -285,7 +287,7 @@ export function createStory(env) {
     Object.keys(F).forEach(k=>delete F[k]); Object.assign(F,initial(),save?.flags||{});
     Object.assign(F,{aff:save?.aff??F.aff,time:save?.time??F.time,hints:save?.hints??F.hints});
     for (const k in S) delete S[k];
-    Object.assign(S,{A:getAnchors(s),flags:F,lock:false,dt:0,eye:0,goal:null,focus:null,hintsUsed:F.hints});
+    Object.assign(S,{A:getAnchors(s),flags:F,lock:false,waveCd:0,dt:0,eye:0,goal:null,focus:null,hintsUsed:F.hints});
     Object.assign(hud,{chapter:'1부. 나 아직 안 탔어',quest:null,steps:[],aff:F.aff,air:null,timer:null,
       saved:F.saved,total:28,talk:false,palReady:false,palCd:0,hintN:0,hintMax:0,hot:null,panel:null,bag:save?.bag?.map(o=>({...o}))||[]});
     sim.downed=null; sim.haz.fill(0); sim.zone.L=0; sim.zone.R=G.W; sim.zone.phase='story';
@@ -296,6 +298,28 @@ export function createStory(env) {
     clearDialog(); U('fade',0,.4);
     art=createFieldArt(engine,sim,view); live=true;
     seq=run(from);
+  }
+  // 가까이서 나를 볼 수 있는 한 사람만 답한다.
+  function greeting(dt) {
+    S.waveCd=Math.max(0,(S.waveCd||0)-dt);
+    if(S.waveCd||S.lock||S.ride||hud.talk||!S.goal||me.gesture!=='wave'||me.gestureT<1.18)return;
+    const fx=Math.cos(view.yaw),fy=Math.sin(view.yaw);
+    let other=null,score=6;
+    for(const e of sim.ents){
+      if(e===me||!e.alive||e.down||e.foe||e.stun>0||e.pose==='hold'||e.pose==='crouch'||e.talk>0)continue;
+      const dx=e.x-me.x,dy=e.y-me.y,d=Math.hypot(dx,dy),dot=(dx*fx+dy*fy)/(d||1);
+      if(d>5||dot<.72||!sim.los(me.x,me.y,e.x,e.y))continue;
+      const weight=d+5*(1-dot);
+      if(weight<score){other=e;score=weight;}
+    }
+    if(!other)return;
+    S.waveCd=4;sim.gesture(other,'wave');
+    const response={
+      홍리안:'응. 이번엔 봤어.',류시온:'여기. 나도 보여?',고은채:'응, 뒤쪽도 확인했어.',
+      김하람:'이번엔 안 잘렸어. 다 봤어.',차민서:'나 여기 있어. 너도 잘 보여.',
+      백건우:'나 양손 다 비었어. 뭐 들 거 있어?',권도윤:'응, 기다릴게.'
+    };
+    U('toast',other.name,response[other.name]||'여기 있어, 겨울아.',1.8);
   }
   function update(dt,ctx) {
     if(!live) return;
@@ -311,10 +335,12 @@ export function createStory(env) {
       const d=dist(me,g), near=d<=g.r;
       const visible=art.route(g,dt,near);
       hud.hot={x:visible.x,z:visible.y,y:engine.heightAt(visible.x,visible.y)+m(visible.h??.4),
-        near,key:g.act==='pal'?'R':g.act==='float'&&!sim.floating(me)?'Space':'E',
+        near,guided:g.act!=='dial',key:g.act==='pal'?'R':g.act==='float'&&!sim.floating(me)?'Space':'E',
         label:near?g.label:(visible.turn||'')+g.label+' · '+Math.ceil(d*.75)+'m',id:g.id};
     } else { hud.hot=null; art.hideRoute(); }
+    greeting(dt);
     art.update(dt);
+    hud.instrument=!!S.dial;
     hud.palReady=pal.stone==='cold'||S.remote; hud.palCd=0;
     hud.aff=F.aff; hud.saved=F.saved; hud.remote=!!S.remote; S.hintsUsed=F.hints;
     ctx.story=hud;

@@ -98,6 +98,20 @@ export async function buildRooms(engine, sim, env) {
   }
   flush('collapse');
 
+  // 대기 구역의 얇은 접이식 단열 방석. 배수구와 주 통로는 비워 두고 접지 높이도 함께 맞춘다.
+  const pads=sim.smap?[[74.42,21.48],[75.65,21.48],[74.42,20.5],[75.65,20.5]]:[];
+  const padHeight=.019;
+  for(const [i,[x,z]] of pads.entries()){
+    B.hex(0x203f48);B.cbox('soft',x,.008,z,1.08,.016,.856);
+    B.hex(i%3?0x598986:0x52847e);
+    B.quad('soft',[x-.514,padHeight,z-.401],[0,0,.802],[1.028,0,0]);
+    B.hex(0x355f60);
+    for(const dx of [-.254,0,.254])B.quad('soft',[x+dx-.006,padHeight+.001,z-.401],[0,0,.802],[.012,0,0]);
+    B.hex(0xe1b869);
+    B.quad('soft',[x+.387,padHeight+.001,z+.296],[0,0,.064],[.106,0,0]);
+  }
+  if(pads.length)flush('emergency_pads');
+
   // ── 환기 수직구와 사다리 ──
   { const v = A.ladder, top = m(8.6), lz = v.z + .2; B.tint(.95); for (const s of [-.3, .3]) B.tube('steel', [v.x + s, 0, lz], [v.x + s, top, lz], .038, 8); for (let y = .35; y < top; y += .4) B.tube('steel', [v.x - .3, y, lz], [v.x + .3, y, lz], .024, 6);
     for (let q = 0; q < 6; q++) { B.tint(.8); B.geo('steel', new THREE.TorusGeometry(.62, .022, 5, 18, Math.PI * 1.25), xf(v.x, m(2.6) + q * .95, lz - .28, Math.PI / 2, 0, -Math.PI * .125 + Math.PI)); }
@@ -109,7 +123,11 @@ export async function buildRooms(engine, sim, env) {
 
   let on = true, lv = 1, open = false, hv = 0, spin = 0;
   return {
-    meshes, lamps, heightAt: (x, z) => (z >= 2 && z < 8 ? 0 : null),
+    meshes, lamps, heightAt: (x, z) => {
+      if(z>=2&&z<8)return 0;
+      if(x>73.8&&x<76.25&&z>20&&z<22&&pads.some(([u,v])=>Math.abs(x-u)<=.54&&Math.abs(z-v)<=.428))return padHeight;
+      return null;
+    },
     setBreaker(v) { on = !!v; }, setHatch(v) { open = !!v; }, reset() { on = true; open = false; },
     update(dt, ctx) {
       const t = on ? 1 : 0; lv += (t - lv) * Math.min(1, dt * 12); if (lever) lever.rotation.x = (1 - lv) * 2.5 + .12; hv += ((open ? 1 : 0) - hv) * Math.min(1, dt * 3); if (hatch) hatch.rotation.z = hv * 1.6;

@@ -2,6 +2,8 @@
 // 규격: SPEC.md §5.  createChars(engine, sim, { onProgress }) → { update, onEvent, headPos, handPos, setQuality, reset, dispose }
 // 좌표: 월드 X = sim x, 월드 Z = sim y. 모델은 미터 단위 + (+Z 정면) → 루트 스케일 M, rotation.y = π/2 − dir.
 import { THREE } from './lib.js';
+import { dressStudent } from './outfits.js';
+import { createMotion } from './motion.js';
 import { M, m, EYE, clamp, lerp, smooth } from './const.js';
 import { loadModel, instantiate, prepareLook, setOutlines, shrinkModel } from './vrmrig.js';
 import { loadClips, newPose, sampleClip, poseMix, addClip, postMul, rotX, rotY, rotZ, aimBone, setWorldRot, BI, PARENT } from './charanim.js';
@@ -86,6 +88,7 @@ function glowTexture() {
 async function pool(items, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) await fn(items[i++]); })); }
 
 export async function createChars(engine, sim, opts = {}) {
+  const motion=createMotion(P,jointPos,ikArm,handQuat,curl);
   const onProgress = opts.onProgress || (() => { });
   let S = sim;
   onProgress(0, '2학년 3반 명단을 읽는 중');
@@ -128,9 +131,9 @@ export async function createChars(engine, sim, opts = {}) {
   const matPhone = new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: 0.35, metalness: 0.4 });
   const matLed = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   const matGlow = new THREE.SpriteMaterial({ map: glowTex, color: 0xdfe8ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: true });
-  const geoRim = new THREE.TorusGeometry(0.0255, 0.0019, 5, 18), geoBar = new THREE.BoxGeometry(1, 1, 1);
+  const geoBar = new THREE.BoxGeometry(1, 1, 1);
   const geoPhone = new THREE.BoxGeometry(0.066, 0.008, 0.138), geoLed = new THREE.CircleGeometry(0.006, 10).rotateX(-Math.PI / 2);
-  const disposables = [glowTex, matFrame, matPhone, matLed, matGlow, geoRim, geoBar, geoPhone, geoLed];
+  const disposables = [glowTex, matFrame, matPhone, matLed, matGlow, geoBar, geoPhone, geoLed];
 
   /** 본에 붙는, 정규화 축(루트와 나란한 축)으로 정렬된 그룹 */
   function attach(inst, bone) {
@@ -139,19 +142,6 @@ export async function createChars(engine, sim, opts = {}) {
   }
   const still = o => { o.matrixAutoUpdate = false; o.updateMatrix(); return o; };
 
-  function addGlasses(c) {
-    const md = c.model, g = attach(c.inst, 'head'); if (!g) return;
-    const hx = md.restPos[BI.head * 3], hy = md.restPos[BI.head * 3 + 1], hz = md.restPos[BI.head * 3 + 2];
-    const hasEye = md.boneIdx[BI.leftEye] >= 0;
-    const ex = hasEye ? Math.abs(md.restPos[BI.leftEye * 3] - hx) : 0.031, ey = (hasEye ? md.restPos[BI.leftEye * 3 + 1] : hy + 0.065) - hy, ez = (hasEye ? md.restPos[BI.leftEye * 3 + 2] : hz + 0.02) - hz;
-    const z = ez + 0.074, sx = Math.max(1.05, ex / 0.0255 * 0.98);
-    for (const s of [-1, 1]) {
-      const rim = new THREE.Mesh(geoRim, matFrame); rim.position.set(s * ex, ey - 0.004, z); rim.scale.set(sx, 0.86, 1); g.add(still(rim));
-      const temple = new THREE.Mesh(geoBar, matFrame); temple.scale.set(0.0022, 0.0022, 0.085); temple.position.set(s * (ex + 0.0255 * sx + 0.002), ey, z - 0.043); temple.rotation.y = s * 0.09; g.add(still(temple));
-    }
-    const bridge = new THREE.Mesh(geoBar, matFrame); bridge.scale.set(Math.max(0.006, 2 * ex - 2 * 0.0255 * sx + 0.004), 0.0022, 0.0022); bridge.position.set(0, ey + 0.002, z); g.add(still(bridge));
-    c.glasses = g;
-  }
   function addPhone(c) {
     const g = attach(c.inst, 'rightHand'); if (!g) return;
     // 정규화 손 좌표: 손가락 −X, 손바닥 −Y, 엄지 +Z.  휴대폰은 손바닥 쪽에 세워 쥔다 (긴 축 = 엄지 방향)
@@ -195,6 +185,7 @@ export async function createChars(engine, sim, opts = {}) {
       seed: (i * 0.618034) % 1, yaw: Math.PI / 2 - e.dir, sp: 0, phase: (i * 0.37) % 1, idleT: i * 1.7, idleRate: 0.85 + ((i * 7) % 10) * 0.03, lastWalk: e.walk,
       hasLight: !me && (!!r.role || (i * 13) % 10 < 7), fallSide: i % 2 ? 1 : -1,
       wHold: 0, wSit: 0, wCold: 0, wGrip: 0, wCover: 0, wGasp: 0, wHover: 0, wLow: 0, wTalk: 0, wAngry: 0, flinchT: 0, swingT: 0, throwT: 0, prevHit: 0, prevSwing: 0,
+      crawl:0,stroke:0,sprint:0,wCrouch:0,listen:0,addressing:false,player:false,
       blinkT: 1 + (i % 5) * 0.7, blink: 0, mouth: 0, lookYaw: 0, lookPitch: 0, lookT: 0, lookId: -1, gest: null, gestT: 0, gestCd: 2 + (i % 7),
       deadT: 0, frozen: false, hidden: false, acc: 0, dist: 0, glasses: null, phone: null, torch: null, led: null,
     };
@@ -206,16 +197,33 @@ export async function createChars(engine, sim, opts = {}) {
       for (const mesh of inst.meshes) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(fpMaterial) : fpMaterial(mesh.material);
       addTorch(c);
     } else {
-      if (r.glasses) addGlasses(c);
+      dressStudent(c,i%N,attach,disposables);
       if (c.hasLight) addPhone(c);
     }
     group.add(inst.root); chars.push(c);
   }
   // 밝은 옷이 손전등에 하얗게 타지 않게 밝은 쪽을 눌러 준다
   const softSeen = new WeakSet();
-  function softClip(mt) { if (!mt || softSeen.has(mt)) return; softSeen.add(mt); const prev = mt.onBeforeCompile, key = mt.customProgramCacheKey ? mt.customProgramCacheKey.bind(mt) : () => ''; mt.onBeforeCompile = (sh, r) => { prev && prev.call(mt, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = gl_FragColor.rgb / (1.0 + 0.85 * max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)));\n#include <tonemapping_fragment>'); }; mt.customProgramCacheKey = () => key() + '|soft'; mt.needsUpdate = true; }
+  function softClip(mt) {
+    if (!mt || softSeen.has(mt)) return;
+    softSeen.add(mt);
+    const prev=mt.onBeforeCompile,key=mt.customProgramCacheKey?.bind(mt);
+    const fabric=/CLOTH|HAIR/i.test(mt.name);
+    mt.onBeforeCompile=(sh,r)=>{
+      prev?.call(mt,sh,r);
+      // 이 모델들의 로컬 y=0이 발바닥이다. 포복할 때 옷자락·소매·머리끝이 바닥에서 부드럽게 눌린다.
+      if(fabric)sh.vertexShader=sh.vertexShader.replace('#include <skinning_vertex>',
+        '#include <skinning_vertex>\nif(transformed.y<.005) transformed.y=.001+.004*exp((transformed.y-.005)*250.0);');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <tonemapping_fragment>',
+        'gl_FragColor.rgb = gl_FragColor.rgb / (1.0 + 0.85 * max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)));\n#include <tonemapping_fragment>');
+    };
+    mt.customProgramCacheKey=()=> (key?.()||'')+(fabric?'|soft-floor':'|soft');
+    mt.needsUpdate=true;
+  }
   for (const c of chars) if (!c.me) for (const mesh of c.inst.meshes) for (const mt of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) softClip(mt);
   const hostBody=chars.pop(), localBodies=chars.slice();
+  const firstBody=localBodies[0];
+  let playerBody=hostBody;
   hostBody.inst.root.visible=false;
   // 템플릿의 재질 유니폼을 한 번 올려 둔다 (MToon)
   for (const id of okIds) for (const v of models[id].variants.values()) v && v.update && v.update(0);
@@ -235,10 +243,12 @@ export async function createChars(engine, sim, opts = {}) {
   function baseGait(c, e, dt) {
     const sp = Math.hypot(e.vx, e.vy);
     c.sp += (sp - c.sp) * (1 - Math.exp(-dt * 9));
-    let wMove = smooth(0.12, 0.7, c.sp); const wRun = smooth(2.1, 3.3, c.sp);
+    let wMove = smooth(0.12, 0.7, c.sp);
     if (e.root > 0) wMove = 0; wMove *= 1 - c.wHover;
     let dW = e.walk - c.lastWalk; c.lastWalk = e.walk; if (!(dW > 0) || dW > 2) dW = 0;
     const back = (e.vx * Math.cos(e.dir) + e.vy * Math.sin(e.dir)) < -0.35 * sp ? -1 : 1;
+    motion.state(c,e,dt,dW,back);
+    const wRun=(c.player||S.multiplayer)?c.sprint:smooth(2.1,3.3,c.sp);
     const stride = lerp(clips.walk.stride, clips.run.stride, wRun) * c.hipsWorld;
     c.phase += back * dW / stride; c.phase -= Math.floor(c.phase);
     c.idleT += dt * c.idleRate;
@@ -255,9 +265,51 @@ export async function createChars(engine, sim, opts = {}) {
   function pickLook(c, e, ctx) {
     // 가까운 사람(또는 나)을 본다. 0.6초마다 다시 고른다.
     const ents = S.ents, me = ents[0]; let best = -1, bd = 36;
-    const dm = (me.x - e.x) ** 2 + (me.y - e.y) ** 2; if (me.alive && dm < 49) { best = 0; bd = dm * 0.5; }
-    for (let j = 1; j < ents.length; j++) { const o = ents[j]; if (j === c.id || !o.alive) continue; const d = (o.x - e.x) ** 2 + (o.y - e.y) ** 2; if (d < bd) { bd = d; best = j; } }
+    const fx=Math.sin(c.yaw),fz=Math.cos(c.yaw);
+    for (let j=0;j<ents.length;j++) {
+      const o=ents[j];if(j===c.id||!o.alive)continue;
+      const dx=o.x-e.x,dz=o.y-e.y;
+      if(dx*fx+dz*fz<=0)continue;
+      const d=(dx*dx+dz*dz)*(o===me?.5:1);
+      if(d<bd){bd=d;best=j;}
+    }
     c.lookId = e.lookId >= 0 ? e.lookId : best;
+  }
+
+  // 현장에서 쉬는 자세. 객차 좌석용 board()와 별개로 양쪽 신발 밑창을 바닥에 고정한다.
+  const footL=new Float32Array(3),footR=new Float32Array(3);
+  function squat(c){
+    const q=P.q,md=c.model,w=c.wSit,cr=c.wCrouch;
+    setWorldRot(q,BI.hips,0,0,0,1,w);
+    P.hips[0]*=1-w;
+    for(const leg of [sLegL,sLegR]){
+      const side=leg===sLegL?1:-1,[u,l,f]=leg;
+      const thigh=md.boneLen[u],shin=md.boneLen[l],sole=md.restPos[f*3+1];
+      // 개별 다리 길이와 발목 높이로 무릎의 높이 및 위치를 구한다.
+      const dx=(.047+.018*c.seed)*side/c.mscale;
+      const back=shin*(.52+.045*cr+.021*side*(c.seed-.5));
+      const down=Math.sqrt(Math.max(.001,shin*shin-back*back));
+      const hip=(.297+.072*cr+.016*c.seed)/c.mscale;
+      const rise=sole+down-hip;
+      const reach=Math.sqrt(Math.max(.001,thigh*thigh-rise*rise-dx*dx));
+      aimBone(q,u,md.restDir.subarray(u*3),dx,rise,reach,w);
+      aimBone(q,l,md.restDir.subarray(l*3),0,-down,-back,w);
+      const angle=side*(.075+.035*c.seed);
+      setWorldRot(q,f,0,Math.sin(angle),0,Math.cos(angle),smooth(0,.35,w));
+    }
+    // 중간 프레임도 발목 위치를 다시 계산해 발이 먼저 지면 아래로 내려가지 않도록 한다.
+    jointPos(P,md,BI.leftFoot,footL);jointPos(P,md,BI.rightFoot,footR);
+    const dy=Math.max(md.restPos[BI.leftFoot*3+1]-footL[1],md.restPos[BI.rightFoot*3+1]-footR[1]);
+    P.hips[1]+=dy*smooth(0,.22,w)/md.hipsHeight;
+    P.hips[2]-=(footL[2]+footR[2])*.5*smooth(0,.5,w)/md.hipsHeight;
+    rotX(q,BI.spine,(.21+.13*cr)*w);rotX(q,BI.chest,(.13+.12*cr)*w);
+    rotX(q,BI.neck,(-.20+.02*cr)*w);rotX(q,BI.head,-.12*w);
+    for(const s of ['left','right']){
+      const sg=s==='left'?1:-1,U=BI[s+'UpperArm'],L=BI[s+'LowerArm'];
+      aimBone(q,U,md.restDir.subarray(U*3),sg*.18,-.82,.62,w);
+      aimBone(q,L,md.restDir.subarray(L*3),-sg*.55,-.13,.85,w);
+      curl(q,s,.25*w,.20*w,.12*w,.18*w);
+    }
   }
 
   function animateNpc(c, e, dt, time, prep) {
@@ -267,13 +319,14 @@ export async function createChars(engine, sim, opts = {}) {
     const floating = S.floating ? S.floating(e) : (e.stone === 'float' && e.act > 0);
     ease(c, 'wHover', floating ? 1 : 0, 6, dt); ease(c, 'wCover', e.blind > 0 ? 1 : 0, 10, dt); ease(c, 'wGasp', e.gasp ? 1 : 0, 3, dt);
     ease(c, 'wLow', e.hp < 40 ? (1 - e.hp / 40) * 0.75 : 0, 3, dt); ease(c, 'wTalk', e.sayT > 0 || e.talk > 0 ? 1 : 0, 6, dt);
-    const ps = e.down ? 'sit' : e.pose; ease(c, 'wSit', ps === 'sit' || ps === 'crouch' ? 1 : 0, 5, dt); ease(c, 'wCold', ps === 'cold' ? 1 : 0, 6, dt); ease(c, 'wGrip', ps === 'hold' ? 1 : 0, 6, dt);
+    const ps = e.down ? 'sit' : e.pose||e.stance; ease(c, 'wSit', ps === 'sit' || ps === 'crouch' || ps==='squat' ? 1 : 0, 10, dt); ease(c, 'wCold', ps === 'cold' ? 1 : 0, 6, dt); ease(c, 'wGrip', ps === 'hold' ? 1 : 0, 6, dt);
+    ease(c,'wCrouch',ps==='crouch'||ps==='squat'?1:0,7,dt);
     if (e.hitT > c.prevHit + 0.01) c.flinchT = 0.36; c.prevHit = e.hitT;
     if (e.swing > c.prevSwing + 0.01 && c.swingT <= 0) c.swingT = 0.4; c.prevSwing = e.swing;
     if (c.flinchT > 0) c.flinchT -= dt; if (c.swingT > 0) { c.swingT -= dt; c.wAngry = 1; } if (c.throwT > 0) c.throwT -= dt;
     c.wAngry = Math.max(0, c.wAngry - dt * 0.7);
     const swingK = c.swingT > 0 ? 1 - c.swingT / 0.4 : -1, throwK = c.throwT > 0 ? 1 - c.throwT / 0.5 : -1;
-    ease(c, 'wHold', c.hasLight && c.wSit < .3 && c.wCold < .3 && c.wGrip < .3 && !(c.id === 1 && e.talk > 0) ? 1 : 0, 6, dt); if (c.phone) c.phone.visible = c.wHold > .5;
+    ease(c, 'wHold', c.hasLight && c.wSit < .3 && c.crawl<.1 && !(e.jumpH>.02) && c.sprint<.4 && c.wCold < .3 && c.wGrip < .3 && !(c.id === 1 && e.talk > 0) ? 1 : 0, 6, dt); if (c.phone) c.phone.visible = c.wHold > .5 && c.crawl<.35;
 
     // 1) 자세: 기운 없음(슬픈 자세) / 움츠림(가스)
     if (c.wLow > 0.01) poseMix(P, SAD, c.wLow * 0.8, 1, 17);
@@ -285,13 +338,8 @@ export async function createChars(engine, sim, opts = {}) {
       rotX(q, BI.leftFoot, 0.55 * w); rotX(q, BI.rightFoot, 0.5 * w); rotZ(q, BI.leftUpperArm, 0.18 * w); rotZ(q, BI.rightUpperArm, -0.18 * w);
     }
     if (e.root > 0) { const s = Math.sin(time * 11 + c.seed * 5); rotY(q, BI.spine, s * 0.1); rotX(q, BI.spine, 0.12 + s * 0.03); rotZ(q, BI.leftUpperArm, 0.25 + s * 0.08); rotZ(q, BI.rightUpperArm, -0.25 + s * 0.08); }
-    // 2-1) 앉기: 여학생은 무릎을 꿇고 단정하게, 남학생은 무릎을 세우고
-    if (c.wSit > 0.01) { const w = c.wSit, girl = md.def.gender === 'f', cr = e.pose === 'crouch' ? 1 : 0, H = md.hipsHeight;
-      if (girl) { for (const s of ['left', 'right']) { rotX(q, BI[s + 'UpperLeg'], -1.42 * w); rotX(q, BI[s + 'LowerLeg'], 2.55 * w); rotX(q, BI[s + 'Foot'], .75 * w); } P.hips[1] = lerp(P.hips[1], .2 / H, w); }
-      else { for (const s of ['left', 'right']) { const o = s === 'left' ? .06 : -.05; rotX(q, BI[s + 'UpperLeg'], (-2.2 + o) * w); rotX(q, BI[s + 'LowerLeg'], (2.2 + o) * w); rotX(q, BI[s + 'Foot'], .05 * w); } P.hips[1] = lerp(P.hips[1], .14 / H, w); }
-      rotX(q, BI.spine, (.22 + cr * .22) * w); rotX(q, BI.chest, (.12 + cr * .16) * w); rotX(q, BI.neck, (cr * .3 - .05) * w);
-      for (const s of ['left', 'right']) { const sg = s === 'left' ? 1 : -1, U = BI[s + 'UpperArm'], L = BI[s + 'LowerArm']; aimBone(q, U, md.restDir.subarray(U * 3), sg * .22, girl ? -.92 : -.42, girl ? .34 : .88, w); aimBone(q, L, md.restDir.subarray(L * 3), -sg * (girl ? .3 : .62), girl ? -.35 : -.12, .85, w); }
-    }
+    if(c.switchLow)c.wSit=1;
+    if(c.wSit>.01)squat(c);
     // 2-2) 두 손을 앞으로: 냉기
     if (c.wCold > 0.01) { const w = c.wCold; for (const s of ['left', 'right']) { const sg = s === 'left' ? 1 : -1, U = BI[s + 'UpperArm'], L = BI[s + 'LowerArm']; aimBone(q, U, md.restDir.subarray(U * 3), sg * .28, -.5, .82, w); aimBone(q, L, md.restDir.subarray(L * 3), -sg * .16, -.05 + Math.sin(time * 14) * .02, 1, w); } rotX(q, BI.spine, .12 * w); }
     // 2-3) 손잡기: 한 손을 옆 앞으로 내민다
@@ -336,13 +384,24 @@ export async function createChars(engine, sim, opts = {}) {
     // 7) 고개: 가까운 사람 / 나를 본다. 준비 시간에는 두리번.
     if ((c.lookT -= dt) <= 0) { c.lookT = 0.6 + c.seed * 0.3; pickLook(c, e); }
     let ty = 0, tp = 0;
-    if (c.lookId >= 0 && c.wCover < 0.3) {
-      const o = S.ents[c.lookId], dx = o.x - e.x, dz = o.y - e.y, ry = c.yaw, lx = dx * Math.cos(ry) - dz * Math.sin(ry), lz = dx * Math.sin(ry) + dz * Math.cos(ry);
-      const a = Math.atan2(lx, lz); if (Math.abs(a) < 1.75) { ty = clamp(a, -1.05, 1.05); tp = clamp(Math.atan2(0.0, Math.hypot(dx, dz) + 0.5), -0.3, 0.3); }
+    const look=c.player?-1:c.addressing?0:c.lookId;
+    if (look >= 0 && c.wCover < 0.3) {
+      const o = S.ents[look], dx = o.x - e.x, dz = o.y - e.y, ry = c.yaw, lx = dx * Math.cos(ry) - dz * Math.sin(ry), lz = dx * Math.sin(ry) + dz * Math.cos(ry);
+      const a = Math.atan2(lx, lz);
+      if (Math.abs(a)<1.75) {
+        ty=clamp(a,-1.05,1.05);
+        if(look===0&&c.wSit>.01&&Number.isFinite(c.eye)){
+          const head=jointPos(P,md,BI.head,footL)[1]+md.eyeHeight-md.headY;
+          tp=clamp(Math.atan2(head*c.scale-c.eye,Math.hypot(dx,dz)),-.44,.26)*c.wSit;
+        }
+      }
     }
-    if (prep || c.wMove < 0.1) ty += Math.sin(time * 0.6 + c.seed * 40) * (prep ? 0.35 : 0.12);
+    if (prep || c.wMove < 0.1) ty += Math.sin(time * 0.6 + c.seed * 40) * (prep ? 0.35 : c.addressing?.027:.12);
+    if(c.player)tp=clamp(-c.pitch,-.47,.54);
     ease(c, 'lookYaw', ty, 4, dt); ease(c, 'lookPitch', tp + c.wLow * 0.2, 4, dt);
     rotY(q, BI.neck, c.lookYaw * 0.4); rotY(q, BI.head, c.lookYaw * 0.55); rotX(q, BI.head, c.lookPitch);
+    motion.body(c,e);
+    motion.signal(c,e,false);
     c.inst.hipsOffset.set(0, c.wHover * (0.05 + Math.sin(time * 2.1 + c.seed * 9) * 0.012) / 1, 0);
   }
 
@@ -367,6 +426,9 @@ export async function createChars(engine, sim, opts = {}) {
   function animateMe(c, e, dt, time, ctx) {
     const q = P.q, md = c.model, view = ctx.view;
     baseGait(c, e, dt);
+    ease(c,'wSit',e.stance==='sit'?1:0,10,dt);
+    if(c.switchLow)c.wSit=1;
+    if(c.wSit>.01)squat(c);
     if (e.hitT > c.prevHit + 0.01) c.flinchT = 0.3; c.prevHit = e.hitT;
     if (e.swing > c.prevSwing + 0.01 && c.swingT <= 0) c.swingT = 0.32; c.prevSwing = e.swing;
     if (c.flinchT > 0) c.flinchT -= dt; if (c.swingT > 0) c.swingT -= dt; if (c.throwT > 0) c.throwT -= dt;
@@ -374,26 +436,37 @@ export async function createChars(engine, sim, opts = {}) {
     if (c.wHover > 0.01) { const w = c.wHover; rotX(q, BI.leftUpperLeg, -0.14 * w); rotX(q, BI.leftLowerLeg, 0.3 * w); rotX(q, BI.rightLowerLeg, 0.2 * w); rotX(q, BI.leftFoot, 0.5 * w); rotX(q, BI.rightFoot, 0.5 * w); }
     // 카메라 틀 (루트 기준, 모델 미터). 루트는 카메라보다 backM 만큼 뒤에 있다.
     const p = clamp(view.pitch, -1.2, 1.2), sp = Math.sin(p), cp = Math.cos(p), k = 1 / c.mscale;
-    const cy = md.eyeHeight, cz = c.backM;
+    motion.body(c,e);
+    const low=Math.max(c.wSit,c.crawl);
+    const cy=low>.01?jointPos(P,md,BI.head,footL)[1]+md.eyeHeight-md.headY:md.eyeHeight,cz=c.backM;
+    c.inst.root.position.y=view.eyeY-cy*c.scale;
+    c.inst.hipsOffset.set(0,0,0);
+    if(c.torch)c.torch.visible=c.crawl<.28;
+    if(c.crawl>.99){motion.signal(c,e,true,cy,cz,p);return;}
     const fy = sp, fz = cp, uy = cp, uz = -sp;                                 // 앞 f = (0, sin p, cos p), 위 u = (0, cos p, −sin p), 오른쪽 r = (−1, 0, 0)
     const wm = c.wMove, bobU = Math.sin(c.phase * TAU * 2) * 0.007 * wm + Math.sin(time * 1.6) * 0.0025, bobR = Math.sin(c.phase * TAU) * 0.009 * wm;
     const sk = c.swingT > 0 ? 1 - c.swingT / 0.32 : -1, punch = sk >= 0 ? smooth(0, 0.35, sk) * (1 - smooth(0.45, 1, sk)) : 0;
     const hurt = c.flinchT > 0 ? Math.sin(clamp(c.flinchT / 0.3, 0, 1) * Math.PI) : 0;
     let R_ = (0.175 - 0.09 * punch + bobR + 0.02 * hurt) * k, U_ = (-0.185 + 0.07 * punch + bobU - 0.05 * hurt) * k, F_ = (0.36 + 0.27 * punch - 0.07 * hurt) * k;
+    const swing=Math.sin(c.phase*TAU),run=c.sprint*wm;
+    R_+=k*(run*.037*swing+.024*smooth(0,.3,e.jumpH||0));
+    U_+=k*(run*(.051*swing-.039)-.047*(e.jumpV||0)/2.9-.067*Math.sin(Math.PI*(e.landT||0)/.22));
+    F_+=k*run*(.058*swing-.038);
     let tx = -R_, ty = cy + uy * U_ + fy * F_, tz = cz + uz * U_ + fz * F_;
     // 아래를 볼 때 손이 몸 안으로 들어가지 않게 앞으로 밀어낸다
     const minZ = cz + 0.2 * k; if (tz < minZ) tz = minZ;
-    ikArm(P, md, 'right', tx, ty, tz, -0.55, -1, -0.25, 1);
+    ikArm(P, md, 'right', tx, ty, tz, -0.55, -1, -0.25,1-c.crawl);
     // 손: 리모컨 쥐듯 손전등을 앞으로 (손가락 = 앞, 손바닥 = 안쪽 아래)
     handQuat(HQ, true, 0, fy, fz, 0.72, -0.69 * cp, 0.69 * sp);
-    setWorldRot(q, BI.rightHand, HQ.x, HQ.y, HQ.z, HQ.w, 1); curl(q, 'right', 1.05, 1.15, 0.6, 0.9);
+    const grip=1-c.crawl;
+    setWorldRot(q, BI.rightHand, HQ.x, HQ.y, HQ.z, HQ.w,grip);curl(q,'right',1.05*grip,1.15*grip,.6*grip,.9*grip);
     // 던지기 / 물건 쓰기: 왼손이 아래에서 올라와 앞으로 뻗는다
     if (c.throwT > 0) {
       const tk = 1 - c.throwT / 0.5, up = smooth(0, 0.3, tk) * (1 - smooth(0.6, 1, tk)), fw = smooth(0.2, 0.5, tk) * (1 - smooth(0.6, 1, tk));
       const r2 = (-0.2 + 0.1 * fw) * k, u2 = (-0.3 + 0.24 * up) * k, f2 = (0.26 + 0.3 * fw) * k; let lz = cz + uz * u2 + fz * f2; if (lz < minZ) lz = minZ;
       ikArm(P, md, 'left', -r2, cy + uy * u2 + fy * f2, lz, 0.55, -1, -0.25, clamp(up * 1.6, 0, 1));
     }
-    c.inst.hipsOffset.set(0, 0, 0);
+    motion.signal(c,e,true,cy,cz,p);
   }
 
   // ── 매 프레임 ──
@@ -414,17 +487,46 @@ export async function createChars(engine, sim, opts = {}) {
     inst.flushExpressions();
   }
 
+  // 카메라와 플레이어 몸 사이의 좁은 구간만 판정한다. 옆줄이나 낮게 웅크린 학생은 남긴다.
+  function blocksPlayer(c,e,ground,ctx,rangeSq){
+    if(c.player||ctx.state!=='play')return false;
+    if(rangeSq<.47*.47)return true;
+    const cam=engine.camera?.position;
+    if(!ctx.third||!cam)return false;
+    const me=S.me,dx=me.x-cam.x,dz=me.y-cam.z,lenSq=dx*dx+dz*dz;
+    if(lenSq<.01)return false;
+    const x=e.x-cam.x,z=e.y-cam.z;
+    const t=(x*dx+z*dz)/lenSq;
+    if(t>1||t<-.42/Math.sqrt(lenSq))return false;
+    const u=Math.max(0,t);
+    if((x-u*dx)**2+(z-u*dz)**2>(.36+.27*u)**2)return false;
+    const base=engine.heightAt(me.x,me.y)+m(me.jumpH||0);
+    const bot=base+m(me.stance==='crawl'?.10:me.stance==='sit'?.30:.55);
+    const top=base+m(me.stance==='crawl'?.45:me.stance==='sit'?1.03:1.65);
+    const floor=ground+m(e.jumpH||0);
+    const height=e.stance==='crawl'?.5:e.stance==='sit'||e.pose==='sit'||e.pose==='crouch'?1.09:c.model.headHeight*c.mscale;
+    return floor<=lerp(cam.y,top,u)&&floor+m(height)>=lerp(cam.y,bot,u);
+  }
+
   function update(dt, ctx) {
     frame++;
+    const local=ctx.third===true?playerBody:firstBody;
+    if(chars[0]!==local){
+      const prev=chars[0];prev.inst.root.visible=false;
+      for(const key of ['crawl','stroke','sprint','switchLow','wSit','phase','sp','lastWalk','throwT','swingT','flinchT','prevHit','prevSwing'])local[key]=prev[key];
+      local.yaw=Math.PI/2-S.ents[0].dir;chars[0]=local;
+    }
+    local.pitch=ctx.view.pitch||0;
     const ents = S.ents, view = ctx.view, time = ctx.time, prep = !S.story && S.time < 14 && ctx.state !== 'title';
     const far = (engine.Q && engine.Q.charFar) || 55, low = engine.quality === 'low';
-    const cx = view.x, cz = view.z, fdx = view.dirX, fdz = view.dirZ;
+    const origin=ctx.third&&engine.camera?.position;
+    const cx = origin?origin.x:view.x, cz = origin?origin.z:view.z, fdx = view.dirX, fdz = view.dirZ;
     spotUsers.length = 0;
     for (let i = 0; i < chars.length; i++) {
       const c = chars[i], e = ents[i], root = c.inst.root; if (!e || e.inactive) { root.visible = false; c.hidden = true; continue; }
       if (c.me) { // ── 1인칭 몸 ──
         const show = e.alive && ctx.state === 'play'; root.visible = show; c.hidden = !show; if (!show) continue;
-        c.backM = 0.1;                                                                  // 카메라가 가슴 앞에 오도록 몸을 10cm 뒤로
+        c.backM=.10-.17*c.wSit*(1-c.crawl)-.21*c.crawl;
         const back = c.backM * c.scale;
         root.position.set(view.x - fdx * back, view.eyeY - c.model.eyeHeight * c.scale, view.z - fdz * back);
         root.rotation.set(0, Math.PI / 2 - view.yaw, 0);
@@ -433,12 +535,22 @@ export async function createChars(engine, sim, opts = {}) {
       }
       // ── 위치, 방향 ──
       const gy = engine.heightAt(e.x, e.y);
-      if (e.alive || !c.frozen) root.position.set(e.x, gy, e.y);
-      if (e.alive) { let d = (Math.PI / 2 - e.dir) - c.yaw; d -= Math.round(d / TAU) * TAU; c.yaw += d * (1 - Math.exp(-dt * 10)); }
+      if (e.alive || !c.frozen) root.position.set(e.x, gy+m(e.jumpH||0), e.y);
+      const dxMe=S.me.x-e.x,dzMe=S.me.y-e.y,close=dxMe*dxMe+dzMe*dzMe;
+      if(e.talk>0)c.listen=2.8;else c.listen=Math.max(0,c.listen-dt);
+      c.addressing=S.story && !e.foe && e.lookId<=0 && close>.12 && close<16 && (c.listen>0||
+        (ctx.story?.talk && close<5.8 && (e.pose==='sit'||e.pose==='crouch') && dxMe*fdx+dzMe*fdz<-.35));
+      c.eye=view.y-gy;
+      if (e.alive) {
+        const dir=c.addressing?Math.atan2(dzMe,dxMe):e.dir;
+        let d=(Math.PI/2-dir)-c.yaw;d-=Math.round(d/TAU)*TAU;
+        c.yaw+=d*(1-Math.exp(-dt*(c.addressing?6:10)));
+      }
       root.rotation.set(0, c.yaw, 0);
       // ── 보이는지, 얼마나 자주 갱신할지 ──
       const dx = e.x - cx, dz = e.y - cz, dist = Math.hypot(dx, dz), front = dx * fdx + dz * fdz; c.dist = dist;
-      const hidden = dist > far || (front < -2.5 && dist > 3); c.hidden = hidden; root.visible = !hidden;
+      const hidden = c.player?ctx.state!=='play':dist>far||(front< -2.5&&dist>3)||blocksPlayer(c,e,gy,ctx,close);
+      c.hidden = hidden; root.visible = !hidden;
       c.acc += dt;
       if (hidden) { root.updateMatrix(); if (!e.alive && !c.frozen) { c.deadT = 1; } continue; }
       if (c.phone) c.phone.visible = e.alive || c.frozen;
@@ -456,7 +568,7 @@ export async function createChars(engine, sim, opts = {}) {
       const adt = Math.min(0.2, c.acc); c.acc = 0;
       animateNpc(c, e, adt, time, prep); c.inst.applyPose(P); c.inst.commit();
       if (dist < 26) setFace(c, e, adt, time);
-      if (c.hasLight && front > -1 && dist < 30) spotUsers.push(c);
+      if (!c.player&&c.phone?.visible&&front > -1 && dist < 30) spotUsers.push(c);
     }
     // ── 학생 손전등: 가까운 몇 명에게만 진짜 SpotLight 를 준다 ──
     const L = engine.lights, n = L && L.spot ? (L.spotCount || 0) : 0;
@@ -487,7 +599,10 @@ export async function createChars(engine, sim, opts = {}) {
 
   function headPos(id, out) {
     const c = chars[id], e = S.ents[id]; if (!c || !e) return false;
-    if (c.me || c.hidden) out.set(e.x, engine.heightAt(e.x, e.y) + c.model.headHeight * c.scale * (e.alive ? 1 : 0.2), e.y);
+    if (c.me || c.hidden) {
+      const height=e.stance==='crawl'?.47:e.stance==='sit'?1.04:c.model.headHeight*c.mscale;
+      out.set(e.x,engine.heightAt(e.x,e.y)+m((e.jumpH||0)+height*(e.alive?1:.2)),e.y);
+    }
     else { c.inst.bonePos(BI.head, out); out.y += 0.19 * c.scale; }
     return !!e.alive;
   }
@@ -497,17 +612,219 @@ export async function createChars(engine, sim, opts = {}) {
     return !!e.alive;
   }
 
-  function reset(s) {
-    S = s || S;
-    hostBody.inst.root.visible=false;
-    for(let i=1;i<N;i++){
-      localBodies[i].inst.root.visible=false;
-      const hostHere=S.multiplayer && S.seatOrder?.[i]===0;
-      chars[i]=hostHere?hostBody:localBodies[i];
-      chars[i].id=i;
+  // 승차 장면의 좌석 좌표는 실제 미터 단위다. 전투와 1인칭의 뼈대·표정을 독립적으로 보존한다.
+  let riding = null;
+  function board(scene, seats) {
+    riding?.dispose();
+    const people = new Map(), propRoots = [], owned = [];
+    const keep = item => { owned.push(item); return item; };
+    const lap = newPose(), rest = newPose(), tmp = new THREE.Vector3();
+    const bone = (id,k,out=new THREE.Vector3()) => {
+      const actor=people.get(id);
+      return actor?.inst.bones[BI[k]] ? actor.inst.bonePos(k,out) : null;
+    };
+    const eyePos = (id,out=new THREE.Vector3()) => {
+      if(!bone(id,'head',out))return null;
+      const {inst,model,scale}=people.get(id);
+      if(bone(id,'leftEye',out)&&bone(id,'rightEye',tmp))return out.add(tmp).multiplyScalar(.5);
+      return inst.bonePos('head',out).addScaledVector(tmp.set(0,1,0),scale*(model.eyeHeight-model.headY));
+    };
+    const headPos=(id,out=new THREE.Vector3())=>{
+      if(!bone(id,'head',out))return null;
+      const {model,scale}=people.get(id);
+      return out.addScaledVector(tmp.set(0,1,0),scale*(model.eyeHeight-model.headY));
+    };
+    const white=keep(new THREE.MeshStandardMaterial({color:0xfbf9ef,roughness:.36}));
+    const tip=keep(new THREE.SphereGeometry(1,12,8));
+    const screen=keep(new THREE.MeshBasicMaterial({color:0x9ac8da,toneMapped:false}));
+    const phoneBack=keep(new THREE.MeshStandardMaterial({color:0x354654,roughness:.38}));
+    const badge=keep(new THREE.MeshStandardMaterial({color:0x73aebd,roughness:.65}));
+    function part(parent,geo,mt,x,y,z,a,b,d){
+      const o=new THREE.Mesh(geo,mt); o.position.set(x,y,z);o.scale.set(a,b,d);parent.add(still(o));return o;
     }
-    for (const c of chars) {
+    // 손바닥에는 이어버드와 실리콘 팁, 뒤쪽 학생이 든 전화에는 액정만. 전투용 LED와 빛은 잠시 숨긴다.
+    function addProp(inst,side,ear){
+      const parent=attach(inst,side+'Hand');
+      if(!parent)return null;
+      propRoots.push(parent);
+      if(ear){
+        part(parent,tip,white,.061,-.026,.01,.012,.010,.011);
+        part(parent,geoBar,white,.045,-.026,.01,.03,.007,.008);
+        part(parent,tip,badge,.065,-.026,.019,.006,.006,.006);
+      } else {
+        part(parent,geoPhone,phoneBack,-.06,-.021,.03,1,1,1);
+        part(parent,geoPhone,screen,-.06,-.025,.03,.92,.18,.92);
+        part(parent,tip,matFrame,-.083,-.016,.08,.006,.002,.006);
+      }
+      return parent;
+    }
+    // 차내에서 무릎에 덮은 얇은 담요. 각 모델의 실제 허벅지 길이를 따라 양옆과 무릎 앞에 주름을 준다.
+    function blanket(a){
+      const u=60,v=56,g=keep(new THREE.PlaneGeometry(1,1,u,v)),pos=g.attributes.position,colors=[];
+      const base=new THREE.Color(a.rian?0x663047:[0x3f5363,0x74604e,0x496462][a.id%3]);
+      for(let j=0;j<=v;j++)for(let i=0;i<=u;i++){
+        const x=i/u*2-1,t=j/v,end=Math.max(0,t-.67)/.33;
+        const fold=.005*Math.cos(14*x+2*t)+.004*Math.sin(17*x-t)+.003*Math.cos(27*x-7*t);
+        // 허리와 무릎 사이에서 주름치마가 수직으로 올라온다. 담요를 허리에 여미고 양옆으로 늘어뜨린다.
+        const tucked=1-smooth(.075,.325,t),hem=Math.min(i,u-i,v-j);
+        const height=a.lap+.02+fold+.095*tucked-.15*Math.pow(Math.abs(x),6)-.18*Math.pow(end,1.55)-.035*t;
+        pos.setXYZ(j*(u+1)+i,(.22-.028*tucked)*x,height,
+          a.z+.033-.748*Math.min(t,.67)-.038*Math.sin(end*1.57)+.013*x*x+.007*Math.sin(9*x)*end);
+        const c=base.clone().multiplyScalar(1+fold*9);
+        const check=(i%12<3?1:0)+(j%8<2?1:0);
+        if(check)c.lerp(new THREE.Color(0x182139),.36*check);
+        if(i%12===7||j%8===5)c.lerp(new THREE.Color(a.rian?0xe19d9e:0xc1b59e),.21);
+        if(hem===2||hem===0)c.lerp(new THREE.Color(0xefcc9a),hem===2?.58:.3);
+        colors.push(c.r,c.g,c.b);
+      }
+      g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+      const m=keep(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1}));
+      const mesh=new THREE.Mesh(g,m);mesh.position.x=a.x;scene.add(mesh);propRoots.push(mesh);
+    }
+    for(const seat of seats){
+      const {id,x,z,pose,turn=0}=seat;
+      const c=id===0 ? hostBody : localBodies[id];
+      if(!c||people.has(id))continue;
+      const {inst,model,mscale:scale}=c,root=inst.root;
+      const snapshot={parent:root.parent,visible:root.visible,pos:root.position.clone(),rot:root.quaternion.clone(),
+        scale:root.scale.clone(),offset:inst.hipsOffset.clone(),phone:c.phone?.visible,expr:{...inst.exprW},
+        constraints:model.constraints.map(({dst})=>[inst.list[dst],inst.list[dst].quaternion.clone()]),
+        bones:inst.bones.map(b=>b?[b.position.clone(),b.quaternion.clone()]:null)};
+      const hipDelta=(model.hipsHeight-model.restPos[BI.leftUpperLeg*3+1])*scale;
+      const a={id,x,z,turn,inst,model,c,scale,snapshot,rian:pose==='rian'||id===1,chat:pose==='chat',phone:pose==='phone',
+        sleep:pose==='sleep',seat:.519+hipDelta,lap:.609,clock:id*2.753,elapsed:0};
+      // 발목에서 바닥까지의 실측 길이를 반영한다. 키가 큰 학생은 그만큼 무릎과 손이 위로 온다.
+      a.legs=['left','right'].map(side=>{
+        const sign=side==='left'?1:-1,u=BI[side+'UpperLeg'],l=BI[side+'LowerLeg'],f=BI[side+'Foot'];
+        const dx=sign*(model.def.gender==='m'?.044:-.004),dz=(id%3)*.019+.034*sign;
+        const calf=model.boneLen[l]*scale,foot=model.restPos[f*3+1]*scale;
+        const down=Math.sqrt(Math.max(0,calf*calf-dz*dz-.009**2)),lift=foot+down-.519;
+        a.lap=Math.max(a.lap,.609+.72*lift);
+        return {sign,u,l,f,dx,dz,lift,down,forward:Math.sqrt(Math.max(0,(model.boneLen[u]*scale)**2-dx*dx-lift*lift))};
+      });
+      people.set(id,a);
+      scene.add(root);root.visible=true;root.scale.setScalar(scale);root.rotation.set(0,Math.PI,0);
+      root.position.set(x,0,z+.012);inst.hipsOffset.set(0,0,0);
+      if(c.phone)c.phone.visible=false;
+      if(a.rian)a.ear=addProp(inst,'left',true);
+      if(a.phone)addProp(inst,'right',false);
+      if(a.rian||model.def.gender==='f'&&model.list.some(n=>/SkirtFront/.test(n.name)))blanket(a);
+    }
+    const palmUp=handQuat(new THREE.Quaternion(),false,.71,.12,.69,-.14,1,-.08);
+    const protect=handQuat(new THREE.Quaternion(),false,.31,.55,.79,.66,.45,-.69);
+    const atRest={};
+    for(const side of ['left','right'])atRest[side]=handQuat(new THREE.Quaternion(),side==='right',side==='right'?.35:-.35,-.11,1,0,-1,0);
+    let reach=0,brace=0,jolt=0,smile=0,focus=0,voiced=0,first=true,disposed=false;
+    const palms=new THREE.Quaternion();
+    function posePassenger(a,t,cue){
+      const {id,model:md,scale,inst,rian,phone,sleep,chat,turn}=a;
+      const beat=cue.beat||'ride',phase=a.clock;
+      const nod=Math.sin(t*1.64+phase), sway=Math.sin(2.15*t+phase*.24);
+      const startle=rian?jolt:smooth(.08+.08*(id%5),.82,jolt);
+      const speaking=rian?voiced:chat?smooth(.4,.8,Math.sin(t*1.72+phase))*(1-startle):0;
+      lap.q.set(rest.q);lap.hips[1]=a.seat/(md.hipsHeight*scale);
+      const q=lap.q;
+      for(const {sign,u,l,f,dx,dz,lift,down,forward} of a.legs){
+        aimBone(q,u,md.restDir.subarray(u*3),dx,lift,forward);
+        aimBone(q,l,md.restDir.subarray(l*3),sign*.009,-down,dz);
+        setWorldRot(q,f,0,sign*.029,0,Math.sqrt(1-.029*.029));
+      }
+      const look=cue.look||[.39,1.14,-.49];
+      const face=clamp(Math.atan2(a.x-look[0],a.z+.012-look[2]),-.3,1.29);
+      const yaw=rian?lerp(.21,face,focus)+.032*nod-.10*smile:clamp(turn,-1.15,1.15)+.038*nod;
+      const lean=rian?.027+.053*reach+.22*jolt:(phone?.10:sleep?.14:.018+.06*speaking)+.19*startle;
+      const pitch=rian?clamp(Math.atan2((a.seat+(md.eyeHeight-md.hipsHeight)*scale)-look[1],.86),-.20,.23)+.11*(1-focus)+.04*smile:
+        phone?.64-.40*startle:sleep?.49-.31*startle:.044+.042*nod;
+      rotY(q,BI.spine,yaw*.19);rotY(q,BI.chest,yaw*.20);
+      rotX(q,BI.spine,lean*.57+.009*nod);
+      rotX(q,BI.chest,lean*.43+.007*nod);
+      rotZ(q,BI.chest,.013*sway+(sleep?.11*Math.sign(turn||1):0)-.058*brace);
+      rotY(q,BI.neck,yaw*.27);rotY(q,BI.head,yaw*.34);
+      rotX(q,BI.neck,pitch*.42);
+      rotX(q,BI.head,pitch*.58-lean*.62+speaking*.036*Math.sin(t*6.4)-.055*brace);
+      rotZ(q,BI.head,(rian?.03+.11*smile:sleep?.16*Math.sign(turn||1):.015*nod)-.046*brace);
+      // 두 뼈 IK로 배치한 손목을 기준으로 손바닥을 회전한다. 좌석 등받이의 기울기와는 독립적이다.
+      for(const side of ['left','right']){
+        const left=side==='left',sign=left?1:-1;
+        let x=sign*.116,y=a.lap+.045,z=.215+.023*nod,roll=.16;
+        palms.copy(atRest[side]);
+        if(rian&&left){
+          const offer=Math.max(reach,brace);
+          x=lerp(x,.39,offer); y=lerp(y,.844+.012*nod,offer)+.235*brace;z=lerp(z,.248,offer)+.09*brace;
+          palms.slerp(palmUp,offer).slerp(protect,brace);roll=.11+.06*(1-offer);
+        } else if(phone&&!left){
+          x=-.075;y=.796+.014*nod;z=.324;palms.copy(HQ_PHONE);roll=.48;
+        } else if(chat&&left){
+          y+=.16*speaking;z+=.068*speaking;x+=.025*speaking;
+          palms.slerp(HQ_TALK,speaking);
+        }
+        ikArm(lap,md,side,x/scale,y/scale,z/scale,sign*.39,-.91,-.59,1);
+        setWorldRot(q,BI[side+'Hand'],palms.x,palms.y,palms.z,palms.w);
+        curl(q,side,roll,roll*.88,roll*.54,roll*.65);
+      }
+      if(a.ear)a.ear.visible=beat==='ear'&&reach>.5;
+      const blink=(t*.32+id*.381)%1;
+      inst.setExpression('blink',sleep?1-startle:blink<.046?Math.sin(Math.PI*blink/.046):0);
+      inst.setExpression('aa',speaking*(.18+.32*Math.abs(Math.sin(t*12.6+phase)))+.15*brace);
+      inst.setExpression('joy',rian?smile*.42:chat?.26:.04);
+      inst.setExpression('surprised',.7*brace);inst.setExpression('sorrow',0);inst.setExpression('angry',0);
+      inst.applyPose(lap);inst.commit();inst.flushExpressions();
+    }
+    function update(dt,time,cue={}){
+      if(disposed)return;
+      const beat=cue.beat||'ride';
+      const mix=(a,b,speed)=>first?b:lerp(a,b,1-Math.exp(-Math.max(0,dt)*speed));
+      reach=mix(reach,beat==='ear'?1:0,6); brace=mix(brace,beat==='palm'||beat==='impact'?1:0,8);
+      jolt=mix(jolt,beat==='impact'?1:0,10);focus=mix(focus,beat==='ride'?0:1,5.5);
+      smile=mix(smile,cue.mood==='joy'&&beat==='ear'?1:0,6);
+      voiced=mix(voiced,cue.talk?1:0,14);
+      for(const a of people.values()){
+        a.elapsed+=dt;
+        if(!a.rian&&!first&&a.elapsed<(Math.abs(a.z)>3?.10:.055))continue;
+        a.elapsed=0;
+        posePassenger(a,time,cue);
+      }
+      first=false;
+    }
+    function dispose(){
+      if(disposed)return;disposed=true;
+      for(const o of propRoots)o.removeFromParent();
+      for(const o of owned)o.dispose();
+      for(const {inst,c,snapshot:s} of people.values()){
+        const root=inst.root;
+        root.removeFromParent();s.parent?.add(root);root.position.copy(s.pos);root.quaternion.copy(s.rot);
+        root.scale.copy(s.scale);root.visible=s.visible;inst.hipsOffset.copy(s.offset);
+        if(c.phone)c.phone.visible=s.phone;
+        for(let i=0;i<inst.bones.length;i++){
+          const b=inst.bones[i],p=s.bones[i]; if(!b||!p)continue;
+          b.position.copy(p[0]);b.quaternion.copy(p[1]);b.updateMatrix();
+        }
+        for(const [node,rotation] of s.constraints){node.quaternion.copy(rotation);node.updateMatrix();}
+        for(const n of Object.keys(inst.exprW))inst.setExpression(n,s.expr[n]||0);
+        inst.flushExpressions();inst.commit();
+      }
+      people.clear();if(riding===api)riding=null;
+    }
+    const api={update,dispose,headPos,eyePos,joint:bone};riding=api;
+    return api;
+  }
+
+  function reset(s) {
+    riding?.dispose();
+    S = s || S;
+    const assigned=i=>{
+      const seat=S.multiplayer?(S.seatOrder?.[i]??i):i;
+      return seat===0?hostBody:localBodies[seat];
+    };
+    playerBody=assigned(0);playerBody.id=0;
+    chars[0]=firstBody;
+    for(let i=1;i<N;i++){chars[i]=assigned(i);chars[i].id=i;}
+    for (const c of [...chars,playerBody]) {
+      c.inst.root.visible=false;
+      c.player=c.id===0;c.crawl=c.stroke=c.sprint=c.pitch=0;c.switchLow=false;
+      if(c.torch)c.torch.visible=true;
       const e = S.ents[c.id]; if (!e) continue;
+      c.wSit=c.wCrouch=c.listen=0;c.addressing=false;c.lookId=-1;c.lookYaw=c.lookPitch=c.lookT=0;
       Object.assign(c, { yaw: Math.PI / 2 - e.dir, sp: 0, lastWalk: e.walk, wHold: c.hasLight ? 1 : 0, wCover: 0, wGasp: 0, wHover: 0, wLow: 0, wTalk: 0, wAngry: 0, flinchT: 0, swingT: 0, throwT: 0, prevHit: 0, prevSwing: 0, lookYaw: 0, lookPitch: 0, gest: null, deadT: e.alive ? 0 : 1, frozen: false, acc: 0 });
       c.inst.hipsOffset.set(0, 0, 0);
       for (const n of ['blink', 'aa', 'sorrow', 'angry', 'surprised']) c.inst.setExpression(n, 0); c.inst.flushExpressions();
@@ -520,13 +837,14 @@ export async function createChars(engine, sim, opts = {}) {
   onProgress(1, '준비됐다');
 
   return {
-    update, onEvent, headPos, handPos, reset, stage, tickStage, unstage,
+    update, onEvent, headPos, handPos, reset, stage, tickStage, unstage, board,
     setQuality() { applyQuality(); },
     dispose() {
+      riding?.dispose();
       for (const c of [...localBodies,hostBody]) c.inst.dispose(); engine.scene.remove(group);
       for (const d of disposables) d.dispose && d.dispose(); for (const v of fpMats.values()) v.dispose();
     },
     // 디버그 / 시험용
-    _chars: chars, _models: models, _clips: clips,
+    _chars: chars, _hostBody: hostBody, _models: models, _clips: clips,
   };
 }

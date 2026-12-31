@@ -46,7 +46,7 @@ export function diagram(n,s){
  const bar=(x,y,w,h,col=dim)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="2" fill="'+col+'"/>';
  const line=(x,y,u,v,col=dim,dashed=false)=>'<path d="M'+x+' '+y+'L'+u+' '+v+'" fill="none" stroke="'+col+'" stroke-width="2" '+(dashed?'stroke-dasharray="4 5"':'')+'/>';
  const txt=(x,y,t,col=ink,size=12)=>'<text x="'+x+'" y="'+y+'" fill="'+col+'" font-size="'+size+'" text-anchor="middle">'+esc(t)+'</text>';
- const dot=(x,y,col=cool,r=5)=>'<circle cx="'+x+'" cy="'+y+'" fill="'+col+'"/>';
+ const dot=(x,y,col=cool,r=5)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+col+'"/>';
  let p='';
  switch(n.id){
  case 'rotate':
@@ -81,7 +81,12 @@ export function diagram(n,s){
  case 'align':
   p+='<rect x="78" y="25" width="67" height="58" rx="18" fill="none" stroke="'+cool+'" stroke-dasharray="5 3"/>';
   for(const [x,y,col] of [[43+23*a,69-15*b,warm],[194,54,cool]]){
-   p+=dot(x,y,col,22)+dot(x-7,y-2,'#112c3b',2.7)+dot(x+7,y-2,'#112c3b',2.7)+line(x-3,y+8,x+3,y+8,'#112c3b');
+   const winter=col===warm,hair=winter?'#292943':'#9d224a';
+   p+='<g transform="translate('+x+' '+y+')">'+dot(0,0,col,23)+dot(-18,1,'#F39188',4)+dot(18,1,'#F39188',4)+dot(0,0,'#ffe0c8',18)
+    +'<path d="'+(winter?'M-18 0Q-23-21 0-20Q21-23 18 3L9-9L6-4L1-9L-9-3L-9-9Z':'M-19 8Q-24-21 0-20Q22-21 19 8L14-6L5-6L2-13L1-6H-15Z')+'" fill="'+hair+'"/>'
+    +dot(-7,0,'#332232',2.35)+dot(7,0,'#332232',2.35)
+    +'<path d="M-4 8Q0 11 4 8" fill="none" stroke="#a45558" stroke-width="1.8"/>'
+    +(winter?'<path d="M-16 -3H-2V1Q-9 10-16 1ZM-2 -1H2M2 -3H16V1Q9 10 2 1Z" stroke="#222235" stroke-width="1.7" fill="none"/>':'')+'</g>';
   }break;
  case 'filter':
   for(let i=0;i<4;i++){

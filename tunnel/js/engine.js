@@ -17,7 +17,7 @@ export function createEngine(canvas, opts = {}) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.debug.checkShaderErrors = /[?&]shaders\b/.test(location.search);     // 셰이더 오류 확인은 느리다: ?shaders 일 때만
-  let soft = false; try { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); soft = /swiftshader|llvmpipe|software/i.test(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''); } catch { }
+  let soft = false; try { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); soft = /swiftshader|llvmpipe|software|microsoft basic render|warp\b/i.test(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''); } catch { }
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x030405);
@@ -113,7 +113,7 @@ export function createEngine(canvas, opts = {}) {
   let scale = 1, vw = 1, vh = 1;
   function resize() {
     vw = Math.max(1, canvas.clientWidth || innerWidth); vh = Math.max(1, canvas.clientHeight || innerHeight);
-    const dpr = Math.min(Q.maxDpr, (devicePixelRatio || 1) * Q.dpr) * scale;
+    const dpr = Math.min(Q.maxDpr, (devicePixelRatio || 1) * Q.dpr, soft ? 750 / Math.max(vw, vh) : Infinity) * scale;
     renderer.setPixelRatio(dpr); renderer.setSize(vw, vh, false); camera.aspect = vw / vh; camera.fov = camera.aspect < .8 ? 88 : camera.aspect < 1.2 ? 80 : 72; camera.updateProjectionMatrix();
     if (engine.post && engine.post.setSize) engine.post.setSize(vw, vh, dpr);
   }
@@ -142,6 +142,19 @@ export function createEngine(canvas, opts = {}) {
   let slowT = 0, fastT = 0;
   function govern(dt) { if (dt > 1 / 26) { slowT += dt; fastT = 0; if (slowT > 2.5 && scale > 0.55) { scale = Math.max(0.55, scale - 0.12); slowT = 0; resize(); } } else { slowT = Math.max(0, slowT - dt); if (dt < 1 / 55) { fastT += dt; if (fastT > 6 && scale < 1) { scale = Math.min(1, scale + 0.08); fastT = 0; resize(); } } else fastT = 0; } }
 
+  // 중복 프레임을 GPU에 계속 쌓지 않는다. 대사와 조작은 다음 화면을 기다리지 않는다.
+  const gl=renderer.getContext();
+  let fence=null, lastPaint=0;
+  function canPaint(){
+    const now=performance.now();
+    if(soft && now-lastPaint<115)return false;
+    if(fence){
+      const result=gl.clientWaitSync(fence,0,0);
+      if(result===gl.TIMEOUT_EXPIRED && now-lastPaint<1800)return false;
+      gl.deleteSync(fence);fence=null;
+    }
+    lastPaint=now;return true;
+  }
   const engine = {
     THREE, renderer, scene, camera, uniforms, flash, hemi, lights, tex, bakeMaterial, bakeLights, M, soft,
     quality, Q, onQuality: [], post: null, alt: null,
@@ -149,10 +162,11 @@ export function createEngine(canvas, opts = {}) {
     setQuality, resize, warm,
     get size() { return { w: vw, h: vh }; },
     render(dt) {
-      if (warming) return;
+      if (warming || !canPaint()) return;
       uniforms.uTime.value += dt; lights.update(); govern(dt);
       // engine.alt = { scene, camera } 가 있으면 본 장면 대신 그것을 그린다 (엔딩 장면)
       if (engine.post && Q.post > 0) engine.post.render(dt); else if (engine.alt) renderer.render(engine.alt.scene, engine.alt.camera); else renderer.render(scene, camera);
+      if(gl.fenceSync)fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
     },
   };
   addEventListener('resize', resize); setQuality(quality);

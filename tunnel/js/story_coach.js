@@ -11,29 +11,59 @@ const leftOptions=[8,6,4];
 const wanted=plan=>[[4,1],[8,2],[8,2],[6,1]][plan];
 export function coachScenes(t){
   const {sim,S,F,hud,art,say,lines,choose,wait,mission,hints,step,visit,dial,animate,moveVolunteer,note,take,put,snd,ev,aff}=t;
-  const panel=seen=>hud.panel={kind:'coach',plan:F.plan,left:8,extra:0,seen,sent:false,current:F.moved,preview:false};
+  const panel=seen=>hud.panel={kind:'coach',plan:F.plan,left:seen&&leftOptions.includes(F.lastAllocation)?F.lastAllocation:8,extra:0,seen,sent:false,current:F.moved,preview:false};
+  // 직전 이동이 자동이든 수동이든 문턱에서 두 사람이 함께 보이는 만큼만 옆으로 비킨다.
+  function* frameDoor(x,z,yaw){
+    const {me,view,shift}=t, ox=me.x, oz=me.y, a=view.yaw, p=view.pitch;
+    const turn=Math.atan2(Math.sin(yaw-a),Math.cos(yaw-a));
+    yield* animate(.46,v=>{
+      const k=v*v*(3-2*v);
+      view.yaw=a+k*turn;view.pitch=p+(-.068-p)*k;
+      shift(me,ox+k*(x-ox),oz+k*(z-oz),view.yaw);
+    });
+  }
   function* gang(){
     S.remote=true;
-    put(13,62.1,16.96); put(22,65.3,15.5);put(26,66.75,14.56);put(28,66.35,16.4);
-    if(F.bag) put(3,62.3,17.76);
+    // 민서는 문 왼편에서 옆얼굴을 보이고, 도윤은 5호차 안에서 유리 너머를 본다.
+    put(13,63.61,14.78,null,1.79);put(22,65.29,15.47,null,-2.82);
+    put(26,66.98,14.12,null,2.78);put(28,65.68,16.62,null,-2.42);
+    put(4,67.55,13.48);put(23,66.89,16.75);
+    if(F.bag) put(3,63.44,17.42,null,-1.72);
+    // 대화마다 카메라가 유리 뒤의 화자에게 빨려 들어가면 상대의 반응이 사라진다.
+    let together=true;
+    function* shared(scene){
+      for(const tick of scene){if(together) S.focus=null; yield tick;}
+    }
+    const lines=(...args)=>shared(t.lines(...args)), say=(...args)=>shared(t.say(...args));
+    const gate=values=>art.gate?.(values);
+    function* reopen(){
+      yield* animate(.55,v=>gate({open:v,aside:v}));
+      S.gate=false;
+    }
     mission('카페칸 끝 정비문으로 가자. 누구도 아직 구역을 옮기지 않았다.',
       ['민서와 정비문에서 기다리기','내 말을 다시 듣기','밀린 카트와 가방끈 풀기'],
       ['5호차 바로 앞, 카페칸과 5호차 사이야.','도윤과 민서의 손이 보이는 아래 창을 찾아.','민서 옆으로 가서 E로 번호등을 건네.']);
-    yield* visit([62.9,15.85,1.1],F.envelope?'번호등이 든 봉투 밀어 넣기':'번호등 이름표 보여 주기');
-    art.set('cart',64.98,15.58);S.gate=true;
+    art.set('cart',64.5,15.5);S.gate=true;
+    yield* visit([62.5,15.5,1.1],F.envelope?'번호등이 든 봉투 밀어 넣기':'번호등 이름표 보여 주기',{r:.69,face:[64.8,15.1]});
+    yield* frameDoor(62.47,15.62,-.337);
     yield* lines('발치에 접시가 하나 굴러왔다. 뒤집어 보니 귤껍질로 웃는 얼굴을 만들어 놓았다.',
       [22,'앞에 몇 명 왔어.'],[0,F.bag?'셋. 민서 옆에 은채도 있어.':'둘.'],
       [22,'다 뒤에 세워 놓고 온 거 아냐? 쌤이 여기 잠가 두랬어.']);
     if(F.envelope){take('receipt','도윤의 인수증','▤'); yield* say(null,'도윤이 봉투에서 등을 꺼내고 뒷면에 표시를 해 돌려준다. 민서는 말없이 아래 창을 가리킨다.');}
     else yield* lines([13,'권도윤. 나야.'],[22,'……'],[13,'밑에 좀 봐.']);
+    snd('creak');yield* animate(.64,v=>gate({slot:v,aside:v}));
     yield* lines('아래 걸쇠가 풀렸다. 서준이 카트를 옆으로 옮기고 양손을 뗐다.',
       [26,'야, 너 한 명 열어 주면 다음 애는 네가 골라.'],[13,'문 열어 달라는 거 아니야. 너 아까 내 거 들고 갔잖아.'],
-      [22,'뭐.'],[13,'가방에 우리 엄마 번호. 천에 붙인 거.'],
-      '도윤이 이름표를 틈으로 내민다. 민서가 잡아당기는데 도윤이 안 놓는다.',[13,'줘.'],[22,'니가 저기 서 있으면 내가 어떻게 닫아.'],[13,'그럼 보면서 닫아.']);
-    yield* visit(13,F.bag?'은채가 뺄 수 있게 창턱 받치기':'이름표의 걸린 모서리 빼 주기');
+      [22,'뭐.'],[13,'가방에 우리 엄마 번호. 천에 붙인 거.']);
+    yield* animate(.36,v=>gate({tag:v}));
+    yield* lines('도윤이 이름표를 틈으로 내민다. 민서가 잡아당기는데 도윤이 안 놓는다.',[13,'줘.'],[22,'니가 저기 서 있으면 내가 어떻게 닫아.'],[13,'그럼 보면서 닫아.']);
+    yield* visit([62.54,15.53,.97],F.bag?'은채가 뺄 수 있게 창턱 받치기':'이름표의 걸린 모서리 빼 주기',{r:.72});
+    yield* frameDoor(62.47,15.62,-.337);
+    yield* animate(.32,v=>gate({tag:1-v}));
     if(F.bag)yield* say(null,'민서는 내 손을 지나 은채 쪽으로 이름표를 돌렸다.');
-    step(0);snd('creak');
-    yield* lines('도윤은 민서를 보고도 문을 닫았다. 유리에 댄 휴대폰에서 내 목소리가 나온다.',['내 목소리','맞아.'],
+    step(0);snd('creak');yield* animate(.42,v=>gate({slot:1-v}));
+    sim.ents[13].lookId=0;sim.ents[22].lookId=0;
+    yield* lines('도윤은 민서를 보고도 아래 창을 닫았다. 유리에 댄 휴대폰에서 내 목소리가 나온다.',['내 목소리','맞아.'],
       [22,'홍리안. 너는 와. 너 하나는 된대.'],['홍리안 · L8','준영이 폰으로 듣고 있거든. 너 지금 얘 귀에다 그 말 한 거야.'],['허준영 · L8','…계속해. 나 스피커 켰어.']);
     const reaction=yield* choose('reaction','내 목소리가 안에서 들린다.',['공개방에 보낸 원문을 열기','내가 본 범위를 직접 녹음하기','손잡이부터 잡기']);
     F.voice=reaction===1 || (reaction===0&&!F.careful);
@@ -41,7 +71,12 @@ export function coachScenes(t){
     if(F.voice) yield* lines([0,'내가 봤던 건 그 칸만이야. 뒤는 못 봤어.'],[26,'너 그럼 지금도 몰라?'],[0,'응.'],['김하람 · 공개방','세 군데 다 보냈어. 이번엔 안 잘렸어.']);
     else if(reaction===0)yield* say(22,'그 줄도 읽었어. 근데 그럼 쟤들 숫자는 왜 없는데.');
     else yield* lines([28,'야 쟤 손! 잡아!'],'시우의 단말기가 바닥으로 밀렸다.');
-    step(1);
+    step(1);together=false;
+    const guard=sim.ents[22];
+    yield* animate(.68,v=>{
+      t.shift(guard,65.29,15.47-v*1.12,Math.PI-v*.47);
+      gate({aside:1-v,roll:v});
+    });
     yield* lines('카트가 문까지 밀려왔다. 서준의 두 손은 아직 유리에 붙어 있다.',[28,'아, 내 발! 가방끈에 발 걸렸다고!','fear']);
     F.rowoon=(yield* choose('rowoon','문 양쪽에서 서로 밀지 말라고 소리친다.',['바닥에 농구공을 놓아 본다','공을 받아 셔터 멈춤판을 겨눈다']))===1;
     if(!F.rowoon){
@@ -56,7 +91,7 @@ export function coachScenes(t){
         '팬이 쉰 구간에도 카트가 혼자 굴러갔다. 민서가 손바닥을 유리에 댔다. 도윤이 하키채를 내려놓고 손바닥을 맞댄다.');
       put(25,65.8,16.3);
       yield* visit([63.65,15.57,1],'유리 너머 지안의 카트 고정 확인',{r:1.45});
-      S.gate=false;
+      yield* reopen();
       yield* visit(23,'건우와 로운 발목의 끈 빼기',{r:2.25});
       yield* lines([26,'다칠 뻔했잖아!'],[23,'그러니까.','joy']);
     } else {
@@ -64,7 +99,7 @@ export function coachScenes(t){
       yield* lines('건우가 걸쇠를 푼다. 도윤은 하키채로 통로를 막고 서준이 보조 셔터를 내린다.',[23,'셔터 왼쪽에 판 보여? 거기!']);
       yield* dial('ball','농구공 던지기',.26,.73,.065,v=>art.read('meter',{title:'셔터 멈춤판',tag:'농구공',value:v,zone:[.665,.795],read:'← 조준 →',hint:'몸을 옆으로 움직여 표시 안에 맞춘다.'}),v=>v<.73?'공이 왼쪽으로 빠졌어.':'살짝 오른쪽을 맞혔어.');
       yield* animate(.82,v=>art.read('slope',{title:'굴러가는 빈 병',value:v,shot:true,hint:'5호차에서 카페칸으로 바퀴가 밀린다.'}));
-      S.gate=false;
+      yield* reopen();
       yield* visit([65.1,15.5,.55],'카트가 멈춘 틈에 끈 걷어 내기');
       yield* say(28,'됐다. …내 발 빠졌어.');
       F.rescue=(yield* choose('rescue','도윤이 가방을 치우려고 숙였다.',['멈춤판 쪽으로 가서 받아 준다','건우에게 부탁하고 로운을 돕는다']))===0;
@@ -97,7 +132,7 @@ export function coachScenes(t){
     while(tested.size<3){
       const wantedIndex=leftOptions.findIndex(n=>!tested.has(n));
       const i=yield* choose('basic','기본 열두 칸 · 두 구역을 같이 본다.',['5호차 8 / 후미 4','양쪽에 6씩','5호차 4 / 후미 8'],wantedIndex,true);
-      p.left=leftOptions[i];tested.add(p.left);
+      p.left=leftOptions[i];F.lastAllocation=p.left;tested.add(p.left);
       const trial=balance(0,p.left,0);
       yield* say(4,'5호차 '+trial.supply[0]+'칸, 후미 '+trial.supply[1]+'칸. '+(i===0?'한쪽이 남아도 뒤는 네 칸이나 모자라.':i===1?'여긴 하나, 뒤는 두 칸 부족해.':'뒤는 맞는데 우리 쪽이 세 칸 모자라.'));
       if(!tested.has(6)&&!tested.has(4)) yield* say(0,'같은 자리만 보면 반대쪽은 계속 안 보여. 다른 배분도 볼게.');
@@ -118,7 +153,9 @@ export function coachScenes(t){
     mission('후미 자원자와 상의해서 모듈, 기록, 이동 순서를 정한다.',
       ['두 구역을 함께 충족','받는 쪽에서 인계 확인','두 회선 응답 뒤 전환'],
       ['열두 칸에 세 칸을 더하면 인원과 정확히 같아.','부족한 쪽이 완전히 없어야 해.','이동 0명은 중앙 4+3, 한 명은 중앙 8, 두 명은 중앙 6+3.']);
-    yield* visit([63.4,15.55,1.17],'5호차로 돌아가 자원자 확인');
+    put(13,63.47,17.39,null,-2.03);put(22,65.36,15.47,null,Math.PI);
+    yield* visit([62.5,15.5,1.17],'5호차로 돌아가 자원자 확인',{r:.69});
+    yield* frameDoor(62.47,15.58,-.035);
     const p=panel(true);
     yield* lines(['유나래 · L8','나 기침한다고 끌어오지 마. 나 너랑 말하고 있잖아. 나한테 물어봐.'],
       ['허준영 · L8','내 얼굴 보고도 그 말 하나 궁금해서. 나 넘어가도 돼.'],

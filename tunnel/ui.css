@@ -311,3 +311,29 @@
   .t30 .q-text, .t30 .title-kick { display: none; } .t30 .quest { width: 260px; padding: 8px 12px; } .t30 .q-title { font-size: 15px; } .t30 .q-steps li { font-size: 12px; } .t30 .dlg-box { min-height: 72px; padding: 19px 42px 13px 22px; } .t30 .dlg-text { font-size: 16.5px; } .t30 .vn { padding-bottom: 12px; gap: 8px; } .t30.is-bark .vn { padding-bottom: 76px; } .t30 .ch-list { gap: 7px; } .t30 .ch-btn { min-height: 44px; font-size: 15px !important; } .t30 .title-in { gap: 7px; padding-top: 14px; padding-bottom: 14px; } .t30 .logo { font-size: 52px; } .t30 .title-hook { font-size: 15px; } .t30 .btn-start { min-height: 46px; font-size: 18px !important; } .t30 .vit { bottom: 14px; } .t30.is-touch .tbtns { bottom: 74px; gap: 8px; } .t30 .notices { top: 120px; }
 }
 @media (prefers-reduced-motion: reduce) { #ui *, #ui *::before, #ui *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+/* 2학년 3반 수첩 */
+#ui .notes-list.classbook { display:block; min-height:0; overscroll-behavior:contain; word-break:keep-all; }
+#ui .cb-heading strong {font-size:17px; font-weight:800; color:#452d36}
+#ui .cb-heading p {font-size:13px; margin:5px 0 0; line-height:1.55; color:#6d5351}
+#ui .cb-filter {display:flex; gap:5px; position:sticky; top:0; padding:9px 0 12px; z-index:1; background:var(--cream)}
+#ui .cb-filter button {background:#ebdfd1; font-size:13px; padding:7px 12px!important; font-weight:700; color:#5e4240; border-radius:9px; min-height:36px}
+#ui .cb-filter [aria-pressed=true] {background:#195c60; color:#fafcf7}
+#ui .cb-grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr)); gap:10px}
+#ui .cb-person {background:#fffefa; border:1px solid #e9d8c2; border-left:6px solid var(--student-color); border-radius:12px; padding:12px 14px}
+#ui .cb-person h3 {display:flex; align-items:center; flex-wrap:wrap; gap:7px; color:#332735; line-height:1.35; font-size:17px}
+#ui .cb-person strong {font-weight:800}
+#ui .cb-num {font-variant-numeric:tabular-nums; font-size:13px; padding:2px 6px; background:#234451; color:white; border-radius:6px}
+#ui .cb-place,#ui .cb-echo {font-size:12px; color:#775f59; font-weight:600}
+#ui .cb-echo {margin-left:auto}
+#ui .cb-echo.heard {color:#116863}
+#ui .cb-look {font-size:13px; color:#6d5753; line-height:1.45; margin-top:5px}
+#ui .cb-memory {font-size:14px; line-height:1.55; color:#352d35; margin-top:6px}
+@media(max-width:530px){
+  #ui .m-notes .nt-tabs {display:grid; grid-template-columns:1.14fr 1.47fr 1fr .77fr 1fr; gap:3px; padding:8px 8px 0}
+  #ui .m-notes .nt-tabs button {font-size:12px; padding:6px 2px!important; line-height:1.35; min-height:38px; word-break:keep-all}
+  #ui .notes-list.classbook {padding:13px 12px 22px}
+  #ui .cb-filter button {font-size:12.5px; flex:1; padding:7px 2px!important; min-height:38px}
+  #ui .cb-person {padding:12px}
+  #ui .cb-person h3 {gap:5px}
+}

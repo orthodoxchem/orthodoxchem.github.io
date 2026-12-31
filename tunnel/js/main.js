@@ -1,4 +1,7 @@
+import {makeMovement} from './movement.js';
 // 시작, 게임 루프, 조작, 카메라. 이야기(퀘스트, 대사)는 story.js 가 맡는다. (통합 담당 소유)
+import {createCoach} from './coach.js';
+import {makeGuide} from './guide.js';
 import { createMatch } from './match.js';
 import { createLobby } from './lobby.js';
 import { createSurface } from './surface.js';
@@ -29,6 +32,7 @@ const view = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, dirX: 1, dirZ: 0, eyeY: 0 };
 const inp = { mx: 0, my: 0, ax: 0, ay: 0, atk: false, use: -1, pow: false, aimed: true }, keys = {}, mouse = { dx: 0, dy: 0, locked: false, drag: false, down: false, moved: 0 };
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 // story = 지금 판을 이끄는 쪽. 이야기(tale) 또는 배틀로얄(battle). 둘은 같은 모양의 객체다.
+let coach,guide,moves;
 let tale = null, battle = null, mode = 'story', lobby, surface, match, netAt=0, pumpTimer;
 const newSim = () => new G.Sim({ seed: qs.has('seed') ? +qs.get('seed') : 7, mapSeed: MAP_SEED, club: 'chem', duo: true, cast: true, story: true });
 
@@ -50,7 +54,7 @@ const api = {
   get saved() { return store.get('surface',null)||store.get('cp', null); },
   restart() {
     if(mode==='battle'){toTitle();lobby.open();return;}
-    if (story && paused && state === 'play') { setPaused(false); story.retry(); lock(); }
+    if (story && paused && state === 'play') { moves?.reset();setPaused(false); story.retry(); lock(); }
     else begin();
   },
   surface(flags) { enterSurface(flags,false); },
@@ -60,10 +64,11 @@ const api = {
   ending(d) { ending3d = true; safe(ending, 'show', d); }, result(d) { state = 'result'; unlock(); safe(ui, 'result', d); },
   shake(v) { shake = Math.max(shake, v); },
 };
-function lock() { if (touchDev || qs.has('nolock')) return; try { const p = canvas.requestPointerLock && canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch { } }
+function lock() { if (story?.lock||story?.choice||ui?.notesOpen||touchDev || qs.has('nolock')) return; try { const p = canvas.requestPointerLock && canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch { } }
 function unlock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch { } }
 
 function enterSurface(flags,resume) {
+  moves?.reset();coach?.exit();guide?.draw(false);canvas.classList.remove('lost-focus');
   state='surface';mode='story';paused=false;ending3d=false;
   unlock();safe(ending,'hide');tale.cleanup?.();safe(ui,'setPaused',false);
   safe(audio,'setMute',true);$('#ui').hidden=true;$('#surface').hidden=false;
@@ -87,21 +92,22 @@ function networkStep(now,idle=false){
   // 정상 프레임과 비활성 탭에서 같은 속도로 경기 시간을 센다.
   while(left>0.00001 && state==='play'){
     const d=Math.min(.05,left);left-=d;match.tick(d,cmd);
-    cmd.use=-1;cmd.atk=cmd.pow=false;
+    cmd.use=-1;cmd.atk=cmd.pow=cmd.jump=false;cmd.gesture='';
     ctx.sim=sim;ctx.me=sim.me;ctx.state=state;ctx.story=battle.hud;
     battle.update(d,ctx);events(ctx);
   }
 }
 function begin(startAt, save) {
   if(mode==='battle' && (!match || state!=='title'))return;
-  tale.cleanup?.();
+  moves?.reset();coach?.exit(); guide?.cancel(); tale.cleanup?.();
   safe(audio, 'unlock'); sim = mode==='battle'?match.sim:newSim(); T30.sim = sim; shake = kick = 0; paused = false; ending3d = false; view.pitch = 0; for (const k in keys) keys[k] = 0; Object.assign(inp, { mx: 0, my: 0, atk: false, use: -1, pow: false });
   safe(ending, 'hide'); safe(ui, 'startMatch', sim); state = 'play';
   if (typeof startAt === 'string') { story.startAt = startAt; story.save = save || null; }
-  story.reset(sim); safe(chars, 'reset', sim); safe(fx, 'reset', sim); safe(world, 'reset', sim); if(mode==='story')lock();
+  story.reset(sim); safe(chars, 'reset', sim); safe(fx, 'reset', sim); safe(world, 'reset', sim);
   if (mode==='story' && qs.has('pos')) { const [x, y, a, p] = qs.get('pos').split(',').map(Number); if (sim.walk(x, y)) { sim.me.x = x; sim.me.y = y; } view.yaw = a || 0; view.pitch = p || 0; }
 }
 function toTitle() {
+  moves?.reset();coach?.exit();guide?.draw(false);
   clearInterval(pumpTimer);match=null;lobby?.shutdown();tale?.cleanup?.();
   if(state==='surface'){surface.stop(); $('#surface').hidden=true;$('#ui').hidden=false;safe(audio,'setMute',mute);}
   mode = 'story'; story = tale; unlock(); safe(ending, 'hide'); ending3d = false; state = 'title'; paused = false; sim = newSim(); T30.sim = sim; story.stage(sim); safe(chars, 'reset', sim); safe(fx, 'reset', sim); safe(world, 'reset', sim); titleView(); safe(ui, 'showTitle', { found: api.notes.filter(n => api.found.has(n.id)).length, total: api.notes.length }); }
@@ -116,38 +122,45 @@ const titleView = () => { const c = sim.cars[3]; sim.me.x = c.x0 - 7.5; sim.me.y
 // ── 조작 ──
 addEventListener('keydown', e => {
   if (state==='surface'||$('#lobby').open||e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code;
+  if(k==='Escape' && moves?.expanded){moves.close();return;}
   if (k === 'Escape' || k === 'KeyP') { if (state === 'play') { if (paused) api.resume(); else setPaused(true); } return; }
-  if (k === 'KeyN' && state !== 'boot') { safe(ui, 'notes'); return; }
+  if (k === 'KeyN' && state !== 'boot') { safe(ui, 'notes'); if(ui.notesOpen)unlock();return; }
+  if(ui?.notesOpen)return;
   if (state !== 'play' || paused) return; if (/^(Arrow|Space|Tab)/.test(k)) e.preventDefault(); keys[k] = 1; if (e.repeat) return;
   if (story.choice) { if (/^(Digit|Numpad)[1-4]$/.test(k)) { const i = +k[k.length - 1] - 1; if (i < story.choice.n) story.choice.pick(i); } return; }
+  if(moves.key(k))return;
+  if (mode==='story' && tale.S.dial && (k==='ArrowLeft'||k==='ArrowRight')) {
+    keys[k]=0;tale.S.nudge+=(k==='ArrowLeft'?-1:1)*(tale.S.dial.fine?.0025:.01);return;
+  }
   if (k === 'Enter' || k === 'NumpadEnter') { story.next(); return; }
   if (/^Digit[1-6]$/.test(k)) inp.use = +k[5] - 1;
   if (k === 'Space') { if (story.lock) story.next(); else inp.pow = true; }
+  if (k === 'KeyG' && mode==='story')guide.toggle();
   if (k === 'KeyQ' && mode==='battle') battle.attack();
-  if (k === 'KeyF' || k === 'KeyE') story.interact(); if (k === 'KeyR') story.pal(); if (k === 'KeyH') story.hint();
+  if (k === 'KeyF' || k === 'KeyE') {if(story.hud?.hot?.near)moves.reach();story.interact();} if (k === 'KeyR') story.pal(); if (k === 'KeyH') story.hint();
 });
 addEventListener('keyup', e => { keys[e.code] = 0; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; mouse.drag = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !ending3d) setPaused(true); });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
-  if (state !== 'play' || paused) return; mouse.moved = 0; mouse.down = true;
+  if (state !== 'play' || paused || ui?.notesOpen) return; mouse.moved = 0; mouse.down = true;
   if (!mouse.locked && !touchDev && !qs.has('nolock') && !story.choice) { lock(); if (story.lock) story.next(); else if(mode==='battle' && e.button===0)battle.attack(); return; }
-  if (e.button === 0) { if (story.choice) return; if (story.lock) story.next(); else if(mode==='battle')battle.attack(); else story.interact(); } else if (e.button === 2) mouse.drag = true;
+  if (e.button === 0) { if (story.choice) return; if (story.lock) story.next(); else if(mode==='battle')battle.attack(); else {if(story.hud?.hot?.near)moves.reach();story.interact();} } else if (e.button === 2) mouse.drag = true;
 });
 addEventListener('mouseup', () => { mouse.drag = false; mouse.down = false; });
 addEventListener('mousemove', e => { if (mouse.locked || mouse.drag || (mouse.down && !mouse.locked)) { mouse.dx += e.movementX || 0; mouse.dy += e.movementY || 0; } });
-document.addEventListener('pointerlockchange', () => { const was = mouse.locked; mouse.locked = document.pointerLockElement === canvas; if (was && !mouse.locked && state === 'play' && !paused && !story.choice && !ending3d) setPaused(true); });
+document.addEventListener('pointerlockchange', () => { const was = mouse.locked; mouse.locked = document.pointerLockElement === canvas; if (was && !mouse.locked && state === 'play' && !paused && !story.choice && !ui?.notesOpen && !ending3d) setPaused(true); });
 
 function readInput(dt) {
   const me = sim.me, ti = (ui && ui.input) || {}, sens = 0.0023, lk = story.lock || !!story.choice;
   if (ti.pause) { ti.pause = false; setPaused(true); return; }
   if (ti.next) { ti.next = false; story.next(); } if (ti.hint) { ti.hint = false; story.hint(); }
   if (ti.atk) { ti.atk=false; if(mode==='battle')battle.attack(); }
-  if (ti.interact) { ti.interact = false; story.interact(); } if (ti.pal) { ti.pal = false; story.pal(); }
+  if (ti.interact) { ti.interact = false; if(story.hud?.hot?.near)moves.reach();story.interact(); } if (ti.pal) { ti.pal = false; story.pal(); }
   if (lk) { // 대화 중: 말하는 사람 쪽으로 시선이 천천히 돌아간다
     inp.mx = inp.my = 0; inp.pow = false; inp.use = -1; mouse.dx = mouse.dy = 0; ti.lookX = ti.lookY = 0; ti.use = -1; ti.pow = false; const f = story.focus;
-    if (f) { const a = Math.atan2(f.y - me.y, f.x - me.x), d = Math.hypot(f.x - me.x, f.y - me.y); let q = a - view.yaw; q -= Math.round(q / (Math.PI * 2)) * Math.PI * 2; const k = 1 - Math.exp(-dt * 5); view.yaw += q * k; const p = clamp(Math.atan2(m(f.pose === 'sit' || f.pose === 'crouch' ? .85 : 1.36) - m(EYE), Math.max(.8, d)) - .06, -.6, .2); view.pitch += (p - view.pitch) * k; }
+    if (f) { const a = Math.atan2(f.y - me.y, f.x - me.x), d = Math.hypot(f.x - me.x, f.y - me.y); let q = a - view.yaw; q -= Math.round(q / (Math.PI * 2)) * Math.PI * 2; const k = 1 - Math.exp(-dt * 5); view.yaw += q * k; const p = clamp(Math.atan2(m(f.pose === 'sit' || f.pose === 'crouch' ? .89 : 1.36) - m(EYE+(story.eyeOffset||0))+engine.heightAt(f.x,f.y)-engine.heightAt(me.x,me.y), Math.max(.8, d)) - .06, -.6, .2); view.pitch += (p - view.pitch) * k; }
     inp.ax = me.x + Math.cos(view.yaw) * 3; inp.ay = me.y + Math.sin(view.yaw) * 3; return;
   }
   view.yaw += mouse.dx * sens + (ti.lookX || 0) * 0.0052 + ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * dt * 2.4;
@@ -179,27 +192,46 @@ const V = new THREE.Vector3(), ctx = { sim: null, me: null, view, time: 0, dt: 0
 let last = performance.now(), frames = 0, auto = null, pw = 1;
 function frame(now) {
   requestAnimationFrame(frame); let dt = Math.min(.05, (now - last) / 1000); last = now; if (!(dt > 0)) dt = 0.016; tm += dt;
-  if (!sim || state==='surface') return; const me = sim.me, playing = state === 'play' && !paused && !qs.has('freeze');
+  if (!sim || state==='surface') return; const me = sim.me, playing = state === 'play' && !paused && !ui?.notesOpen && !qs.has('freeze');
   ctx.sim = sim; ctx.me = me; ctx.time = tm; ctx.dt = dt; ctx.state = state; ctx.paused = paused; ctx.quality = quality; ctx.chars = chars; ctx.world = world; ctx.quiz = !!story.choice; ctx.story = state === 'play' ? story.hud : null;
   if (state==='play' && mode==='battle') {
-    if(!paused && me.alive)readInput(dt);
+    if(!paused && !ui?.notesOpen && me.alive)readInput(dt);else Object.assign(inp,{mx:0,my:0,atk:false,pow:false,use:-1});
+    moves.input(playing&&me.alive&&!story.lock&&!story.choice,true,me);
     networkStep(performance.now());
   } else if (playing) {
-    if (!me.alive) { inp.mx = inp.my = 0; inp.atk = false; inp.use = -1; } else if (auto && mode === 'story') auto.input(dt, inp, view, story, sim); else if (!auto) readInput(dt);
-    if (!ending3d) sim.step(dt, inp); inp.use = -1; inp.pow = false; story.update(dt, ctx); if(state==='surface')return; events(ctx);
+    if (!me.alive) { inp.mx = inp.my = 0; inp.atk = false; inp.use = -1; } else if (auto && mode === 'story') auto.input(dt, inp, view, story, sim); else if (!auto) {readInput(dt);guide.steer(dt,inp,view,sim);}
+    moves.input(me.alive&&!ending3d&&!story.lock&&!tale.S.dial&&!tale.S.ride,false,me);
+    if (!ending3d) sim.step(dt, inp); inp.jump=false;inp.gesture=''; inp.use = -1; inp.pow = false; story.update(dt, ctx); if(state==='surface')return; events(ctx);
   }
+  if(story.choice && mouse.locked)unlock();
+  guide.draw(mode==='story' && playing && !ending3d);
+  const ride=state==='title'?'title':state==='play'&&mode==='story'?tale.S.ride:null;
+  ctx.ride=ride;
+  const free=state==='play'&&me.alive&&!story.lock&&!story.choice&&!ending3d&&!ride&&!(mode==='story'&&tale.S.dial);
+  moves.ready(playing&&free,mode==='battle');
+  canvas.classList.toggle('lost-focus',!!(playing&&mode==='story'&&tale.S.blur&&!calm.matches));
+  if(ride){
+    ctx.power=1;
+    coach.update(paused?0:dt,ride,sim.ents[1]);
+    safe(audio,'update',dt,ctx);safe(ui,'update',dt,ctx);
+    if(!SKIP||frames<4||frames%SKIP===0)engine.render(dt);
+    if(++frames===3){window.READY=true;bootEl.classList.add('done');}
+    return;
+  }
+  if(coach.active)coach.exit();
   // 정전: 고정 조명이 꺼지고 손전등만 남는다
   const target = state === 'title' ? 1 : story.power; pw += (target - pw) * Math.min(1, dt * 7); ctx.power = pw; engine.lights.power = pw; engine.uniforms.uBake.value = pw; engine.uniforms.uDark.value = 1 - pw;
   // 카메라
   const cam = engine.camera, fl = sim.floating(me) ? m(.05) : 0, sp = Math.hypot(me.vx, me.vy), bob = Math.sin(me.walk * 2.3) * m(.028) * clamp(sp / 3, 0, 1) * (fl ? 0 : 1);
   view.dirX = Math.cos(view.yaw); view.dirZ = Math.sin(view.yaw); view.x = me.x; view.z = me.y;
   if (state === 'title') { view.yaw = (engine.camera.aspect < 1 ? .2 : -0.16) + Math.sin(tm * .11) * .07; view.pitch = (engine.camera.aspect < 1 ? -.36 : .03) + Math.sin(tm * .17) * .015; }
-  view.y = view.eyeY = engine.heightAt(me.x, me.y) + m(EYE) + m(story.eyeOffset||0) + fl + bob;
+  view.y = view.eyeY = engine.heightAt(me.x, me.y) + m(EYE) + m(story.eyeOffset||0) + fl + bob + m(moves.eye(paused?0:dt,me,free));
   let fall = 0; if (!me.alive) { const k = clamp((story.deadT || 0) / .9, 0, 1); fall = k * k * (3 - 2 * k); view.y = view.eyeY = lerp(view.y, engine.heightAt(me.x, me.y) + m(.3), fall); }
   if (shake > 0) shake = Math.max(0, shake - dt * 1.1); const sk = Math.min(1, shake) * .035 * (calm.matches ? .25 : 1), r = () => (Math.random() - .5) * sk;
   if (me.hitT > 0.2) kick = .05; kick *= Math.exp(-dt * 9);
   cam.position.set(view.x + r(), view.y + r(), view.z + r());
   cam.rotation.set(view.pitch + kick + r(), -view.yaw - Math.PI / 2, Math.cos(me.walk * 1.15) * .004 * clamp(sp / 3, 0, 1) + fall * 1.1); cam.updateMatrixWorld();
+  moves.camera(dt,ctx,cam,free);
   if (ending3d) safe(ending, 'update', dt, ctx); else { safe(world, 'update', dt, ctx); safe(chars, 'update', dt, ctx); safe(fx, 'update', dt, ctx); }
   safe(audio, 'update', dt, ctx); safe(ui, 'update', dt, ctx);
   if (!SKIP || frames < 4 || frames % SKIP === 0) engine.render(dt);   // SKIP: 시험용 (?skip=12 → 열두 프레임에 한 번만 그린다)
@@ -224,6 +256,9 @@ const T30 = window.T30 = { engine, G, view, api, ctx, sim: null, get world() { r
     audio = await make('audio', cAudio, 'createAudio', { mute }); safe(audio, 'setMute', mute);
     if (!qs.has('nopost')) { try { engine.post = await cPost(engine); } catch (e) { console.error('[post] 실패', e); engine.post = null; } }
     try { ending = await cEnd(engine); } catch (e) { console.error('[ending]', e); }
+    coach=createCoach(engine,chars);
+    guide=makeGuide({tale,ui,root:$('#ui'),onReach:()=>moves.reach()});
+    moves=makeMovement({root:$('#ui'),engine,inp,keys,view,ui,guide,calm});
     surface=createSurface({root:$('#surface'),store,onTitle:toTitle,engine,api,chars});
     lobby=createLobby({root:$('#lobby'),G,store,start:startNetwork,unlock:()=>safe(audio,'unlock'),
       packet:(seat,msg)=>match?.receive(seat,msg), drop:seat=>match?.drop(seat),

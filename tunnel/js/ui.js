@@ -2,6 +2,7 @@
 // DOM 으로만 그린다. 규격은 SPEC.md 10.2. 모양은 ui.css.
 import { RELAYS } from './relay.js';
 import { CLASS } from './story.js';
+import { renderClassbook } from './classbook.js';
 import { THREE } from './lib.js';
 import { G, m, clamp } from './const.js';
 
@@ -38,8 +39,8 @@ const MOOD = {
 const AVATAR = `<svg class="ava" viewBox="0 0 48 48" aria-hidden="true"><defs><clipPath id="t30ava"><circle cx="24" cy="24" r="24"/></clipPath></defs><g clip-path="url(#t30ava)"><rect width="48" height="48" fill="#4a2338"/><path d="M7 33C3.500 17 11 5.500 24 5.500S44.500 17 41 33l-2 15H9z" fill="#1b1520"/><path d="M17 36h14v12H17z" fill="#f6cfbd"/><path d="M6 48c1-7 8-9.500 18-9.500S41 41 42 48z" fill="#e9e4dc"/><path d="M19 39.500l5 4 5-4" fill="none" stroke="#e23b2e" stroke-width="2.200" stroke-linecap="round"/><ellipse cx="24" cy="26.500" rx="10.800" ry="11.300" fill="#ffe4d6"/><path d="M12 26c-.5-10 5-15.500 12-15.500S36.500 16 36 26c-3.300-1.200-5.800-3.800-7.200-7.500C26 22.300 20.500 25.300 12 26z" fill="#1b1520"/><ellipse cx="19.300" cy="28.300" rx="1.500" ry="2.100" fill="#35202c"/><ellipse cx="28.700" cy="28.300" rx="1.500" ry="2.100" fill="#35202c"/><path d="M16.500 24.800l4.300.700M31.500 24.800l-4.300.700" stroke="#1b1520" stroke-width="1.300" stroke-linecap="round"/><ellipse cx="16.600" cy="32" rx="2.300" ry="1.300" fill="#ff8fb0" opacity=".75"/><ellipse cx="31.400" cy="32" rx="2.300" ry="1.300" fill="#ff8fb0" opacity=".75"/><path d="M22.300 34.300q1.700 1 3.400 0" stroke="#a8455c" stroke-width="1.200" fill="none" stroke-linecap="round"/></g></svg>`.replace(/(\d)\.(\d)00\b/g, '$1.$2');
 const HEART5 = n => { let s = ''; for (let i = 0; i < n; i++) s += `<i class="hrt"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="hb" d="${HEART}"/></svg><b><svg viewBox="0 0 24 24" aria-hidden="true"><path class="hf" d="${HEART}"/></svg></b></i>`; return s; };
 
-const KEYS = [['W A S D', '이동'], ['마우스', '시점'], ['F', '조사 · 사용'], ['Enter', '대사 넘기기'], ['1 – 6', '물건 쓰기 · 던지기'], ['스페이스', '초능력'], ['R', '리안에게 부탁'], ['H', '힌트'], ['N', '과학 노트'], ['Esc', '메뉴'], ['클릭 · Q', '공격 (배틀로얄)']];
-const TOUCHES = [['왼쪽 화면', '끌어서 이동'], ['오른쪽 화면', '끌어서 둘러보기'], ['조사', '가까운 것을 조사 · 사용'], ['능력', '초능력 사용'], ['리안', '리안에게 부탁'], ['힌트', '리안의 힌트'], ['대사창', '눌러서 넘기기'], ['물건 칸', '눌러서 쓰기']];
+const KEYS = [['W A S D', '이동'], ['마우스', '시점'], ['E / F', '조사 · 사용'], ['Enter', '대사 넘기기'], ['1 – 6', '물건 쓰기 · 던지기'], ['스페이스', '초능력'], ['R', '리안에게 부탁'], ['G', '길 따라 걷기'], ['H', '힌트'], ['N', '과학 노트'], ['Esc', '메뉴'], ['클릭 · Q', '공격 (배틀로얄)'], ['M','동작'], ['C / Z', '앉기 / 포복'], ['J / Shift','점프 / 달리기'], ['T / X','손 흔들기 / 앞 가리키기'], ['V','1인칭과 3인칭 전환'], ['B','소지품 보기'], ['← →','장비 한 칸씩 조절']];
+const TOUCHES = [['왼쪽 화면', '끌어서 이동'], ['오른쪽 화면', '끌어서 둘러보기'], ['조사', '가까운 것을 조사 · 사용'], ['능력', '초능력 사용'], ['리안', '리안에게 부탁'], ['힌트', '리안의 힌트'], ['대사창', '눌러서 넘기기'], ['물건 칸', '눌러서 쓰기'], ['동작','앉기, 포복, 점프, 달리기, 신호, 시점, 가방']];
 const QUAL = [['low', '낮음'], ['mid', '보통'], ['high', '높음']];
 const SPEAKER = { '한겨울': 'me', '홍리안': 'pal' };
 
@@ -103,7 +104,7 @@ const TEMPLATE = `
     <p class="title-kick">과학으로 빠져나오는 재난 어드벤처</p>
     <h1 class="logo"><span class="logo-a">터널</span><span class="logo-b">30</span><svg class="logo-scarf" viewBox="0 0 220 18" aria-hidden="true"><path d="M3 9c22-8 38 8 60 1s40-8 62 0 44 6 92-3"/></svg></h1>
     <p class="title-sub"><span>터널  ·  달 없는 땅</span></p>
-    <p class="title-hook">나를 빼고 열차가 떠났다.<br>이번엔 내가, 다 탔는지 세어야 한다.</p>
+    <p class="title-hook">수학여행 첫날, 우리 반 서른 명이 열차에 탔다.<br>그런데 출석등은 스물아홉 개만 켜졌다.</p>
     <div class="title-go"><button class="btn-start" type="button"><span>스토리 <small>1인</small></span></button><button class="btn-cont" type="button" hidden><b>이어서 하기</b><span></span></button><button class="btn-battle" type="button"><b>배틀로얄</b><span>온라인 · 2~30인</span></button></div>
     <div class="title-row"><button class="pill" type="button" data-act="notes">${IC.note}<span>과학 노트</span><b class="notes-count">0/0</b></button><button class="pill" type="button" data-act="help"><span>조작법</span></button></div>
     <div class="title-row set-slot"></div>
@@ -156,7 +157,7 @@ export async function createUI(root, api) {
 
   // ── 제목 ──
   const titleEl = $('.title');
-  $('.title-keys').innerHTML = KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('');
+  $('.title-keys').innerHTML = KEYS.slice(0,13).map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('');
   $('.btn-start').addEventListener('click', () => { blur(); api.start(); }); const contEl = $('.btn-cont'); contEl.addEventListener('click', () => { blur(); api.start({ cont: true }); });
   $('.btn-battle').addEventListener('click',()=>{blur();api.startBattle();});
   function showTitle(o) {
@@ -169,14 +170,18 @@ export async function createUI(root, api) {
 
   // ── 과학 노트 / 조작법 ──
   const notesEl = $('.m-notes'), helpEl = $('.m-help');
+  const classTab=el('button',null,'우리 반');classTab.type='button';
+  notesEl.querySelector('.nt-tabs').append(classTab);
   const noteTabs=[...notesEl.querySelectorAll('.nt-tabs button')];
   let page=0;
   noteTabs.forEach((b,i)=>b.addEventListener('click',()=>{page=i;notes(true);}));
   function notes(v) {
-    const open = v == null ? notesEl.hidden : !!v; ui.notesOpen = open;
+    const opening=notesEl.hidden,open = v == null ? opening : !!v; ui.notesOpen = open;
     if (open) {
       const list = allNotes(), found = api.found || new Set(), box = $('.notes-list'); box.replaceChildren(); let n = 0;
       const seen=new Set(api.store.get('echoLog',[]));
+      box.tabIndex=0;
+      box.classList.toggle('classbook',page===4);
       noteTabs[1].textContent='잔향 '+seen.size+'/'+RELAYS.length;
       noteTabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===page));
       if(page===0)for (const nt of list) {
@@ -185,6 +190,7 @@ export async function createUI(root, api) {
         else { a.append(el('h3', null, '아직 모르는 원리')); if (nt.hint) a.append(el('p', 'nt-hint', nt.hint)); }
         box.append(a);
       }
+      else if(page===4)renderClassbook(box,found,seen,el);
       else {
         const intro=[
           '', '1부에서 들을 수 있는 아홉 묶음의 가상 교신이야. 본편으로 돌아가기를 눌러 건너뛸 수 있어. 답장을 받으면 여기서 다시 읽을 수 있어.',
@@ -205,9 +211,10 @@ export async function createUI(root, api) {
           box.append(a);
         }
       }
-      notesEl.querySelector('.notes-count').textContent = page===0?n+'/'+list.length:page===1?'':RELAYS.length+'종';box.scrollTop=0;
+      notesEl.querySelector('.notes-count').textContent = page===0?n+'/'+list.length:page===1?'':page===4?CLASS.length+'명':RELAYS.length+'종';box.scrollTop=0;
     }
     show(notesEl, open); if (open) show(helpEl, false);
+    if(open&&opening)noteTabs[page].focus({preventScroll:true});
   }
   function help(v) {
     const open = v == null ? helpEl.hidden : !!v;
@@ -215,7 +222,7 @@ export async function createUI(root, api) {
       const box = $('.help-list'); box.replaceChildren();
       const sect = (name, rows) => { box.append(el('h3', null, name)); const dl = el('dl', 'keys'); for (const [k, t] of rows) { const dt = el('dt'); dt.append(el('kbd', 'key', k)); dl.append(dt, el('dd', null, t)); } box.append(dl); };
       if (touchOn) { sect('터치', TOUCHES); sect('키보드와 마우스', KEYS); } else { sect('키보드와 마우스', KEYS); sect('터치', TOUCHES); }
-      box.append(el('p','help-tip',api.mode==='battle'?'클릭 또는 Q로 공격해. F나 E로 보급함을 열거나 여진석을 바꿔. 스페이스로 초능력을 쓰고, 물건은 숫자 키로 사용해. 방장이 나가면 경기가 끝나.':'막히면 H로 힌트를 받아. 이야기 도중 여진석에 깃든 54개의 잔향을 선택해서 들을 수 있어.'));
+      box.append(el('p','help-tip',api.mode==='battle'?'클릭 또는 Q로 공격해. F나 E로 보급함을 열거나 여진석을 바꿔. 스페이스로 초능력을 쓰고, 물건은 숫자 키로 사용해. 방장이 나가면 경기가 끝나.':'G를 누르면 목적지까지 걸어가. 이동 키로 멈추고 H로 힌트를 받아. 이야기 도중 여진석에 깃든 54개의 잔향을 선택해서 들을 수 있어.'));
     }
     show(helpEl, open); if (open) show(notesEl, false), ui.notesOpen = false;
   }
@@ -262,7 +269,7 @@ export async function createUI(root, api) {
   function finishLine() { if (!ln.open) return; ln.n = ln.text.length; tTyped.data = ln.text; tGhost.data = ''; ln.done = true; ui.lineDone = true; dlg.classList.add('done'); }
   function closeLine() { if (ln.raf) { cancelAnimationFrame(ln.raf); ln.raf = 0; } if (!ln.open) { ui.lineDone = true; return; } ln.open = false; ln.done = true; ln.who = null; ln.text = ''; ui.lineDone = true; show(dlg, false); syncVN(); }
   // 터치: 대사창(또는 화면)을 누르면 넘긴다. 마우스 클릭은 main 이 받는다.
-  const tapNext = e => { if (!touchOn || !ln.open || ln.bark || ch.open) return; e.preventDefault(); input.next = true; };
+  const tapNext = e => { if (!ln.open || ln.bark || ch.open) return; e.preventDefault(); input.next = true; };
   dlg.addEventListener('pointerdown', tapNext);
 
   // ── 선택지 ──
@@ -299,6 +306,18 @@ export async function createUI(root, api) {
     if(root.hidden||document.getElementById('lobby')?.open)return;
     if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code;
     if (k === 'Escape' && (!notesEl.hidden || !helpEl.hidden)) { notes(false); help(false); e.stopImmediatePropagation(); e.preventDefault(); return; }
+    if(!notesEl.hidden){
+      // 노트 안에서는 버튼·스크롤의 기본 동작만 유지한다. N으로 닫기는 메인 루프에서 처리한다.
+      if(k!=='KeyN'||e.repeat)e.stopImmediatePropagation();
+      if(k==='Tab'){
+        const first=notesEl.querySelector('.x'), buttons=notesEl.querySelectorAll('button,[tabindex="0"]');
+        const last=buttons[buttons.length-1];
+        if(e.shiftKey&&document.activeElement===first){last.focus();e.preventDefault();}
+        else if(!e.shiftKey&&document.activeElement===last){first.focus();e.preventDefault();}
+      }
+      return;
+    }
+    if(!helpEl.hidden)return;
     if (ch.open && pauseEl.hidden && /^(Digit|Numpad)[1-4]$/.test(k)) { const i = +k[k.length - 1] - 1; if (i < ch.n) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) pick(i); } }
   }
   addEventListener('keydown', onKey, true);
@@ -421,8 +440,8 @@ export async function createUI(root, api) {
     const d = Math.hypot(pal.x - me.x, pal.y - me.y), sp = Math.hypot(pal.vx || 0, pal.vy || 0);
     const s = st?.remote ? '후미 회선' : pal.alive === false ? '쓰러짐' : pal.down ? '주저앉음' : d < 4.5 ? '곁에 있음' : d < 14 ? (sp > .4 ? '따라오는 중' : '기다리는 중') : '멀리 있음';
     if (C.ps !== s) { C.ps = s; palSt.textContent = s; palSt.className = 'pal-st' + (d < 4.5 ? ' near' : d >= 14 ? ' far' : ''); }
-    const has = !!st && (st.palReady != null || st.palCd != null);
-    if (C.pp !== has) { C.pp = has; show(palPow, has); }
+    const has = !!st && (st.palReady || st.palCd>0);
+    if (C.pp !== has) { C.pp = has; show(palPow, has);show(tbPal, has); }
     if (has) {
       const cd = clamp(+st.palCd || 0, 0, 1), ready = st.palReady != null ? !!st.palReady : cd <= 0;
       if (C.pr !== ready) { C.pr = ready; cls(palPow, 'ready', ready); cls(tbPal, 'ready', ready); cls(tbPal, 'cool', !ready); }
@@ -469,7 +488,7 @@ export async function createUI(root, api) {
     }
     if (C.hr !== ring) { C.hr = ring; cls(hotEl, 'on', ring); }
     if (ring) { setTxt(hotLabel, 'hl', hot.label || ''); const nr = !!hot.near; if (C.hn2 !== nr) { C.hn2 = nr; cls(hotEl, 'near', nr); } }
-    const near = !talk && ((hot && hot.near) || pr), label = near ? (hot && hot.near ? hot.label : pr.text) || '' : '', key = near ? (hot && hot.near ? hot.key : pr.key) || 'F' : 'F';
+    const near = !talk && ((hot && hot.near && !hot.guided) || pr), label = near ? (hot && hot.near ? hot.label : pr.text) || '' : '', key = near ? (hot && hot.near ? hot.key : pr.key) || 'F' : 'F';
     if (C.pn !== !!near) { C.pn = !!near; show(promptEl, !!near); cls(tbAct, 'hot', !!near); }
     if (near) { setTxt(promptT, 'pt', label); setTxt(promptKey, 'pk', key); }
   }
@@ -488,14 +507,27 @@ export async function createUI(root, api) {
   function hideTag(t) { t.el.setAttribute("aria-hidden","true"); if (t.op !== 0) { t.op = 0; t.el.style.opacity = 0; } }
   function hideTags() { if (!tagsOn) return; tagsOn = false; for (let s = 0; s < TAGN; s++) { tagId[s] = -1; hideTag(tags[s]); } }
   function updTags(dt, ctx, sim, me) {
-    if (ln.open || vnOn || ctx.paused) { hideTags(); tagT = 0; return; }
+    if (ln.open || vnOn || ctx.paused || ctx.ride || ctx.story?.instrument) { hideTags(); tagT = 0; return; }
     tagsOn = true; tagT -= dt; if (tagT <= 0) { tagT = .12; scanTags(sim, me); }
+    const placed=[];
     const chars = ctx.chars, w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight, eng = api.engine;
     for (let s = 0; s < TAGN; s++) {
       const id = tagId[s]; if (id < 0) continue; tags[s].el.removeAttribute("aria-hidden"); const e = sim.ents[id], t = tags[s]; let ok = false;
+      if (e && sim.story && !sim.multiplayer) {
+        const dx=e.x-me.x,dy=e.y-me.y,d2=dx*dx+dy*dy;
+        let blocked=false;
+        for(let j=1;j<sim.ents.length;j++){
+          const b=sim.ents[j];if(j===id||!b?.alive||b.pose==='sit'||b.pose==='crouch')continue;
+          const bx=b.x-me.x,by=b.y-me.y,depth=bx*dx+by*dy;
+          if(depth>0&&depth<d2-.12&&(dx*by-dy*bx)**2<d2*.14){blocked=true;break;}
+        }
+        if(blocked){hideTag(t);continue;}
+      }
       if (e) { ok = chars && chars.headPos ? chars.headPos(id, v3) !== false : (v3.set(e.x, (eng && eng.heightAt ? eng.heightAt(e.x, e.y) : 0) + m(1.62), e.y), true); }
-      if (ok && ctx.toScreen(v3.x, v3.y + m(.2), v3.z, scr) && scr.x > -60 && scr.x < w + 60 && scr.y > 0 && scr.y < h + 30) {
+      if (ok && ctx.toScreen(v3.x, v3.y + m(.2), v3.z, scr) && scr.x > 45 && scr.x < w - 45 && scr.y > 36 && scr.y < h - 140) {
         const x = Math.round(scr.x), y = Math.round(scr.y), d = Math.hypot(e.x - me.x, e.y - me.y), op = Math.round(clamp((10 - d) / 3, 0, 1) * 10) / 10;
+        if(placed.some(([px,py])=>Math.abs(x-px)<69&&Math.abs(y-py)<25)){hideTag(t);continue;}
+        placed.push([x,y]);
         if (t.x !== x || t.y !== y) { t.x = x; t.y = y; t.el.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-100%)`; }
         if (t.op !== op) { t.op = op; t.el.style.opacity = op; }
       } else hideTag(t);

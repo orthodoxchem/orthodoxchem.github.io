@@ -107,6 +107,10 @@ export function buildKit(ac, opt = {}) {
   const S = {};
   const def = (name, o, f) => { S[name] = Object.assign({ name, r: 22, ref: 3, gap: .03, pri: 1, send: .3, v: 1, bus: 'world', last: -9, f }, o); };
 
+  def('cloth', {r:6,ref:1.4,gap:.14,send:.08}, (t,d)=>{
+    nz(B.white,'bandpass',1700,640,.57,t,.23,.11,d,.055);
+    nz(B.brown,'bandpass',400,180,.85,t+.07,.14,.19,d,.021);return .27;
+  });
   // 폭발: 깊은 몸통 + 찢는 소리 + 잔해 꼬리
   def('boom', { r: 36, ref: 6, gap: .08, pri: 3, send: .5 }, (t, d) => {
     tone('sine', 95, 30, t, 1.1, .9, d, .003); tone('triangle', 180, 45, t, .26, .45, d, .002);
@@ -402,7 +406,7 @@ export async function createAudio({ mute = false } = {}) {
   const P = { vol: 1, pan: 0, cut: 20000, send: 0 };             // locate 결과 (재사용)
   const acc = new Float64Array(9), pw = new Float32Array(64), pacc = new Float32Array(64), oEnd = new Float64Array(3);
   const chordP = { n: null, len: 7, a: 2.4, r: 4, bright: 900, bell: 0 };
-  let lastSim = null, scanT = 0, panT = 0, stepAcc = 0, prevWalk = 0, stepSide = 0;
+  let lastSim = null, scanT = 0, panT = 0, stepAcc = 0, prevWalk = 0, stepSide = 0, wasAirborne = false;
   let inCar = 0, won = false, mg = 0;
   let tBreath = 0, breathIn = true, tHeart = 0, tCough = 0, tDrip = 0, tGroan = 0, tTick = 0, tMus = 0, musI = 0, musMode = '', tBoom = 0;
   const lp = { fire: 0, elec: 0, gas: 0, co2: 0, water: 0 };    // 고리 소리의 좌우 (팬 갱신용)
@@ -444,7 +448,7 @@ export async function createAudio({ mute = false } = {}) {
   function play(name, x, y) { try { if (name === 'boilstop') { if (K) for (const v of K.voices) if (v.name === 'boil' && v.vin) { const t = K.ac.currentTime; v.vin.gain.setTargetAtTime(0, t, .15); v.end = Math.min(v.end, t + .8); K.S.boil.last = -9; } return; } if (name === 'note') { emit('note'); return; } emit(name, x, y); } catch (e) { warn(e); } }
   let warned = false; const warn = e => { if (!warned) { warned = true; console.error('[audio]', e); } };
 
-  function resetSim(sim) { lastSim = sim; won = false; stepAcc = 0; prevWalk = sim.me ? sim.me.walk : 0; pacc.fill(0); const n = Math.min(sim.ents.length, 64); for (let i = 0; i < n; i++) pw[i] = sim.ents[i].walk || 0; scanT = 0; if (K) K.stopBlips(K.ac.currentTime); }
+  function resetSim(sim) { lastSim = sim; won = false; stepAcc = 0; wasAirborne=false; prevWalk = sim.me ? sim.me.walk : 0; pacc.fill(0); const n = Math.min(sim.ents.length, 64); for (let i = 0; i < n; i++) pw[i] = sim.ents[i].walk || 0; scanT = 0; if (K) K.stopBlips(K.ac.currentTime); }
 
   function surface(sim, x, y) {
     const xi = x | 0, yi = y | 0; if (xi < 0 || yi < 0 || xi >= W || yi >= H) return 'st_con'; const i = yi * W + xi, t = sim.t[i];
@@ -504,14 +508,20 @@ export async function createAudio({ mute = false } = {}) {
 
       // ── 발소리 (나) ──
       const dw = me.walk - prevWalk; prevWalk = me.walk; const sp = Math.hypot(me.vx || 0, me.vy || 0);
-      if (active && !muted) {
-        if (dw > 0 && dw < 1 && !(sim.floating && sim.floating(me))) stepAcc += dw;
+      if (active && !muted && !ctx.ride) {
+        const airborne=me.jumpH>0,low=me.stance==='crawl';
+        if(airborne!==wasAirborne){
+          if(airborne||me.landT>0)emit(surface(sim,me.x,me.y),null,null,airborne?.57:1.22,airborne?1.12:.77);
+          stepAcc=0;wasAirborne=airborne;
+        }
+        if (dw > 0 && dw < 1 && !airborne && !(sim.floating && sim.floating(me))) stepAcc += dw;
         if (sp <= .3) stepAcc = Math.min(stepAcc, .5);
+        else if(low&&stepAcc>=.48){stepAcc=0;emit('cloth',null,null,.85,rr(.88,1.05));}
         else if (stepAcc >= .75) { stepAcc = 0; stepSide = 1 - stepSide; emit(surface(sim, me.x, me.y), null, null, .8 + R() * .25, (stepSide ? 1.04 : .96) * rr(.93, 1.07)); }
         // ── 다른 아이들 발소리 (10칸 안, 최대 3개) ──
         const ents = sim.ents, n = Math.min(ents.length, 64);
-        for (let i = 1; i < n; i++) { const e = ents[i], w = e.walk || 0, d = w - pw[i]; pw[i] = w; if (!(d > 0 && d < 1)) continue; const dx = e.x - me.x, dy = e.y - me.y; if (dx * dx + dy * dy > 100) { pacc[i] = 0; continue; }
-          if ((pacc[i] += d) >= .8) { pacc[i] = 0; const k = oEnd[0] < now ? 0 : oEnd[1] < now ? 1 : oEnd[2] < now ? 2 : -1; if (k >= 0) { const name = surface(sim, e.x, e.y), dd = K.S[name]; dd.last = -9; if (emit(name, e.x, e.y, .7, rr(.95, 1.2))) oEnd[k] = now + .16; dd.last = -9; } } }
+        for (let i = 1; i < n; i++) { const e = ents[i], w = e.walk || 0, d = w - pw[i]; pw[i] = w; if (!(d > 0 && d < 1)||e.jumpH>0) continue; const dx = e.x - me.x, dy = e.y - me.y; if (dx * dx + dy * dy > 100) { pacc[i] = 0; continue; }
+          if ((pacc[i] += d) >= .8) { pacc[i] = 0; const k = oEnd[0] < now ? 0 : oEnd[1] < now ? 1 : oEnd[2] < now ? 2 : -1; if (k >= 0) { const name = e.stance==='crawl'?'cloth':surface(sim, e.x, e.y), dd = K.S[name]; dd.last = -9; if (emit(name, e.x, e.y, .7, rr(.95, 1.2))) oEnd[k] = now + .16; dd.last = -9; } } }
 
         // ── 숨, 심장, 기침 ──
         const hp = me.hp == null ? 100 : me.hp, air = story && story.air != null ? story.air : 1, timer = story && story.timer != null ? story.timer : null;
@@ -525,7 +535,11 @@ export async function createAudio({ mute = false } = {}) {
 
       // ── 배경: 물방울, 먼 쇳소리, 식는 금속 ──
       if (!muted) {
-        const quiet = ctx.paused ? .4 : 1;
+        const quiet = ctx.ride?0:ctx.paused ? .4 : 1;
+        if(ctx.ride){
+          tDrip=tGroan=now+2;
+          if(now>=tTick){emit('mtick',null,null,.13,1.05,false); tTick=now+.79;}
+        }
         if (now >= tDrip) { const a = R() * TAU, d = rr(3, 15); emit('adrip', L.x + Math.cos(a) * d, L.z + Math.sin(a) * d, (inCar ? .3 : .75) * quiet, rr(850, 1750), false); tDrip = now + (R() < .25 ? rr(.18, .5) : rr(1.4, 5.5)); }
         if (now >= tGroan) { const a = R() < .5 ? 0 : Math.PI; emit('groan', L.x + Math.cos(a) * rr(25, 50), L.z + rr(-3, 3), .6 * quiet, null, false); tGroan = now + rr(20, 40); }
         if (now >= tTick) { const a = R() * TAU, d = rr(2, 9); emit('mtick', L.x + Math.cos(a) * d, L.z + Math.sin(a) * d, (inCar ? 1 : .6) * quiet, null, false); tTick = now + (R() < .3 ? rr(.2, .7) : rr(2.5, 9)); }

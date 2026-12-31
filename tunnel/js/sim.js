@@ -16,6 +16,66 @@ const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(
 const ZONES = [[42, 18, 84, 2], [26, 16, 54, 4], [22, 14, 32, 7], [18, 12, 17, 11], [16, 10, 8, 16], [14, 10, 0, 24]];
 
 class Sim {
+  static stances = Object.freeze(['stand','sit','crawl']);
+  static gestureSeconds = Object.freeze({wave:1.6,point:1.35,reach:.65});
+  static validGesture(id) {
+    return id==='' || (typeof id==='string' && Object.hasOwn(Sim.gestureSeconds,id));
+  }
+  static resetMotion(e) {
+    e.stance='stand'; e.sprint=false; e.gesture=''; e.gestureT=0;
+    e.jumpH=e.jumpV=e.landT=0; e.jumpQueued=e.jumpHeld=e.sitCancelled=false;
+  }
+  // 수직 좌표는 미터 단위다. 손님의 화면은 방장이 이미 시작한 동작만 다음 상태까지 이어 그린다.
+  static advanceMotion(e,dt) {
+    e.landT=Math.max(0,e.landT-dt);
+    e.gestureT=Math.max(0,e.gestureT-dt);
+    if(!e.gestureT)e.gesture='';
+    if(e.jumpH>0 || e.jumpV>0){
+      e.jumpH+=e.jumpV*dt-4.905*dt*dt;
+      e.jumpV-=9.81*dt;
+      if(e.jumpH<=0){e.jumpH=e.jumpV=0;e.landT=.22;}
+    }
+  }
+  gesture(e,id) {
+    if(id && Sim.validGesture(id) && (e.gesture!==id || !e.gestureT)){
+      e.gesture=id;e.gestureT=Sim.gestureSeconds[id];
+    }
+  }
+  readControl(e,input={}) {
+    const c=e.c;
+    const x=Number.isFinite(input.mx)?input.mx:0,y=Number.isFinite(input.my)?input.my:0;
+    const mag=Math.max(1,Math.hypot(x,y));
+    c.mx=x/mag;c.my=y/mag;
+    c.aimed=input.aimed===true && Number.isFinite(input.ax) && Number.isFinite(input.ay);
+    c.ax=Number.isFinite(input.ax)?input.ax:e.x+Math.cos(e.dir);
+    c.ay=Number.isFinite(input.ay)?input.ay:e.y+Math.sin(e.dir);
+    c.atk=input.atk===true;c.pow=input.pow===true;
+    c.use=Number.isInteger(input.use)&&input.use>=0&&input.use<6?input.use:-1;
+    c.stance=Sim.stances.includes(input.stance)?input.stance:'stand';
+    c.sprint=input.sprint===true;c.jump=input.jump===true;
+    c.gesture=Sim.validGesture(input.gesture)?input.gesture:'';
+  }
+  motion(e,dt) {
+    const c=e.c, moving=!!(c.mx||c.my), floating=this.floating(e);
+    // 앉기 해제 후 이동을 멈춰도 같은 입력으로 다시 앉지 않는다. 포복은 이동하면서 유지한다.
+    if(c.stance!=='sit')e.sitCancelled=false;
+    else if(moving||c.jump)e.sitCancelled=true;
+    const blocked=floating||e.root>0||e.quiz||e.down||e.stun>0;
+    if(blocked)e.jumpQueued=false;
+    else if(c.jump&&!e.jumpHeld)e.jumpQueued=true;
+    // 멀티플레이는 이미 match의 좌석별 입력에서 누른 순간만 골라 보낸다.
+    e.jumpHeld=!this.multiplayer&&c.jump;
+    if(floating){
+      // 여진석 부양만 수면 접촉 판정에서 제외된다. 점프 높이는 충돌과 과제 판정에 쓰지 않는다.
+      e.jumpH=e.jumpV=e.landT=0;
+    } else if(e.jumpQueued&&!e.jumpH&&!e.jumpV&&e.landT<=.10){
+      e.jumpQueued=false;e.jumpV=2.9;e.landT=0;
+    }
+    Sim.advanceMotion(e,dt);
+    e.stance=floating||e.jumpH||e.sitCancelled?'stand':c.stance;
+    e.sprint=c.sprint&&moving&&!blocked&&e.stance==='stand';
+    if(!e.quiz)this.gesture(e,c.gesture);
+  }
   constructor(o = {}) {
     const seed = o.seed ?? (Math.random() * 1e9 | 0); this.seed = seed; this.rnd = mulberry(o.mapSeed ?? seed); this.duo = !!o.duo; this.story = !!o.story; this.smap = this.story || !!o.smap; this.haz = new Uint8Array(N); this.wire = null; this.downed = null;
     this.multiplayer = !this.story;
@@ -92,7 +152,8 @@ class Sim {
       set(x0, y0 + 3, T.CAR); set(x1, y0 + 3, T.CAR);
       if (names[c] === '화물칸') for (let i = 0; i < 6; i++) set(x0 + this.ri(3, 9), this.pick([y0 + 1, y0 + 5]), T.RUBBLE);
       else if (names[c] === '카페칸') rect(x0 + 4, y0 + 2, x0 + 8, y0 + 2, T.SEAT);
-      else for (let i = x0 + 4; i <= x0 + 8; i += 2) { set(i, y0 + 1, T.SEAT); set(i, y1 - 1, T.SEAT); }
+      // 여객실 양쪽은 창가·통로석이 한 쌍인 5열. 가운데 세 칸과 출입문 앞은 비운다.
+      else for (let i = x0 + 4; i <= x0 + 8; i++) { set(i, y0 + 1, T.SEAT); set(i, y1 - 1, T.SEAT); }
       this.cars.push({ x0, y0, x1, y1, name: names[c] });
       this.labels.push({ x: x0 + 6.5, y: y0 + 3.6, s: names[c] });
     }
@@ -159,6 +220,7 @@ class Sim {
         }
       }
       e.mood = null; e.talk = 0; e.lookId = -1; e.pose = null; e.down = false; e.foe = 0; e.stun = 0;
+      Sim.resetMotion(e);
       if (e.inactive) { e.hp = 0; e.down = true; }
       this.ents.push(e);
     }
@@ -325,6 +387,7 @@ class Sim {
     if (!e.alive || this.over) return;
     if (this.alive() <= 1) { e.hp = 1; return; }
     e.alive = false; e.rank = this.alive() + 1; e.killer = k; e.cause = cause; e.diedAt = this.time;
+    Sim.resetMotion(e);
     if (this.multiplayer) e.hp = 0;
     if (k) { k.kills++; if (!this.multiplayer && !k.me && this.rnd() < .5) this.say(k, this.pick(LINES.kill)); }
     this.feed.push({ k: k ? k.name : null, v: e.name, c: cause, t: this.time, mine: e.me || (k && k.me) });
@@ -344,12 +407,14 @@ class Sim {
       for (const k of ['acd', 'scd', 'act', 'swing', 'blind', 'slow', 'root', 'hitT', 'sayT', 'echo', 'talk']) if (e[k] > 0) e[k] -= dt; if (e.icd > 0) e.icd -= dt;
       if (this.multiplayer) {
         // 명령은 match.js를 통과한 것만 e.c에 넣는다. 빈 좌석과 연결이 끊긴 자리는 AI로 대체하지 않는다.
-        if (inp?.[e.seat]) Object.assign(e.c, inp[e.seat]);
-      } else if (e.me) { if (inp) Object.assign(e.c, inp); } else this.sbot(e, dt);
+        this.readControl(e,inp?.[e.seat]||{});
+      } else if (e.me) this.readControl(e,inp||{}); else this.sbot(e, dt);
       const c = e.c; if ((!e.me && !this.multiplayer) || c.aimed) e.dir = Math.atan2(c.ay - e.y, c.ax - e.x); else if (c.mx || c.my) e.dir = Math.atan2(c.my, c.mx);
       if (this.powerRules) this.powerRules.tick(this,e,dt);
       if (c.pow) this.power(e); if (c.use >= 0) this.use(e, c.use); if (c.atk) this.swing(e);
       c.pow = false; c.use = -1;
+      if(this.multiplayer||e.me)this.motion(e,dt);
+      else if(e.gestureT>0)Sim.advanceMotion(e,dt);
       this.move(e, dt); this.touch(e, dt);
     }
     // 서로 밀어내기
@@ -361,10 +426,16 @@ class Sim {
   shift(e, dx, dy) { if (!this.block(e.x + dx, e.y)) e.x += dx; if (!this.block(e.x, e.y + dy)) e.y += dy; }
   block(x, y, r = .29) { const t = this.t; return SOLID[t[at(x - r, y - r)]] || SOLID[t[at(x + r, y - r)]] || SOLID[t[at(x - r, y + r)]] || SOLID[t[at(x + r, y + r)]]; }
   move(e, dt) {
-    const i = at(e.x, e.y), fl = this.floating(e), ice = this.ice[i] > 0 && !fl && !(this.multiplayer && e.stone==='sticky' && e.act>0), c = e.c; let mx = c.mx, my = c.my; const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
-    let sp = 4.1; if (!this.multiplayer && !e.me) sp *= .9; if (e.slow > 0) sp *= .55; if (e.root > 0) sp = 0; if (this.t[i] === T.CANAL && !fl && !ice) sp *= .75; if ((this.multiplayer || e.me) && e.quiz) sp *= .5;
+    const i = at(e.x, e.y), fl = this.floating(e), onIce = this.ice[i]>0&&!fl;
+    const sticky=onIce&&this.multiplayer&&e.stone==='sticky'&&e.act>0, ice=onIce&&!sticky;
+    const c = e.c; let mx = c.mx, my = c.my; const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
+    // 질주 최고 속도와 충돌 반경은 종전과 같다. 앉아도 빙판과 외력은 사라지지 않는다.
+    let sp = !this.multiplayer&&!e.me ? 4.1*.9 : e.stance==='crawl'?1.2 : e.sprint?4.1:3.05;
+    if(e.stance==='sit'&&!ice)e.vx=e.vy=0;
+    if (e.slow > 0) sp *= .55; if (e.root > 0) sp = 0; if (this.t[i] === T.CANAL && !fl && !ice) sp *= .75; if ((this.multiplayer || e.me) && e.quiz) sp *= .5;
     if (this.powerRules) sp = this.powerRules.speed(this,e,sp);
-    const grip = Math.min(1, (fl ? 3.5 : ice ? 1.6 : 16) * dt), kd = Math.exp(-dt * (fl ? 2.4 : ice ? 2 : 7));
+    // 점착 신발의 즉시 정지·방향 전환만 보장하고 넉백과 최고 속도는 유지한다.
+    const grip = sticky ? 1 : Math.min(1, (fl ? 3.5 : ice ? 1.6 : 16) * dt), kd = Math.exp(-dt * (fl ? 2.4 : ice ? 2 : 7));
     e.vx += (mx * sp - e.vx) * grip; e.vy += (my * sp - e.vy) * grip; e.kx *= kd; e.ky *= kd;
     const dx = (e.vx + e.kx) * dt, dy = (e.vy + e.ky) * dt, n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / .2) || 1;
     for (let k = 0; k < n; k++) { if (!this.block(e.x + dx / n, e.y)) e.x += dx / n; else { e.vx = 0; e.kx *= -.2; } if (!this.block(e.x, e.y + dy / n)) e.y += dy / n; else { e.vy = 0; e.ky *= -.2; } }
@@ -386,8 +457,8 @@ class Sim {
       const p = this.picks[k], d = Math.abs(p.x - e.x) + Math.abs(p.y - e.y);
       if (e.stone === 'mag' && e.act > 0 && p.k === 'item' && ITEMS[p.id].metal && d < 9 && d > .3) { p.x += (e.x - p.x) * dt * 3; p.y += (e.y - p.y) * dt * 3; }
       if (d > .75) continue;
-      if (p.k === 'item') { if (this.give(e, p.id, p.n)) { this.picks.splice(k, 1); if (this.multiplayer || e.me) { this.privateEvent(e, { k: 'got', id: p.id }); this.snd('pick', e.x, e.y); } } }
-      else if (!e.stone) { e.stone = p.id; e.scd = 0; e.act = 0; this.picks.splice(k, 1); if (this.multiplayer || e.me) { this.privateEvent(e, { k: 'stone', id: p.id }); this.snd('power', e.x, e.y); } }
+      if (p.k === 'item') { if (this.give(e, p.id, p.n)) { this.picks.splice(k, 1); if (this.multiplayer || e.me) { if(!e.gesture)this.gesture(e,'reach');this.privateEvent(e, { k: 'got', id: p.id }); this.snd('pick', e.x, e.y); } } }
+      else if (!e.stone) { e.stone = p.id; e.scd = 0; e.act = 0; this.picks.splice(k, 1); if (this.multiplayer || e.me) { if(!e.gesture)this.gesture(e,'reach');this.privateEvent(e, { k: 'stone', id: p.id }); this.snd('power', e.x, e.y); } }
     }
   }
   swapStone(e) { const k = this.picks.findIndex(p => p.k === 'stone' && Math.hypot(p.x - e.x, p.y - e.y) < 1.1); if (k < 0) return false; const p = this.picks[k], o = e.stone; e.stone = p.id; e.scd = this.multiplayer ? Math.max(2,e.scd) : 1; e.act = 0; if (o) p.id = o; else this.picks.splice(k, 1); this.privateEvent(e, { k: 'stone', id: e.stone }); return true; }
