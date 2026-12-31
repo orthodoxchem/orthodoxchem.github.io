@@ -170,6 +170,12 @@ export async function createUI(root, api) {
   // ── 제목 ──
   const titleEl = $('.title');
   const shortStory=()=>api.short&&api.mode!=='battle';
+  const signal=el('div','knock-caption'),source=el('span'),beat=el('b');
+  signal.hidden=true;
+  if(api.short){
+    signal.setAttribute('role','status');
+    signal.append(source,beat);root.append(signal);
+  }
   $('.title-keys').innerHTML = (api.short?escapeKeys.slice(0,3):KEYS.slice(0,13)).map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('');
   const edition=el('button','pill',api.short?'이전 장편 이어하기':'새 이야기로');
   edition.type='button';
@@ -181,6 +187,12 @@ export async function createUI(root, api) {
     // 위험과 행동은 넓게, 조작과 위치는 같은 줄에 둔다. 미니맵은 이 카드의 실제 크기를 읽는다.
     const style=el('style');
     style.textContent=`
+      #ui .knock-caption{position:absolute;bottom:29%;left:50%;transform:translateX(-50%);z-index:8;
+        display:flex;align-items:center;gap:1em;font-size:clamp(13px,1.3vw,18px);font-weight:600;color:#b8e5e4;
+        white-space:nowrap;pointer-events:none;text-shadow:0 1px 5px #000;
+        padding:.45em 1.4em;background:linear-gradient(90deg,transparent,#071826de 14%,#071826de 86%,transparent)}
+      #ui .knock-caption b{display:inline-block;min-width:5.4em;letter-spacing:.14em;color:#fff5d8;font-size:1.22em}
+      #ui:not([data-mode=play]) .knock-caption,#ui.is-paused .knock-caption{display:none}
       #ui .quest.focused.four {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:center}
       #ui .quest.focused.four .q-head{display:contents}
       #ui .quest.focused.four .q-chip{grid-area:1 / 1 / 2 / -1;display:block;line-height:1.4;text-wrap:pretty}
@@ -265,7 +277,7 @@ export async function createUI(root, api) {
       const sect = (name, rows) => { box.append(el('h3', null, name)); const dl = el('dl', 'keys'); for (const [k, t] of rows) { const dt = el('dt'); dt.append(el('kbd', 'key', k)); dl.append(dt, el('dd', null, t)); } box.append(dl); };
       const keyboard=shortStory()?escapeKeys:KEYS,touch=shortStory()?escapeTouch:TOUCHES;
       if (touchOn) { sect('터치', touch); sect('키보드와 마우스', keyboard); } else { sect('키보드와 마우스', keyboard); sect('터치', touch); }
-      box.append(el('p','help-tip',api.mode==='battle'?'클릭 또는 Q로 공격해. F나 E로 보급함을 열거나 여진석을 바꿔. 스페이스로 초능력을 쓰고, 물건은 숫자 키로 사용해. 방장이 나가면 경기가 끝나.':shortStory()?'낮은 곳은 앉은 뒤 조사해. 거즈는 왼쪽이나 오른쪽으로 움직여 상처에 맞춘 뒤 조사로 확정해.':'G를 누르면 목적지까지 걸어가. 이동 키로 멈추고 H로 힌트를 받아. 이야기 도중 여진석에 깃든 54개의 잔향을 선택해서 들을 수 있어.'));
+      box.append(el('p','help-tip',api.mode==='battle'?'클릭 또는 Q로 공격해. F나 E로 보급함을 열거나 여진석을 바꿔. 스페이스로 초능력을 쓰고, 물건은 숫자 키로 사용해. 방장이 나가면 경기가 끝나.':shortStory()?'낮은 곳은 앉아서 살펴봐. 거즈나 손을 좌우로 옮긴 뒤 '+(touchOn?'확인을 눌러.':'E를 눌러.'):'G를 누르면 목적지까지 걸어가. 이동 키로 멈추고 H로 힌트를 받아. 이야기 도중 여진석에 깃든 54개의 잔향을 선택해서 들을 수 있어.'));
     }
     show(helpEl, open); if (open) show(notesEl, false), ui.notesOpen = false;
   }
@@ -652,6 +664,12 @@ export async function createUI(root, api) {
     const riding=sim.story&&!!ctx.ride;
     cls(root,'is-ride',riding);
     cls(root,'is-waking',sim.story&&!!ctx.glassesOffer);
+    const knock=st?.knock;
+    if(knock){
+      setTxt(source,'knockSource',knock.source);
+      setTxt(beat,'knockBeat',['','똑','똑똑','똑똑 … 똑'][knock.beat]);
+      signal.hidden=false;
+    }else if(!signal.hidden)signal.hidden=true;
     if(riding){hideTags();updateCoach(null);return;}
     updateCoach(st?.panel);
     updQuest(st); updPal(sim, me, st); updStrip(st); updVit(me, st); updSlots(me, st); updFeedback(dt, me); updHot(ctx, st); updTags(dt, ctx, sim, me);

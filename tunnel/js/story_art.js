@@ -222,14 +222,46 @@ export function createFieldArt(engine,sim,view) {
         wheel.rotation.x=Math.PI/2;
       }
       for(const y of [.24,.96]) box(1.2,.075,.8,steel,0,y,0);
-      box(.075,.078,.77,0x3b4c5c,.55,1.13,0);
+      const handle=box(.075,.078,.77,0x3b4c5c,.55,1.13,0);
       box(.62,.44,.54,0xb48860,-.18,.5,0);
       box(.72,.23,.61,0x654263,.15,1.12,0);
       // 객차 끝문이 원점이다. 카트가 움직여도 유리와 걸쇠의 위치는 바뀌지 않는다.
       const trolley=props.children.map(o=>[o,o.position.x,o.position.z,o.position.y]);
       const state=gateState={slot:0,open:0,tag:0,aside:0,roll:0};
       const pack=box(.56,.23,.8,0xde853b,1.058,.119,-.82);
-      const belt=box(1.2,.047,.068,0xe48e4a,2.41,.99,-.85);
+      // 가방끈을 빌린 경우에만 만든다. 기둥은 5호차 북쪽 옆문의 고정 벽 쪽
+      // (65.84,12.81)에 붙이고, 두 손이 닿는 자리보다 바깥쪽에 고리를 건다.
+      function tieStrap(){
+        const gear=new T.Group();props.add(gear);
+        const anchor=new T.Vector3(1.34,1.24,-2.69),toHook=new T.Vector3(),axis=new T.Vector3(0,0,1);
+        const poleHeight=m(2.5),orange=0xff8629;
+        const parts=[
+          new T.CylinderGeometry(.039,.039,poleHeight+.06,12).translate(0,poleHeight/2-.024,0),
+          ...[.015,poleHeight-.061].map(h=>new T.CylinderGeometry(.093,.093,.09,12).translate(0,h,0))
+        ];
+        mesh(gear,mergeGeometries(parts),steel,anchor.x,0,anchor.z);
+        parts.forEach(g=>g.dispose());
+        mesh(gear,new T.CylinderGeometry(.061,.061,.105,12),orange,anchor.x,anchor.y,anchor.z,true);
+        const loop=mesh(gear,new T.TorusGeometry(.056,.018,8,16),orange,0,0,0,true);
+        const webbing=mesh(gear,new T.BoxGeometry(.02,.069,1),orange,0,0,0,true);
+        const buckle=mesh(gear,new T.BoxGeometry(.037,.089,.085),0x344555,0,0,0);
+        const tail=mesh(gear,new T.BoxGeometry(.019,1,.064),orange,anchor.x-.05,0,anchor.z,true);
+        return enabled=>{
+          gear.visible=enabled;if(!enabled)return;
+          loop.position.copy(handle.position);loop.position.z-=.369;
+          toHook.subVectors(loop.position,anchor);
+          const span=toHook.length();
+          webbing.position.copy(anchor).addScaledVector(toHook,.5);
+          webbing.scale.z=span;
+          webbing.quaternion.setFromUnitVectors(axis,toHook.normalize());
+          buckle.position.copy(anchor).addScaledVector(toHook,.103);
+          buckle.quaternion.copy(webbing.quaternion);
+          // 조여지는 만큼 버클 아래로 남는 끝이 내려온다.
+          tail.scale.y=Math.max(.08,2.72-span);
+          tail.position.y=anchor.y-tail.scale.y*.5;
+        };
+      }
+      let strap=null;
       const leafStart=props.children.length;
       const trim=0x446271;
       for(const edge of [-1,1])box(.08,2.78,.053,trim,-.062,1.39,edge*.464);
@@ -243,26 +275,42 @@ export function createFieldArt(engine,sim,view) {
       const leaf=props.children.slice(leafStart).map(o=>[o,o.position.z]);
       const tag=box(.019,.215,.246,0xffe7a2,-.26,1.052,-.168,true);
       const ribbon=box(.18,.042,.065,0xdd5360,-.176,1.156,-.168);
+      let looseEnd=null;
       const ball=orb(.17,0xe18137,-.56,.17,.32);
       const bottle=mesh(props,new T.CylinderGeometry(.09,.09,.36,10),0xadd9e8,1.42,.1,-.59);
       bottle.rotation.x=Math.PI/2;
       updateProp=()=>{
         const v=graphic?.kind==='slope'?graphic.value:0;
         const {open,slot,aside,roll}=state;
-        pack.visible=!!state.jammed;belt.visible=!!state.strap;
+        pack.visible=!!state.jammed;
         pack.position.x=1.058-roll*(1-open)*1.13;
         pack.position.z=-.82*aside;
-        belt.position.z=-.82*aside-.13;
         for(const [o,ox,oz,oy] of trolley){
           o.position.x=ox+1.92-roll*(1-open)*1.13;
           o.position.z=oz-aside*.82;
           o.position.y=oy+(state.lift||0)*.15;
         }
+        if(state.strap&&!strap)strap=tieStrap();
+        strap?.(!!state.strap);
         for(const [o,oz] of leaf){o.visible=open<.99;o.position.z=oz+open*.985;}
         low.position.y=1.15-slot*.47;rim.position.y=.948-slot*.47;latch.position.y=1.28-slot*.47;
-        tag.visible=ribbon.visible=state.tag>.01;
+        // 장편은 쪽지를 건넨다. 본편에서는 열린 문틈에 같은 주황 끈을 먼저 건다.
+        const gap=roll>0&&open>0;
+        const passing=state.tag>.01&&gap&&!state.strap;
+        tag.visible=ribbon.visible=state.tag>.01&&!gap;
         tag.position.x=-.09-.185*state.tag;tag.scale.y=ribbon.scale.x=state.tag;
         tag.rotation.x=-.14+.05*Math.sin(clock*2.6);
+        if(passing&&!looseEnd){
+          looseEnd=new T.Group();props.add(looseEnd);
+          mesh(looseEnd,new T.BoxGeometry(.61,.069,.02),0xff8629,0,0,0,true);
+          mesh(looseEnd,new T.BoxGeometry(.02,.226,.067),0xff8629,-.30,-.101,0,true);
+          mesh(looseEnd,new T.TorusGeometry(.037,.011,6,12),steel,-.30,-.233,0).rotation.y=Math.PI/2;
+        }
+        if(looseEnd){
+          looseEnd.visible=passing;
+          looseEnd.position.set(-.43+.35*state.tag,1.13,-.464+open*.52);
+          looseEnd.rotation.z=.14*(1-state.tag);
+        }
         ball.visible=bottle.visible=graphic?.kind==='slope';
         ball.position.x=-.56-v*.95; bottle.position.x=1.42-v*.68;
         ball.position.y=.17+(graphic?.shot?Math.sin(v*Math.PI)*1.55:0);

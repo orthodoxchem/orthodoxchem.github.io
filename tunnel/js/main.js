@@ -66,7 +66,10 @@ const api = {
   },
   restart() {
     if(mode==='battle'){toTitle();lobby.open();return;}
-    if (story && paused && state === 'play') { moves?.reset();setPaused(false); story.retry(); lock(); }
+    if (story && paused && state === 'play') {
+      ending3d=false;
+      moves?.reset();guide?.cancel();setPaused(false);story.retry();lock();
+    }
     else begin();
   },
   surface(flags) { enterSurface(flags,false); },
@@ -225,7 +228,9 @@ function frame(now) {
     networkStep(performance.now());
   } else if (playing) {
     if (!me.alive) { inp.mx = inp.my = 0; inp.atk = false; inp.use = -1; } else if (auto && mode === 'story') auto.input(dt, inp, view, story, sim); else if (!auto) {readInput(dt);guide.steer(dt,inp,view,sim);}
-    moves.input(me.alive&&!ending3d&&!story.lock&&!tale.S.dial&&!tale.S.ride,false,me);
+    const waking=tale.S.four&&tale.S.blur;
+    if(waking){inp.mx=inp.my=0;inp.pow=false;}
+    moves.input(me.alive&&!waking&&!ending3d&&!story.lock&&!tale.S.dial&&!tale.S.ride,false,me);
     if (!ending3d) sim.step(dt, inp); inp.jump=false;inp.gesture=''; inp.use = -1; inp.pow = false; story.update(dt, ctx); if(state==='surface')return; events(ctx);
   }
   if(story.choice && mouse.locked)unlock();
@@ -242,8 +247,9 @@ function frame(now) {
   ctx.firstAid=ctx.aftermath&&(tale.S.four?ctx.aidStage>=3:!['intro','q1','q2'].includes(tale.S.id));
   flood.update(mode==='story'&&state==='play'?tale.S:null,playing?dt:0);
   const free=state==='play'&&me.alive&&!story.lock&&!story.choice&&!ending3d&&!ride&&!(mode==='story'&&tale.S.dial);
-  moves.ready(playing&&free,mode==='battle');
-  minimap?.update(ctx,playing&&free,mode==='story'?tale.goal:null);
+  const canMove=playing&&free&&!(ctx.glassesOffer&&tale.S.four);
+  moves.ready(canMove,mode==='battle');
+  minimap?.update(ctx,canMove,mode==='story'?tale.goal:null);
   canvas.classList.toggle('lost-focus',!!(playing&&mode==='story'&&tale.S.blur&&!calm.matches));
   if(ride){
     ctx.power=1;

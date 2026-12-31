@@ -308,7 +308,7 @@ export function createStory(env) {
     sim.downed=null; sim.haz.fill(0); sim.zone.L=0; sim.zone.R=G.W; sim.zone.phase='story';
     sim.picks.length=0; me.inv=Array.from({length:4},(_,i)=>save?.inv?.[i]?{...save.inv[i]}:null);
     startStage(stageOnly?'intro':from);
-    if(short){hud.chapter='터널 탈출';hud.four=true;hud.total=3;}
+    if(short){hud.chapter='터널 탈출';hud.four=true;hud.total=3;hud.knock=null;}
     safe(mods().world,'setBreaker',true); safe(mods().world,'setHatch',false);
     if(stageOnly) return;
     clearDialog(); U('fade',0,.4);
@@ -348,7 +348,12 @@ export function createStory(env) {
   function update(dt,ctx) {
     if(!live) return;
     S.dt=dt; S.cineDt=ctx?.cineDt||dt; F.time+=dt;
-    if(S.gate && me.x>63.70 && me.x<65.5 && me.y>14.65 && me.y<16.42){
+    if(short&&S.blur){
+      // 쓰러진 위치에서 리안의 손을 찾는 동안에는 시선만 움직인다.
+      const [,x,y]=chapters.intro;
+      shift(me,x,y,view.yaw);
+    }
+    if(!short&&S.gate && me.x>63.70 && me.x<65.5 && me.y>14.65 && me.y<16.42){
       me.x=63.70; me.vx=me.kx=0;
     }
     if(sim.downed){flow.retry(); return;}
@@ -371,7 +376,7 @@ export function createStory(env) {
     if(!short)greeting(dt);
     art.update(dt);
     S.pipe?.update(dt,S.freeze||0);
-    if(short)hud.flood=S.flood;
+    if(short){hud.flood=S.flood;hud.scene=S.id;}
     hud.instrument=!!S.dial;
     hud.hideNames=!!(S.lock||S.counting||S.transport);
     hud.palReady=pal.stone==='cold'||S.remote; hud.palCd=0;
@@ -398,6 +403,7 @@ export function createStory(env) {
   function cleanup(){
     if(live)safe(mods().audio,'stopScene');
     S.pipe?.dispose(); S.pipe=null;
+    S.collapse?.dispose(); S.collapse=null;
     live=false; seq=null;
     art?.dispose(); art=null;
   }

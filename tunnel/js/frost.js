@@ -1,3 +1,50 @@
+// 5호차 앞 붕괴면. 열차의 유리문을 제외하고 선로와 배수로까지 막혀 있다.
+// 정면을 비워 둬 유리문 너머에서 카트를 버티는 도윤이 보이게 한다.
+export function createCollapse(engine,car,closed){
+  const T=engine?.THREE,scene=engine?.scene;
+  if(!scene?.add||!T?.InstancedMesh)return;
+  const root=new T.Group(),door=new T.Group(),owned=new Set();
+  root.name='5호차 양옆 · 무너진 외벽';root.add(door);
+  const x=car.x0+.5,z=car.y0+3.5;
+  const pile=new T.DodecahedronGeometry(1),slab=new T.BoxGeometry();
+  const stone=new T.MeshStandardMaterial({roughness:1,flatShading:true});
+  const iron=new T.MeshStandardMaterial({roughness:.72,metalness:.26});
+  const random=i=>{const n=Math.sin(i*83.19+12.13)*11783.4;return n-Math.floor(n);};
+  const debris=[],beams=[];
+  for(let j=2;j<28;j++){
+    if(j>=car.y0&&j<=car.y1)continue;
+    const color=new T.Color();
+    for(let k=0;k<6;k++){
+      const i=j*41+k*5,u=random(i),v=random(i+1),w=random(i+2);
+      debris.push([x+(u-.5)*.37,k*.48+.02,j+.5+(v-.5)*.4,
+        .54+w*.25,.66+u*.19,.82+v*.21,u*2,w*5,v*4,
+        color.setHex(k%2?0x776a60:0x605b56).multiplyScalar(.62+.57*v).clone()]);
+    }
+    if(j%3===0)beams.push([x-.45,1+random(j),j+.37,.23,.26,2.1,random(j)*1.1-.55,.05,.08,new T.Color(0x9f6644)]);
+  }
+  for(const [geo,mat,list] of [[pile,stone,debris],[slab,iron,beams]]){
+    const field=new T.InstancedMesh(geo,mat,list.length),tmp=new T.Object3D();
+    list.forEach(([a,b,c,sx,sy,sz,rx,ry,rz,col],i)=>{
+      tmp.position.set(a,b,c);tmp.rotation.set(rx,ry,rz);tmp.scale.set(sx,sy,sz);
+      tmp.updateMatrix();field.setMatrixAt(i,tmp.matrix);field.setColorAt(i,col);
+    });
+    owned.add(field);owned.add(mat);owned.add(geo);root.add(field);
+  }
+  if(closed){
+    door.position.set(x-.062,(engine.heightAt?.(x,z)??.467)+.018,z);
+    const panel=(y,h,d,color,opacity=1)=>{
+      const mat=new T.MeshStandardMaterial({color,roughness:.4,transparent:opacity<1,opacity});
+      const obj=new T.Mesh(slab,mat);obj.scale.set(.07,h,d);obj.position.y=y;
+      owned.add(mat);door.add(obj);return obj;
+    };
+    panel(.465,.93,.93,0x446271);panel(1.84,1.84,.92,0x83c0d4,.32);
+    for(const side of [-1,1])panel(1.39,2.78,.053,0x446271).position.z=side*.464;
+    panel(1.405,.063,.91,0x446271);
+  }
+  scene.add(root);
+  return {reveal(){door.visible=false;},dispose(){scene.remove(root);for(const o of owned)o.dispose?.();}};
+}
+
 // 5호차 끝벽의 파열관. 원점은 왼쪽으로 벌어진 관의 이음쇠, 단위는 월드 좌표다.
 export function createFrost(engine,x=64,z=16.5){
   const T=engine?.THREE,scene=engine?.scene;

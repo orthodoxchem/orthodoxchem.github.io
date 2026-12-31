@@ -98,7 +98,7 @@ export function createMinimap(){
  let folded=store.get('mapFolded',false)===true;
  const get=s=>root.querySelector(s),canvas=get('canvas'),g=canvas.getContext('2d');
  const here=get('.tm-here'),task=get('.tm-task'),action=get('.tm-k span'),range=get('.tm-range'),legend=get('.tm-key');
- let sim,me,map,goal,path,ctx,battle,full=false,vertical=false,dirty=true,key='',frame=0,reroute=0,relayout=0,screen='';
+ let sim,me,map,gate,goal,path,ctx,battle,full=false,vertical=false,dirty=true,key='',frame=0,reroute=0,relayout=0,screen='';
  let w,h,scale,ox,oy,small;
  const label=(el,msg)=>{if(el.textContent!==msg)el.textContent=msg;};
  const xy=(x,y)=>vertical?[ox-y*scale,oy+x*scale]:[ox+x*scale,oy+y*scale];
@@ -259,6 +259,11 @@ export function createMinimap(){
   if(!battle){
    for(const e of sim.ents){
     if(e===me||e.inactive||!e.alive||e===goal?.ent||ctx.story?.four&&!companions.has(e.id))continue;
+    if(ctx.story?.four){
+      const scene=ctx.story.scene;
+      if(e.id===13&&!['care','door','run','last'].includes(scene))continue;
+      if(e.id===22&&!['run','last'].includes(scene))continue;
+    }
     const [x,y]=xy(e.x,e.y);
     if(x<1||x>w-1||y<1||y>h-1)continue;
     const r=e.id===1?4.3:full?2.8:3.2;
@@ -302,8 +307,8 @@ export function createMinimap(){
  function update(context,enabled,target){
   if(!enabled||!context?.sim||context.paused||context.quiz||context.story?.talk){hide();return;}
   ctx=context;
-  if(sim!==ctx.sim){
-   sim=ctx.sim;map=atlas(sim);battle=!!sim.multiplayer||!sim.story;
+  if(sim!==ctx.sim||gate!==ctx.sim.fourGate){
+   sim=ctx.sim;gate=sim.fourGate;map=atlas(sim);battle=!!sim.multiplayer||!sim.story;
    key='';dirty=true;full=false;keyItems();
   }
   me=sim.me;

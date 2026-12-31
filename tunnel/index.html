@@ -7,11 +7,11 @@
 <title>터널 30</title>
 <meta name="description" content="터널 30. 물이 차오르는 터널에서 네 친구가 탈출하는 1·3인칭 재난 생존 어드벤처와 초대 코드로 함께하는 2~30인 배틀로얄.">
 <link rel="stylesheet" href="base.css">
-<link rel="stylesheet" href="ui.css?v=35-4">
-<link rel="stylesheet" href="rooms.css?v=35-4">
-<link rel="stylesheet" href="surface.css?v=35-4">
+<link rel="stylesheet" href="ui.css?v=35-5">
+<link rel="stylesheet" href="rooms.css?v=35-5">
+<link rel="stylesheet" href="surface.css?v=35-5">
 <link rel="preload" as="image" href="assets/tunnel-cover.png">
-<link rel="stylesheet" href="assets/menu.css?v=35-4">
+<link rel="stylesheet" href="assets/menu.css?v=35-5">
 </head>
 <body>
 <canvas id="gl" aria-label="게임 화면"></canvas>
@@ -20,8 +20,8 @@
 <dialog id="lobby" aria-labelledby="room-title"></dialog>
 <div id="boot" role="status"><b>터널 30</b><span id="bootmsg">불러오는 중…</span><div id="bootbar"><i></i></div></div>
 <script src="js/data.js"></script>
-<script src="js/sim.js?v=35-4"></script>
-<script type="importmap">{"imports":{"./js/tripwear.js":"./js/tripwear.js?v=35-4","./js/aftermath.js":"./js/aftermath.js?v=35-4","./js/minimap.js":"./js/minimap.js?v=35-4","./js/incidents.js":"./js/incidents.js?v=35-4","./js/classbook.js":"./js/classbook.js?v=35-4","./js/movement.js":"./js/movement.js?v=35-4","./js/match.js":"./js/match.js?v=35-4","./js/motion.js":"./js/motion.js?v=35-4","./js/outfits.js":"./js/outfits.js?v=35-4","./js/charanim.js":"./js/charanim.js?v=35-4","./js/world_rooms.js":"./js/world_rooms.js?v=35-4","./js/story_coach.js":"./js/story_coach.js?v=35-4","./js/story_art.js":"./js/story_art.js?v=35-4","./js/fx_items.js":"./js/fx_items.js?v=35-4","./js/const.js":"./js/const.js?v=35-4","./js/main.js":"./js/main.js?v=35-4","./js/chars.js":"./js/chars.js?v=35-4","./js/battle.js":"./js/battle.js?v=35-4","./js/ui.js":"./js/ui.js?v=35-4","./js/story.js":"./js/story.js?v=35-4","./js/autoplay.js":"./js/autoplay.js?v=35-4","./js/data.js":"./js/data.js?v=35-4","./js/engine.js":"./js/engine.js?v=35-4","./js/story_book.js":"./js/story_book.js?v=35-4","./js/story_escape.js":"./js/story_escape.js?v=35-4","./js/anchors.js":"./js/anchors.js?v=35-4","./js/world_train.js":"./js/world_train.js?v=35-4","./js/surfaceWorld.js":"./js/surfaceWorld.js?v=35-4","./js/surfaceStory.js":"./js/surfaceStory.js?v=35-4","./js/surface.js":"./js/surface.js?v=35-4","./js/coach.js":"./js/coach.js?v=35-4","./js/railview.js":"./js/railview.js?v=35-4","./js/guide.js":"./js/guide.js?v=35-4","./js/audio.js":"./js/audio.js?v=35-4","./js/world.js":"./js/world.js?v=35-4","./js/four.js":"./js/four.js?v=35-4","./js/flood.js":"./js/flood.js?v=35-4","./js/frost.js":"./js/frost.js?v=35-4"}}</script>
-<script type="module" src="js/main.js?v=35-4"></script>
+<script src="js/sim.js?v=35-5"></script>
+<script type="importmap">{"imports":{"./js/tripwear.js":"./js/tripwear.js?v=35-5","./js/aftermath.js":"./js/aftermath.js?v=35-5","./js/minimap.js":"./js/minimap.js?v=35-5","./js/incidents.js":"./js/incidents.js?v=35-5","./js/classbook.js":"./js/classbook.js?v=35-5","./js/movement.js":"./js/movement.js?v=35-5","./js/match.js":"./js/match.js?v=35-5","./js/motion.js":"./js/motion.js?v=35-5","./js/outfits.js":"./js/outfits.js?v=35-5","./js/charanim.js":"./js/charanim.js?v=35-5","./js/world_rooms.js":"./js/world_rooms.js?v=35-5","./js/story_coach.js":"./js/story_coach.js?v=35-5","./js/story_art.js":"./js/story_art.js?v=35-5","./js/fx_items.js":"./js/fx_items.js?v=35-5","./js/const.js":"./js/const.js?v=35-5","./js/main.js":"./js/main.js?v=35-5","./js/chars.js":"./js/chars.js?v=35-5","./js/battle.js":"./js/battle.js?v=35-5","./js/ui.js":"./js/ui.js?v=35-5","./js/story.js":"./js/story.js?v=35-5","./js/autoplay.js":"./js/autoplay.js?v=35-5","./js/data.js":"./js/data.js?v=35-5","./js/engine.js":"./js/engine.js?v=35-5","./js/story_book.js":"./js/story_book.js?v=35-5","./js/story_escape.js":"./js/story_escape.js?v=35-5","./js/anchors.js":"./js/anchors.js?v=35-5","./js/world_train.js":"./js/world_train.js?v=35-5","./js/surfaceWorld.js":"./js/surfaceWorld.js?v=35-5","./js/surfaceStory.js":"./js/surfaceStory.js?v=35-5","./js/surface.js":"./js/surface.js?v=35-5","./js/coach.js":"./js/coach.js?v=35-5","./js/railview.js":"./js/railview.js?v=35-5","./js/guide.js":"./js/guide.js?v=35-5","./js/audio.js":"./js/audio.js?v=35-5","./js/world.js":"./js/world.js?v=35-5","./js/four.js":"./js/four.js?v=35-5","./js/flood.js":"./js/flood.js?v=35-5","./js/frost.js":"./js/frost.js?v=35-5"}}</script>
+<script type="module" src="js/main.js?v=35-5"></script>
 </body>
 </html>
