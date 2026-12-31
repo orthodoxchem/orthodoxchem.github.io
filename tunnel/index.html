@@ -5,16 +5,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="robots" content="noindex">
 <title>터널 30</title>
-<meta name="claude:search" content="터널 30 1부. 수학여행 열차가 무너진 터널에 갇힌 과학고 학생들의 이야기. 1인칭 3D로 터널과 객차를 걸어 다니며 손전등으로 단서를 찾고, 힌트를 받아 과학으로 위기를 푼다: 증류로 식수 만들기, 전기 화재, 소석회와 CO₂, 지렛대. 옆자리 홍리안과 대화하고 호감도를 쌓는 비주얼 노벨 요소가 있다. first-person 3D science adventure, visual novel, puzzle quest.">
+<meta name="description" content="터널 30. 끊어진 방송 뒤의 친구들을 찾는 1인칭 과학 재난 어드벤처와 초대 코드로 함께하는 2~30인 배틀로얄.">
 <link rel="stylesheet" href="base.css">
-<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="ui.css?v=30-4">
+<link rel="stylesheet" href="rooms.css?v=30-4">
+<link rel="stylesheet" href="surface.css?v=30-4">
 </head>
 <body>
 <canvas id="gl" aria-label="게임 화면"></canvas>
 <div id="ui"></div>
+<div id="surface" hidden></div>
+<dialog id="lobby" aria-labelledby="room-title"></dialog>
 <div id="boot" role="status"><b>터널 30</b><span id="bootmsg">불러오는 중…</span><div id="bootbar"><i></i></div></div>
 <script src="js/data.js"></script>
-<script src="js/sim.js"></script>
-<script type="module" src="js/main.js"></script>
+<script src="js/sim.js?v=30-4"></script>
+<script type="importmap">{"imports":{"./js/fx_items.js":"./js/fx_items.js?v=30-4","./js/const.js":"./js/const.js?v=30-4","./js/main.js":"./js/main.js?v=30-4","./js/chars.js":"./js/chars.js?v=30-4","./js/battle.js":"./js/battle.js?v=30-4","./js/ui.js":"./js/ui.js?v=30-4","./js/story.js":"./js/story.js?v=30-4","./js/autoplay.js":"./js/autoplay.js?v=30-4","./js/data.js":"./js/data.js?v=30-4"}}</script>
+<script type="module" src="js/main.js?v=30-4"></script>
 </body>
 </html>

@@ -1,5 +1,7 @@
 // 2D 인터페이스 전부 (ui 담당): 제목, 대사창, 선택지, HUD, 터치 조작, 멈춤, 과학 노트, 결과.
 // DOM 으로만 그린다. 규격은 SPEC.md 10.2. 모양은 ui.css.
+import { RELAYS } from './relay.js';
+import { CLASS } from './story.js';
 import { THREE } from './lib.js';
 import { G, m, clamp } from './const.js';
 
@@ -36,8 +38,8 @@ const MOOD = {
 const AVATAR = `<svg class="ava" viewBox="0 0 48 48" aria-hidden="true"><defs><clipPath id="t30ava"><circle cx="24" cy="24" r="24"/></clipPath></defs><g clip-path="url(#t30ava)"><rect width="48" height="48" fill="#4a2338"/><path d="M7 33C3.500 17 11 5.500 24 5.500S44.500 17 41 33l-2 15H9z" fill="#1b1520"/><path d="M17 36h14v12H17z" fill="#f6cfbd"/><path d="M6 48c1-7 8-9.500 18-9.500S41 41 42 48z" fill="#e9e4dc"/><path d="M19 39.500l5 4 5-4" fill="none" stroke="#e23b2e" stroke-width="2.200" stroke-linecap="round"/><ellipse cx="24" cy="26.500" rx="10.800" ry="11.300" fill="#ffe4d6"/><path d="M12 26c-.5-10 5-15.500 12-15.500S36.500 16 36 26c-3.300-1.200-5.800-3.800-7.200-7.500C26 22.300 20.500 25.300 12 26z" fill="#1b1520"/><ellipse cx="19.300" cy="28.300" rx="1.500" ry="2.100" fill="#35202c"/><ellipse cx="28.700" cy="28.300" rx="1.500" ry="2.100" fill="#35202c"/><path d="M16.500 24.800l4.300.700M31.500 24.800l-4.300.700" stroke="#1b1520" stroke-width="1.300" stroke-linecap="round"/><ellipse cx="16.600" cy="32" rx="2.300" ry="1.300" fill="#ff8fb0" opacity=".75"/><ellipse cx="31.400" cy="32" rx="2.300" ry="1.300" fill="#ff8fb0" opacity=".75"/><path d="M22.300 34.300q1.700 1 3.400 0" stroke="#a8455c" stroke-width="1.200" fill="none" stroke-linecap="round"/></g></svg>`.replace(/(\d)\.(\d)00\b/g, '$1.$2');
 const HEART5 = n => { let s = ''; for (let i = 0; i < n; i++) s += `<i class="hrt"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="hb" d="${HEART}"/></svg><b><svg viewBox="0 0 24 24" aria-hidden="true"><path class="hf" d="${HEART}"/></svg></b></i>`; return s; };
 
-const KEYS = [['W A S D', '이동'], ['마우스', '시점'], ['F', '조사 · 사용'], ['Enter', '대사 넘기기'], ['1 – 6', '물건 쓰기 · 던지기'], ['스페이스', '5cm 부양'], ['R', '리안에게 부탁'], ['H', '힌트'], ['N', '과학 노트'], ['Esc', '멈춤'], ['클릭', '휘두르기 (배틀로얄)']];
-const TOUCHES = [['왼쪽 화면', '끌어서 이동'], ['오른쪽 화면', '끌어서 둘러보기'], ['조사', '가까운 것을 조사 · 사용'], ['5cm', '5cm 부양'], ['리안', '리안에게 부탁'], ['힌트', '리안의 힌트'], ['대사창', '눌러서 넘기기'], ['물건 칸', '눌러서 쓰기']];
+const KEYS = [['W A S D', '이동'], ['마우스', '시점'], ['F', '조사 · 사용'], ['Enter', '대사 넘기기'], ['1 – 6', '물건 쓰기 · 던지기'], ['스페이스', '초능력'], ['R', '리안에게 부탁'], ['H', '힌트'], ['N', '과학 노트'], ['Esc', '메뉴'], ['클릭', '휘두르기 (배틀로얄)']];
+const TOUCHES = [['왼쪽 화면', '끌어서 이동'], ['오른쪽 화면', '끌어서 둘러보기'], ['조사', '가까운 것을 조사 · 사용'], ['능력', '초능력 사용'], ['리안', '리안에게 부탁'], ['힌트', '리안의 힌트'], ['대사창', '눌러서 넘기기'], ['물건 칸', '눌러서 쓰기']];
 const QUAL = [['low', '낮음'], ['mid', '보통'], ['high', '높음']];
 const SPEAKER = { '한겨울': 'me', '홍리안': 'pal' };
 
@@ -91,6 +93,7 @@ const TEMPLATE = `
 <div class="fade" aria-hidden="true"></div>
 <div class="notices" aria-live="polite"></div>
 <div class="vn">
+  <section class="coach" hidden aria-live="polite"></section>
   <div class="choice" hidden><div class="ch-prompt"><span class="ch-ic"></span><span class="ch-who"></span><span class="ch-q"></span></div><div class="ch-list"></div></div>
   <div class="dlg" hidden><div class="dlg-name"><span class="dlg-who"></span><span class="dlg-mood"></span></div><div class="dlg-box"><p class="dlg-text"><span class="dlg-typed"></span><span class="dlg-ghost" aria-hidden="true"></span></p><i class="dlg-next" aria-hidden="true"></i></div></div>
 </div>
@@ -99,9 +102,9 @@ const TEMPLATE = `
   <div class="title-in">
     <p class="title-kick">과학으로 빠져나오는 재난 어드벤처</p>
     <h1 class="logo"><span class="logo-a">터널</span><span class="logo-b">30</span><svg class="logo-scarf" viewBox="0 0 220 18" aria-hidden="true"><path d="M3 9c22-8 38 8 60 1s40-8 62 0 44 6 92-3"/></svg></h1>
-    <p class="title-sub"><span>1부. 터널</span></p>
-    <p class="title-hook">수학여행 열차가 터널에 멈췄다.<br>옆자리는 하필 홍리안이다.</p>
-    <div class="title-go"><button class="btn-start" type="button"><span>이야기 시작</span></button><button class="btn-cont" type="button" hidden><b>이어서 하기</b><span></span></button><button class="btn-battle" type="button"><b>배틀로얄</b><span>30명, 약 4분</span></button></div>
+    <p class="title-sub"><span>터널  ·  달 없는 땅</span></p>
+    <p class="title-hook">나를 빼고 열차가 떠났다.<br>이번엔 내가, 다 탔는지 세어야 한다.</p>
+    <div class="title-go"><button class="btn-start" type="button"><span>스토리 <small>1인</small></span></button><button class="btn-cont" type="button" hidden><b>이어서 하기</b><span></span></button><button class="btn-battle" type="button"><b>배틀로얄</b><span>온라인 · 2~30인</span></button></div>
     <div class="title-row"><button class="pill" type="button" data-act="notes">${IC.note}<span>과학 노트</span><b class="notes-count">0/0</b></button><button class="pill" type="button" data-act="help"><span>조작법</span></button></div>
     <div class="title-row set-slot"></div>
   </div>
@@ -122,8 +125,7 @@ const TEMPLATE = `
     <div class="title-row"><button class="pill dark" type="button" data-act="help"><span>조작법</span></button><button class="pill dark" type="button" data-act="notes">${IC.note}<span>과학 노트</span></button></div>
   </div>
 </section>
-<section class="modal m-notes" hidden><div class="sheet" role="dialog" aria-label="과학 노트"><header class="sheet-h"><h2>${IC.note}과학 노트 <b class="notes-count"></b></h2><button class="x" type="button" aria-label="닫기"></button></header><div class="sheet-b notes-list"></div></div></section>
-<section class="modal m-battle" hidden><div class="sheet" role="dialog" aria-label="배틀로얄"><header class="sheet-h"><h2>배틀로얄</h2><button class="x" type="button" aria-label="닫기"></button></header><div class="sheet-b"><p class="bt-lead">서른 명이 같은 터널에 떨어진다. CO₂를 피해 움직이고, 학교 물건과 과학으로 마지막까지 남아라. 상대는 컴퓨터가 움직인다.</p><div class="seg bt-duo" role="group" aria-label="팀"><button type="button" data-duo="1">리안과 둘이</button><button type="button" data-duo="0">나 혼자</button></div><div class="bt-clubs" role="radiogroup" aria-label="동아리"></div><button class="btn-main bt-go" type="button">배틀로얄 시작</button></div></div></section>
+<section class="modal m-notes" hidden><div class="sheet" role="dialog" aria-label="과학 노트"><header class="sheet-h"><h2>${IC.note}과학 노트 <b class="notes-count"></b></h2><button class="x" type="button" aria-label="닫기"></button></header><div class="nt-tabs" role="group" aria-label="노트 분류"><button type="button">과학 원리</button><button type="button">잔향 기록</button><button type="button">초능력</button><button type="button">재난</button></div><div class="sheet-b notes-list"></div></div></section>
 <section class="modal m-help" hidden><div class="sheet small" role="dialog" aria-label="조작법"><header class="sheet-h"><h2>조작법</h2><button class="x" type="button" aria-label="닫기"></button></header><div class="sheet-b help-list"></div></div></section>
 `;
 
@@ -156,13 +158,7 @@ export async function createUI(root, api) {
   const titleEl = $('.title');
   $('.title-keys').innerHTML = KEYS.map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('');
   $('.btn-start').addEventListener('click', () => { blur(); api.start(); }); const contEl = $('.btn-cont'); contEl.addEventListener('click', () => { blur(); api.start({ cont: true }); });
-  // 배틀로얄 준비
-  const btEl = $('.m-battle'), btClubs = $('.bt-clubs'); let bt = { club: 'chem', duo: true };
-  const btDraw = () => { for (const b of btEl.querySelectorAll('[data-duo]')) { const on = (b.dataset.duo === '1') === bt.duo; cls(b, 'on', on); b.setAttribute('aria-pressed', on); } for (const b of btClubs.children) { const on = b.dataset.club === bt.club; cls(b, 'on', on); b.setAttribute('aria-checked', on); } };
-  for (const c of G.CLUBS) { const b = el('button', 'bt-club'); b.type = 'button'; b.dataset.club = c.id; b.setAttribute('role', 'radio'); b.append(el('b', null, c.name), el('span', null, c.perk), el('small', null, c.start.map(([i, n]) => `${ITEMS[i].name} ${n}`).join(', '))); b.addEventListener('click', () => { bt.club = c.id; btDraw(); }); btClubs.append(b); }
-  for (const b of btEl.querySelectorAll('[data-duo]')) b.addEventListener('click', () => { bt.duo = b.dataset.duo === '1'; btDraw(); });
-  $('.btn-battle').addEventListener('click', () => { bt = { ...bt, ...(api.battleOpt || {}) }; btDraw(); show(btEl, true); }); btEl.querySelector('.x').addEventListener('click', () => show(btEl, false)); btEl.addEventListener('click', e => { if (e.target === btEl) show(btEl, false); });
-  $('.bt-go').addEventListener('click', () => { blur(); show(btEl, false); api.startBattle(bt); });
+  $('.btn-battle').addEventListener('click',()=>{blur();api.startBattle();});
   function showTitle(o) {
     o = o || {}; closeAll(); setMode('title'); show(titleEl, true); show(resEl, false); show(pauseEl, false); fade(0, 0);
     const total = o.total != null ? o.total : allNotes().length, found = o.found != null ? o.found : (api.found ? api.found.size : 0);
@@ -173,17 +169,43 @@ export async function createUI(root, api) {
 
   // ── 과학 노트 / 조작법 ──
   const notesEl = $('.m-notes'), helpEl = $('.m-help');
+  const noteTabs=[...notesEl.querySelectorAll('.nt-tabs button')];
+  let page=0;
+  noteTabs.forEach((b,i)=>b.addEventListener('click',()=>{page=i;notes(true);}));
   function notes(v) {
     const open = v == null ? notesEl.hidden : !!v; ui.notesOpen = open;
     if (open) {
       const list = allNotes(), found = api.found || new Set(), box = $('.notes-list'); box.replaceChildren(); let n = 0;
-      for (const nt of list) {
+      const seen=new Set(api.store.get('echoLog',[]));
+      noteTabs[1].textContent='잔향 '+seen.size+'/'+RELAYS.length;
+      noteTabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===page));
+      if(page===0)for (const nt of list) {
         const has = found.has(nt.id), a = el('article', 'nt' + (has ? ' has' : ''));
         if (has) { n++; a.append(el('h3', null, nt.t)); if (nt.eq) a.append(el('code', 'eq', nt.eq)); if (nt.x) a.append(el('p', null, nt.x)); }
         else { a.append(el('h3', null, '아직 모르는 원리')); if (nt.hint) a.append(el('p', 'nt-hint', nt.hint)); }
         box.append(a);
       }
-      notesEl.querySelector('.notes-count').textContent = `${n}/${list.length}`; box.scrollTop = 0;
+      else {
+        const intro=[
+          '', '1부에서 들을 수 있는 아홉 묶음의 가상 교신이야. 본편으로 돌아가기를 눌러 건너뛸 수 있어. 답장을 받으면 여기서 다시 읽을 수 있어.',
+          '배틀로얄 대기실에서 한 가지를 골라. 경기 중엔 스페이스나 능력 버튼으로 써. 재사용 시간은 초 단위야.',
+          '배틀로얄 중에 벌어지는 사건과 게임 속 회피 규칙이야. 실제 재난에서는 현장 안내를 따라 줘.'
+        ];
+        box.append(el('p','nt-info',intro[page]));
+        for(const r of RELAYS){
+          const found=seen.has(r.id),p=STONES[r.power],h=G.SITS[r.id],a=el('article','nt'+(page===1&&!found?'':' has'));
+          const code=String(r.index+1).padStart(2,'0');
+          if(page===1){
+            a.append(el('h3',null,code+'　'+CLASS[r.who]+' · '+r.title));
+            if(found)a.append(el('p',null,r.call),el('p','nt-reply','“'+r.reply+'”'));
+            else a.append(el('p','nt-hint','미수신 · 잔향 '+(1+Math.floor(r.index/6))+'번째 묶음'));
+          }else if(page===2){
+            a.append(el('h3',null,code+'　'+p.name),el('small','nt-reply',p.group+' · 재사용 '+p.cd+'초'),el('p',null,p.desc));
+          }else a.append(el('h3',null,code+'　'+h.name),el('p',null,h.text));
+          box.append(a);
+        }
+      }
+      notesEl.querySelector('.notes-count').textContent = page===0?n+'/'+list.length:page===1?'':RELAYS.length+'종';box.scrollTop=0;
     }
     show(notesEl, open); if (open) show(helpEl, false);
   }
@@ -193,7 +215,7 @@ export async function createUI(root, api) {
       const box = $('.help-list'); box.replaceChildren();
       const sect = (name, rows) => { box.append(el('h3', null, name)); const dl = el('dl', 'keys'); for (const [k, t] of rows) { const dt = el('dt'); dt.append(el('kbd', 'key', k)); dl.append(dt, el('dd', null, t)); } box.append(dl); };
       if (touchOn) { sect('터치', TOUCHES); sect('키보드와 마우스', KEYS); } else { sect('키보드와 마우스', KEYS); sect('터치', TOUCHES); }
-      box.append(el('p', 'help-tip', '막히면 힌트를 쓰자. 과학을 몰라도 리안이 한 발씩 알려 준다.'));
+      box.append(el('p','help-tip',api.mode==='battle'?'주황색 안내를 보고 재난을 피해. 스페이스로 초능력을 쓰고, 물건은 숫자 키로 사용해. 방장이 나가면 경기가 끝나.':'막히면 H로 힌트를 받아. 이야기 도중 여진석에 깃든 54개의 잔향을 선택해서 들을 수 있어.'));
     }
     show(helpEl, open); if (open) show(notesEl, false), ui.notesOpen = false;
   }
@@ -274,6 +296,7 @@ export async function createUI(root, api) {
 
   // 키: 선택지가 떠 있으면 1~4 는 여기서 받는다(다른 곳으로 흘리지 않는다). 노트/조작법이 떠 있으면 Esc 로 닫는다.
   function onKey(e) {
+    if(root.hidden||document.getElementById('lobby')?.open)return;
     if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code;
     if (k === 'Escape' && (!notesEl.hidden || !helpEl.hidden)) { notes(false); help(false); e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (ch.open && pauseEl.hidden && /^(Digit|Numpad)[1-4]$/.test(k)) { const i = +k[k.length - 1] - 1; if (i < ch.n) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) pick(i); } }
@@ -326,13 +349,20 @@ export async function createUI(root, api) {
 
   // ── 멈춤 ──
   const pauseEl = $('.pause');
-  function setPaused(v) { v = !!v; show(pauseEl, v); cls(root, 'is-paused', v); if (v) { refreshSettings(); resetTouch(); try { pauseEl.querySelector('[data-act=resume]').focus({ preventScroll: true }); } catch { } } else { notes(false); help(false); blur(); } }
+  function setPaused(v) { v = !!v;
+    const net=api.mode==='battle';
+    pauseEl.querySelector('.card-t').textContent=net?'경기 중':'잠깐 멈춤';
+    pauseEl.querySelector('.card-s').textContent=net?(api.sim.seatOrder[0]===0?'경기는 계속돼. 방장이 나가면 방이 닫혀.':'경기는 계속돼. 지금 나가면 탈락 처리돼.'):'숨 고르고 가자. 리안도 기다려 준다.';
+    show(pauseEl.querySelector('[data-act=restart]'),!net);
+    pauseEl.querySelector('[data-act=title]').textContent=net?'방 나가기':'처음으로'; show(pauseEl, v); cls(root, 'is-paused', v); if (v) { refreshSettings(); resetTouch(); try { pauseEl.querySelector('[data-act=resume]').focus({ preventScroll: true }); } catch { } } else { notes(false); help(false); blur(); } }
 
   // ── 결과 ──
   const resEl = $('.result');
   const fmtTime = s => { s = Math.max(0, Math.round(+s || 0)); return `${Math.floor(s / 60)}분 ${String(s % 60).padStart(2, '0')}초`; };
   function result(d) {
     d = d || {}; closeAll(); setMode('result'); show(titleEl, false); show(pauseEl, false);
+    resEl.querySelector('[data-act=restart]').textContent=api.mode==='battle'?'새 방으로':'다시 하기';
+    cls(root,'is-paused',false);
     $('.res-title').textContent = d.title || '끝'; $('.res-kick').textContent = d.kick || '1부. 터널 · 끝';
     const lines = Array.isArray(d.lines) ? d.lines : d.text ? String(d.text).split('\n') : [], lb = $('.res-lines'); lb.replaceChildren();
     lines.forEach((s, i) => { const p = el('p', null, s); p.style.setProperty('--i', i); lb.append(p); });
@@ -389,7 +419,7 @@ export async function createUI(root, api) {
     const pal = sim.ents[1]; if (!pal) return;
     palAff(st ? st.aff : 0, C.affInit === 1); C.affInit = 1;
     const d = Math.hypot(pal.x - me.x, pal.y - me.y), sp = Math.hypot(pal.vx || 0, pal.vy || 0);
-    const s = pal.alive === false ? '쓰러짐' : pal.down ? '주저앉음' : d < 4.5 ? '곁에 있음' : d < 14 ? (sp > .4 ? '따라오는 중' : '기다리는 중') : '멀리 있음';
+    const s = st?.remote ? '후미 회선' : pal.alive === false ? '쓰러짐' : pal.down ? '주저앉음' : d < 4.5 ? '곁에 있음' : d < 14 ? (sp > .4 ? '따라오는 중' : '기다리는 중') : '멀리 있음';
     if (C.ps !== s) { C.ps = s; palSt.textContent = s; palSt.className = 'pal-st' + (d < 4.5 ? ' near' : d >= 14 ? ' far' : ''); }
     const has = !!st && (st.palReady != null || st.palCd != null);
     if (C.pp !== has) { C.pp = has; show(palPow, has); }
@@ -453,16 +483,16 @@ export async function createUI(root, api) {
       let k = candN < TAGN ? candN++ : TAGN - 1; while (k > 0 && candD[k - 1] > d) { candD[k] = candD[k - 1]; candId[k] = candId[k - 1]; k--; } candD[k] = d; candId[k] = i;
     }
     for (let s = 0; s < TAGN; s++) { if (tagId[s] < 0) continue; let keep = false; for (let k = 0; k < candN; k++) if (candId[k] === tagId[s]) { keep = true; break; } if (!keep) { tagId[s] = -1; hideTag(tags[s]); } }
-    for (let k = 0; k < candN; k++) { const id = candId[k]; let has = false, free = -1; for (let s = 0; s < TAGN; s++) { if (tagId[s] === id) { has = true; break; } if (tagId[s] < 0 && free < 0) free = s; } if (!has && free >= 0) { tagId[free] = id; const t = tags[free], pal = id === 1; t.name.textContent = ents[id].name || ''; if (t.pal !== pal) { t.pal = pal; t.el.className = pal ? 'tag pal' : 'tag'; } } }
+    for (let k = 0; k < candN; k++) { const id = candId[k]; let has = false, free = -1; for (let s = 0; s < TAGN; s++) { if (tagId[s] === id) { has = true; break; } if (tagId[s] < 0 && free < 0) free = s; } if (!has && free >= 0) { tagId[free] = id; const t = tags[free], pal = !sim.multiplayer && id === 1; t.name.textContent = ents[id].name || ''; if (t.pal !== pal) { t.pal = pal; t.el.className = pal ? 'tag pal' : 'tag'; } } }
   }
-  function hideTag(t) { if (t.op !== 0) { t.op = 0; t.el.style.opacity = 0; } }
+  function hideTag(t) { t.el.setAttribute("aria-hidden","true"); if (t.op !== 0) { t.op = 0; t.el.style.opacity = 0; } }
   function hideTags() { if (!tagsOn) return; tagsOn = false; for (let s = 0; s < TAGN; s++) { tagId[s] = -1; hideTag(tags[s]); } }
   function updTags(dt, ctx, sim, me) {
     if (ln.open || vnOn || ctx.paused) { hideTags(); tagT = 0; return; }
     tagsOn = true; tagT -= dt; if (tagT <= 0) { tagT = .12; scanTags(sim, me); }
     const chars = ctx.chars, w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight, eng = api.engine;
     for (let s = 0; s < TAGN; s++) {
-      const id = tagId[s]; if (id < 0) continue; const e = sim.ents[id], t = tags[s]; let ok = false;
+      const id = tagId[s]; if (id < 0) continue; tags[s].el.removeAttribute("aria-hidden"); const e = sim.ents[id], t = tags[s]; let ok = false;
       if (e) { ok = chars && chars.headPos ? chars.headPos(id, v3) !== false : (v3.set(e.x, (eng && eng.heightAt ? eng.heightAt(e.x, e.y) : 0) + m(1.62), e.y), true); }
       if (ok && ctx.toScreen(v3.x, v3.y + m(.2), v3.z, scr) && scr.x > -60 && scr.x < w + 60 && scr.y > 0 && scr.y < h + 30) {
         const x = Math.round(scr.x), y = Math.round(scr.y), d = Math.hypot(e.x - me.x, e.y - me.y), op = Math.round(clamp((10 - d) / 3, 0, 1) * 10) / 10;
@@ -472,10 +502,35 @@ export async function createUI(root, api) {
     }
   }
 
+  const coach=$('.coach');
+  let lastPanel='';
+  function updateCoach(p) {
+    const visible=p?.kind==='coach';
+    show(coach,visible);
+    if(!visible){lastPanel='';return;}
+    const key=JSON.stringify(p);
+    if(key===lastPanel)return;
+    lastPanel=key;
+    const mask=p.preview?p.plan:p.current, moved=(mask&1)+((mask>>1)&1);
+    const middle=7+moved, tail=(p.seen?8:7)-moved;
+    const gauge=(label,n,a,blind)=>{
+      const node=el('div',n>a?'short':'');
+      const need=n-a;
+      node.append(el('small',null,label),el('b',null,n+(blind?' + ?':'')+'명'),el('span',null,'공급 '+a+' · '+(need>0?need+' 부족':need<0?-need+' 여유':'일치')));
+      const rail=el('div','seats');
+      for(let i=0;i<Math.max(n,a);i++)rail.append(el('i',i>=a?'empty':i>=n?'spare':''));
+      node.append(rail);return node;
+    };
+    const rows=el('div','coupled');
+    rows.append(gauge('중앙',middle,p.left+(p.extra===1?3:0),false),gauge('후미',tail,12-p.left+(p.extra===2?3:0),!p.seen));
+    coach.replaceChildren(el('header',null,'05  /  '+(p.sent?'전환 완료':p.preview?'이동 예상':'현재 회선')+'　'+(p.extra===1?'L8 음성 보존':p.extra===2?'C5 영상 보존':p.seen?'촬영자 포함':'촬영자 미확인')),rows,
+      el('footer',null,(mask&1?'준영 → 중앙':'준영 · 후미')+'　　 '+(mask&2?'가온 → 중앙':'가온 · 후미')));
+  }
   function update(dt, ctx) {
     if (disposed || !ctx || !ctx.sim) return; const sim = ctx.sim, me = sim.me || ctx.me, st = ctx.story || null;
     if (mode !== 'play' || !me) { hideTags(); return; }
     const talk = !!(st && st.talk); if (talk !== storyTalk) { storyTalk = talk; syncVN(); }
+    updateCoach(st?.panel);
     updQuest(st); updPal(sim, me, st); updStrip(st); updVit(me, st); updSlots(me, st); updFeedback(dt, me); updHot(ctx, st); updTags(dt, ctx, sim, me);
   }
   function onEvent(ev, ctx) {
@@ -485,12 +540,12 @@ export async function createUI(root, api) {
     else if (ev.k === 'stone') { const s = STONES[ev.id]; if (s) toast('여진석: ' + s.name, s.desc, 4.5); }
     else if (ev.k === 'checkpoint') toast('여기까지 저장했다', '', 2, 'save');
   }
-  function startMatch(sm) { const bat = sm && !sm.story; cls(root, 'is-battle', bat); $('.pal-aff-l').textContent = bat ? '체력' : '호감도'; $('.q-chip span').textContent = bat ? '배틀로얄' : '퀘스트'; $('.tb-act span').textContent = bat ? '휘두르기' : '조사'; show($('.pal'), !bat || sm.duo); feedEl.replaceChildren(); spLast = null;
+  function startMatch(sm) { const bat = sm && !sm.story; cls(root, 'is-battle', bat); $('.pal-aff-l').textContent = bat ? '체력' : '호감도'; $('.q-chip span').textContent = bat ? '배틀로얄' : '퀘스트'; $('.tb-pow span').textContent=bat?'능력':'5cm'; $('.tb-act span').textContent = bat ? '휘두르기' : '조사'; show($('.pal'), !bat || sm.duo); feedEl.replaceChildren(); spLast = null;
     closeAll(); setMode('play'); show(titleEl, false); show(resEl, false); show(pauseEl, false); cls(root, 'is-paused', false); fade(0, 0); blur();
     notices.replaceChildren(); hintEl = affEl = null; for (const k in C) delete C[k]; for (const s of slotEls) { s.id = undefined; s.cnt = -1; } steps.length = 0; qSteps.replaceChildren(); bagSig = '\u0000'; affShown = -1; lastHp = -1; hurtA = 0; storyTalk = false; syncVN();
     for (const e of [fxHurt, fxWhite, fxFrost, fxBurn]) e.style.opacity = 0; cls(fxGasp, 'on', false); show(promptEl, false); show(qEl, false); hideTags(); resetTouch();
   }
-  function closeAll() { show(btEl, false); closeLine(); closeChoice(); show(chEl, false); chapter(null); notes(false); help(false); }
+  function closeAll() { hideTags();show(coach,false); closeLine(); closeChoice(); show(chEl, false); chapter(null); notes(false); help(false); }
 
   // ── 터치 조작 ──
   const touchEl = $('.touch'), zMove = $('.tz-move'), zLook = $('.tz-look'), stick = $('.stick'), knob = stick.firstElementChild, tbPow = $('.tb-pow');

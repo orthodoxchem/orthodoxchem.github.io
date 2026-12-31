@@ -183,8 +183,9 @@ export async function createChars(engine, sim, opts = {}) {
 
   // ── 인스턴스 만들기 ──
   const chars = [];
-  for (let i = 0; i < N; i++) {
-    const { r, md, look } = entries[i], inst = instantiate(md, look), e = S.ents[i], me = i === 0;
+  // 방장 좌석의 전신 모델을 별도로 준비한다. 1인칭 모델은 머리와 광원이 전용이다.
+  for (let i = 0; i <= N; i++) {
+    const { r, md, look } = entries[i%N], inst = instantiate(md, look), e = S.ents[i%N], me = i === 0;
     const boy = md.def.gender === 'm';
     // 키 보정: 모델 원래 키를 17세 범위(남 1.66~1.80, 여 1.52~1.68 m)로 맞춘 뒤 명단의 scale 을 곱한다. 나는 눈높이가 카메라(EYE)와 같게.
     const norm = clamp(md.height, boy ? 1.66 : 1.52, boy ? 1.80 : 1.68) / md.height;
@@ -214,6 +215,8 @@ export async function createChars(engine, sim, opts = {}) {
   const softSeen = new WeakSet();
   function softClip(mt) { if (!mt || softSeen.has(mt)) return; softSeen.add(mt); const prev = mt.onBeforeCompile, key = mt.customProgramCacheKey ? mt.customProgramCacheKey.bind(mt) : () => ''; mt.onBeforeCompile = (sh, r) => { prev && prev.call(mt, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = gl_FragColor.rgb / (1.0 + 0.85 * max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)));\n#include <tonemapping_fragment>'); }; mt.customProgramCacheKey = () => key() + '|soft'; mt.needsUpdate = true; }
   for (const c of chars) if (!c.me) for (const mesh of c.inst.meshes) for (const mt of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) softClip(mt);
+  const hostBody=chars.pop(), localBodies=chars.slice();
+  hostBody.inst.root.visible=false;
   // 템플릿의 재질 유니폼을 한 번 올려 둔다 (MToon)
   for (const id of okIds) for (const v of models[id].variants.values()) v && v.update && v.update(0);
 
@@ -418,7 +421,7 @@ export async function createChars(engine, sim, opts = {}) {
     const cx = view.x, cz = view.z, fdx = view.dirX, fdz = view.dirZ;
     spotUsers.length = 0;
     for (let i = 0; i < chars.length; i++) {
-      const c = chars[i], e = ents[i], root = c.inst.root; if (!e) { root.visible = false; continue; }
+      const c = chars[i], e = ents[i], root = c.inst.root; if (!e || e.inactive) { root.visible = false; c.hidden = true; continue; }
       if (c.me) { // ── 1인칭 몸 ──
         const show = e.alive && ctx.state === 'play'; root.visible = show; c.hidden = !show; if (!show) continue;
         c.backM = 0.1;                                                                  // 카메라가 가슴 앞에 오도록 몸을 10cm 뒤로
@@ -496,6 +499,13 @@ export async function createChars(engine, sim, opts = {}) {
 
   function reset(s) {
     S = s || S;
+    hostBody.inst.root.visible=false;
+    for(let i=1;i<N;i++){
+      localBodies[i].inst.root.visible=false;
+      const hostHere=S.multiplayer && S.seatOrder?.[i]===0;
+      chars[i]=hostHere?hostBody:localBodies[i];
+      chars[i].id=i;
+    }
     for (const c of chars) {
       const e = S.ents[c.id]; if (!e) continue;
       Object.assign(c, { yaw: Math.PI / 2 - e.dir, sp: 0, lastWalk: e.walk, wHold: c.hasLight ? 1 : 0, wCover: 0, wGasp: 0, wHover: 0, wLow: 0, wTalk: 0, wAngry: 0, flinchT: 0, swingT: 0, throwT: 0, prevHit: 0, prevSwing: 0, lookYaw: 0, lookPitch: 0, gest: null, deadT: e.alive ? 0 : 1, frozen: false, acc: 0 });
@@ -513,7 +523,7 @@ export async function createChars(engine, sim, opts = {}) {
     update, onEvent, headPos, handPos, reset, stage, tickStage, unstage,
     setQuality() { applyQuality(); },
     dispose() {
-      for (const c of chars) c.inst.dispose(); engine.scene.remove(group);
+      for (const c of [...localBodies,hostBody]) c.inst.dispose(); engine.scene.remove(group);
       for (const d of disposables) d.dispose && d.dispose(); for (const v of fpMats.values()) v.dispose();
     },
     // 디버그 / 시험용

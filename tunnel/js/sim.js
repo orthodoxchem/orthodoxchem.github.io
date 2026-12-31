@@ -17,9 +17,19 @@ const ZONES = [[42, 18, 84, 2], [26, 16, 54, 4], [22, 14, 32, 7], [18, 12, 17, 1
 
 class Sim {
   constructor(o = {}) {
-    const seed = o.seed ?? (Math.random() * 1e9 | 0); this.seed = seed; this.rnd = mulberry(o.mapSeed ?? seed); this.duo = !!o.duo; this.duoWin = false; this.story = !!o.story; this.smap = this.story || !!o.smap; this.haz = new Uint8Array(N); this.wire = null; this.downed = null;
+    const seed = o.seed ?? (Math.random() * 1e9 | 0); this.seed = seed; this.rnd = mulberry(o.mapSeed ?? seed); this.duo = !!o.duo; this.story = !!o.story; this.smap = this.story || !!o.smap; this.haz = new Uint8Array(N); this.wire = null; this.downed = null;
+    this.multiplayer = !this.story;
+    if (this.multiplayer && !Array.isArray(o.players)) throw new Error('배틀은 대기실에서 두 명 이상 모여야 해.');
+    this.count = this.multiplayer ? o.players.length : 30;
+    if (this.multiplayer) {
+      if (this.count < 2 || this.count > 30 || Array.from(o.players).some(p=>!p || !CLUBS.some(q=>p.club===q.id))) throw new RangeError('배틀은 2~30명이 필요해.');
+      this.skills = o.skills || STONES;
+      this.powerRules = o.powerRules;
+      this.duo = false;
+      this.smap = true;
+    }
     this.time = 0; this.ev = []; this.feed = []; this.ents = []; this.picks = []; this.boxes = [];
-    this.proj = []; this.rocks = []; this.pulse = 0; this.pulses = {}; this.pace = .1; this.gridT = 0;
+    this.proj = []; this.rocks = []; this.pulse = 0; this.pulses = {}; this.gridT = 0;
     this.over = false; this.winner = null; this.dark = 0; this.sit = null; this.sitT = 30; this.sitBag = [];
     const f = () => new Float32Array(N);
     this.wet = f(); this.salt = f(); this.ice = f(); this.eth = f(); this.fire = f(); this.mg = f(); this.gas = f(); this.charge = f(); this.cDmg = f();
@@ -28,6 +38,14 @@ class Sim {
     const vx = 34 + this.rnd() * (W - 68) | 0;
     this.vent = this.near(vx, 21) || { x: vx + .5, y: 21.5 }; if (this.smap) this.vent = { x: this.cars[4].x1 + 1.5, y: 21.5 }; if (this.smap) for (let y = -3; y <= 3; y++) for (let x = -4; x <= 4; x++) { const i = at(this.vent.x + x, this.vent.y + y); if (this.t[i] === T.RUBBLE) this.t[i] = T.FLOOR; }
     this.zone = { L: 0, R: W, fromL: 0, fromR: W, toL: 0, toR: W, stage: 0, phase: 'wait', t: ZONES[0][0], dps: 2 };
+    // 적은 인원은 환기구를 중심으로 가까운 구역에서 만난다. 지형은 이야기와 동일하다.
+    if (this.multiplayer) {
+      const stage = this.count <= 4 ? 3 : this.count <= 10 ? 2 : this.count <= 18 ? 1 : 0;
+      const width = stage ? ZONES[stage - 1][2] : W;
+      Object.assign(this.zone, { stage, L: Math.max(0, Math.min(W-width, this.vent.x-width/2)), t: ZONES[stage][0] });
+      this.zone.R = this.zone.L + width;
+      this.placePlayers();
+    }
     this.pickZone();
     // A* 작업 공간
     this.g = new Float32Array(N); this.from = new Int32Array(N); this.stamp = new Uint32Array(N); this.closed = new Uint32Array(N); this.tick = 0;
@@ -96,6 +114,29 @@ class Sim {
   drop(x, y, id, n) { const p = this.near(x | 0, y | 0); if (p) this.picks.push({ x: p.x, y: p.y, k: 'item', id, n: n ?? (ITEMS[id].pack || 1) }); }
   dropStone(x, y, id) { const p = this.near(x | 0, y | 0); if (p) this.picks.push({ x: p.x, y: p.y, k: 'stone', id }); }
 
+  placePlayers() {
+    // 같은 통로 양쪽에 번갈아 배치하고, 방장이 늘 같은 지점을 차지하지 않도록 섞는다.
+    const available = [];
+    const span = Math.min(this.zone.R - this.zone.L - 6, 8 + 3.4 * this.count);
+    const x0 = clamp(this.vent.x - span / 2, this.zone.L + 3, this.zone.R - span - 3);
+    for (let i = 0; i < this.count; i++) {
+      const x = Math.floor(x0 + span * i / (this.count - 1)) + .5;
+      let p;
+      for (const dx of [0, 1, -1, 2, -2]) {
+        for (const y of [22.5, 21.5, 23.5]) {
+          if (!this.block(x+dx,y) && available.every(q => Math.hypot(q.x-x-dx,q.y-y) >= 2)) { p = {x:x+dx, y}; break; }
+        }
+        if (p) break;
+      }
+      available.push(p || this.near(x|0,22));
+    }
+    for (const e of this.ents) if (!e.inactive) {
+      const p = available.splice(this.ri(0,available.length-1),1)[0];
+      e.x = p.x; e.y = p.y; e.dir = e.x < this.vent.x ? 0 : Math.PI;
+      e.c.ax = e.x + Math.cos(e.dir)*3; e.c.ay = e.y;
+    }
+  }
+
   spawn(o) {
     const CAST = o.cast ? [['한겨울', null, 'float'], ['홍리안', 'bio', 'cold'], ['류시온', 'phys', 'stat'], ['고은채', 'chem', 'drop'], ['전시우', 'earth', 'mag']] : []; const names = NAMES.filter(v => !CAST.some(q => q[0] === v)); for (let i = names.length; i-- > 1;) { const j = this.rnd() * (i + 1) | 0;[names[i], names[j]] = [names[j], names[i]]; }
     for (let i = 0; i < 30; i++) {
@@ -108,15 +149,29 @@ class Sim {
         ai: { t: this.rnd() * .5, path: null, pi: 0, icd: 3 + this.rnd() * 5, skill: .35 + this.rnd() * .6, brave: this.rnd(), goal: null, box: 0, mode: '' },
         c: { mx: 0, my: 0, ax: p.x, ay: p.y + 1, atk: false, use: -1, pow: false },
       };
-      if (!o.story) { for (const [id, n] of CLUBS.find(q => q.id === club).start) this.give(e, id, n); if (CAST[i] && CAST[i][2]) e.stone = CAST[i][2]; } e.mood = null; e.talk = 0; e.lookId = -1; e.pose = null; e.down = false; e.foe = 0; e.stun = 0;
+      if (this.multiplayer) {
+        const player = o.players[i];
+        e.seat = i; e.inactive = !player; e.alive = !!player; e.name = player?.name || '';
+        e.ai = null;
+        if (player) {
+          e.club = player.club; e.stone = player.power || 'float';
+          for (const [id, n] of CLUBS.find(q => q.id === e.club).start) this.give(e, id, n);
+        }
+      }
+      e.mood = null; e.talk = 0; e.lookId = -1; e.pose = null; e.down = false; e.foe = 0; e.stun = 0;
+      if (e.inactive) { e.hp = 0; e.down = true; }
       this.ents.push(e);
     }
-    this.me = this.ents[0]; this.bot0 = !!o.auto; if (this.duo) { const q = this.near(this.me.x + 1 | 0, this.me.y | 0); if (q) { this.ents[1].x = q.x; this.ents[1].y = q.y; } }
+    this.me = this.ents[0]; if (this.duo) { const q = this.near(this.me.x + 1 | 0, this.me.y | 0); if (q) { this.ents[1].x = q.x; this.ents[1].y = q.y; } }
     if (o.story) return;
     for (let i = 0; i < 84; i++) { const p = this.freeIn(); this.drop(p.x, p.y, this.rollItem()); }
     const cargo = this.cars[5]; for (const id of ['na', 'na', 'eth', 'mg', 'mg', 'salt', 'bat']) this.drop(this.ri(cargo.x0 + 2, cargo.x1 - 2), cargo.y0 + 3, id);
     for (const r of this.rooms) { const id = { '배전실': 'bat', '의무실': 'med', '자재 창고': 'eth', '펌프실': 'salt', '환기실': 'ext', '관제실': 'ball' }[r.name]; this.drop(this.ri(r.x0, r.x1), 4, id); if (this.rnd() < .5) this.drop(this.ri(r.x0, r.x1), 5, id); }
-    const st = Object.keys(STONES); for (let i = 0; i < 14; i++) { const p = this.freeIn(); this.dropStone(p.x, p.y, st[i % 6]); }
+    const st = Object.keys(this.skills || STONES);
+    for (let i=0;i<14;i++) {
+      const p=this.freeIn();
+      this.dropStone(p.x,p.y,this.multiplayer?this.pick(st):st[i%6]);
+    }
     for (let i = 0; i < 13; i++) { const x0 = 6 + i * 9; const p = this.freeIn(x0, x0 + 8); if (p) this.boxes.push({ x: p.x, y: p.y, open: false, lock: 0 }); }
   }
   give(e, id, n) {
@@ -133,7 +188,11 @@ class Sim {
     const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d * 3); if (!n) return true;
     for (let k = 1; k < n; k++) if (tab[this.t[at(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n)]]) return false; return true;
   }
-  note(id, src) { if (src && src.me) this.ev.push({ k: 'note', id }); }
+  privateEvent(e, event) {
+    if (this.multiplayer) event.audience = e.seat;
+    if (e.me || this.multiplayer) this.ev.push(event);
+  }
+  note(id, src) { if (src) this.privateEvent(src, { k:'note', id }); }
   sfx(s, x, y, col = '#111', big = 1) { this.ev.push({ k: 'sfx', s, x, y, col, big }); }
   snd(n, x, y) { this.ev.push({ k: 'snd', n, x, y }); }
 
@@ -177,7 +236,7 @@ class Sim {
       if (this.wet[i] < 900) this.wet[i] *= .4; if (this.eth[i] > 0 || this.gas[i] > .05) this.ignite(i, src);
     }
   }
-  push(e, dx, dy, f) { const d = Math.hypot(dx, dy) || 1; e.kx += dx / d * f; e.ky += dy / d * f; }
+  push(e, dx, dy, f) { if (this.multiplayer && e.stone==='anchor' && e.act>0) return; const d = Math.hypot(dx, dy) || 1; e.kx += dx / d * f; e.ky += dy / d * f; }
 
   blast(x, y, src) { this.sfx('펑!', x, y, '#2f8fdd', 1.5); this.note('na', src); this.explode(x, y, 2.5, 62, src, 'boom'); }
   splash(x, y, r, fn) { const R = Math.ceil(r); for (let j = -R; j <= R; j++) for (let k = -R; k <= R; k++) if (j * j + k * k <= r * r + .3) { const X = x + k, Y = y + j; if (X > 0 && Y > 0 && X < W && Y < H) { const i = at(X, Y); if (!SOLID[this.t[i]] && this.los(x, y, X, Y, NOTHROW)) fn(i); } } }
@@ -226,7 +285,8 @@ class Sim {
     if (--s.n <= 0) e.inv[slot] = null;
   }
   power(e) {
-    if (!e.stone || e.scd > 0) return; const st = STONES[e.stone]; e.act = st.act; e.scd = st.cd; this.snd('power', e.x, e.y); this.ev.push({ k: 'power', e, id: e.stone });
+    if (!e.alive || !e.stone || e.scd > 0) return; const st = (this.skills || STONES)[e.stone]; e.act = st.act; e.scd = st.cd; this.snd('power', e.x, e.y); this.ev.push({ k: 'power', e, id: e.stone });
+    if (this.powerRules?.activate(this,e)) return;
     const dx = Math.cos(e.dir), dy = Math.sin(e.dir);
     if (e.stone === 'float') this.sfx('두둥(5cm)', e.x, e.y - .8, st.col, .9);
     if (e.stone === 'drop') this.sfx('퐁', e.x, e.y - .8, st.col);
@@ -248,9 +308,13 @@ class Sim {
 
   hurt(e, v, src, cause, soft) {
     if (!e.alive || this.over || (!this.story && this.time < PREP)) return; if (this.story && e.id > 1 && !e.foe) return; if (src && src !== e && this.pal(src, e)) return;
-    if (src && src !== e && src.me === false && e.me) v *= .8;
+    if (!this.multiplayer && src && src !== e && src.me === false && e.me) v *= .8;
     if (src === e) v *= .6;
     if (cause === 'punch' && this.shield(e)) v *= .7;
+    if (this.powerRules) {
+      v = this.powerRules.damage(this,e,v,src,cause,soft);
+      if (!(v>0) || this.over) return;
+    }
     e.hp -= v; if (!soft) { e.hitT = .25; if (src && src !== e) src.dmg += v; }
     if (src && src !== e) e.last = { s: src, t: this.time };
     e.cause = cause;
@@ -258,34 +322,38 @@ class Sim {
     if (e.hp <= 0) this.die(e, src && src !== e ? src : (e.last && this.time - e.last.t < 7 ? e.last.s : null), cause);
   }
   die(e, k, cause) {
+    if (!e.alive || this.over) return;
     if (this.alive() <= 1) { e.hp = 1; return; }
     e.alive = false; e.rank = this.alive() + 1; e.killer = k; e.cause = cause; e.diedAt = this.time;
-    if (k) { k.kills++; if (!k.me && this.rnd() < .5) this.say(k, this.pick(LINES.kill)); }
+    if (this.multiplayer) e.hp = 0;
+    if (k) { k.kills++; if (!this.multiplayer && !k.me && this.rnd() < .5) this.say(k, this.pick(LINES.kill)); }
     this.feed.push({ k: k ? k.name : null, v: e.name, c: cause, t: this.time, mine: e.me || (k && k.me) });
     this.ev.push({ k: 'die', x: e.x, y: e.y, e }); this.snd('die', e.x, e.y);
     for (const s of e.inv) if (s) this.drop(e.x, e.y, s.id, s.n); if (e.stone) this.dropStone(e.x, e.y, e.stone);
     if (this.alive() === 1) { this.over = true; this.winner = this.ents.find(q => q.alive); this.winner.rank = 1; this.ev.push({ k: 'over' }); }
-    else if (this.duo && this.alive() === 2 && this.ents[0].alive && this.ents[1].alive) { this.over = true; this.duoWin = true; this.winner = this.ents[0]; this.ents[0].rank = 1; this.ents[1].rank = 1; this.ev.push({ k: 'over' }); }
   }
   alive() { let n = 0; for (const e of this.ents) if (e.alive) n++; return n; }
   say(e, s) { e.say = s; e.sayT = 2.4; }
 
   // ── 한 걸음 ──
   step(dt, inp) {
+    if (this.multiplayer && this.over) return;
     this.time += dt; const me = this.me;
     for (const e of this.ents) {
       if (!e.alive) continue;
       for (const k of ['acd', 'scd', 'act', 'swing', 'blind', 'slow', 'root', 'hitT', 'sayT', 'echo', 'talk']) if (e[k] > 0) e[k] -= dt; if (e.icd > 0) e.icd -= dt;
-      if (e.me && !this.bot0) { if (inp) Object.assign(e.c, inp); } else if (this.story) this.sbot(e, dt); else this.bot(e, dt);
-      const c = e.c; if (!e.me || c.aimed) e.dir = Math.atan2(c.ay - e.y, c.ax - e.x); else if (c.mx || c.my) e.dir = Math.atan2(c.my, c.mx);
+      if (this.multiplayer) {
+        // 명령은 match.js를 통과한 것만 e.c에 넣는다. 빈 좌석과 연결이 끊긴 자리는 AI로 대체하지 않는다.
+        if (inp?.[e.seat]) Object.assign(e.c, inp[e.seat]);
+      } else if (e.me) { if (inp) Object.assign(e.c, inp); } else this.sbot(e, dt);
+      const c = e.c; if ((!e.me && !this.multiplayer) || c.aimed) e.dir = Math.atan2(c.ay - e.y, c.ax - e.x); else if (c.mx || c.my) e.dir = Math.atan2(c.my, c.mx);
+      if (this.powerRules) this.powerRules.tick(this,e,dt);
       if (c.pow) this.power(e); if (c.use >= 0) this.use(e, c.use); if (c.atk) this.swing(e);
       c.pow = false; c.use = -1;
       this.move(e, dt); this.touch(e, dt);
     }
-    // 감독: 생존자가 예정보다 빨리 줄면 봇들이 몸을 사린다 (한 판 4~5분 유지)
-    if ((this.paceT = (this.paceT || 0) - dt) <= 0) { this.paceT = 1; const n = this.alive(), want = 2 + 28 * Math.pow(clamp(1 - (this.time - PREP) / 255, 0, 1), 1.25); this.pace = clamp(.42 + (n - want) / 7, .03, 1); }
     // 서로 밀어내기
-    const L = this.ents; for (let i = 0; i < 30; i++) if (L[i].alive) for (let j = i + 1; j < 30; j++) if (L[j].alive) { const dx = L[j].x - L[i].x, dy = L[j].y - L[i].y, d = dx * dx + dy * dy; if (d < .36 && d > 1e-6) { const q = Math.sqrt(d), p = (.6 - q) * .5; this.shift(L[i], -dx / q * p, -dy / q * p); this.shift(L[j], dx / q * p, dy / q * p); } }
+    const L = this.ents; for (let i = 0; i < this.count; i++) if (L[i].alive) for (let j = i + 1; j < this.count; j++) if (L[j].alive) { const dx = L[j].x - L[i].x, dy = L[j].y - L[i].y, d = dx * dx + dy * dy; if (d < .36 && d > 1e-6) { const q = Math.sqrt(d), p = (.6 - q) * .5; this.shift(L[i], -dx / q * p, -dy / q * p); this.shift(L[j], dx / q * p, dy / q * p); } }
     this.projs(dt); this.gridT += dt; while (this.gridT > .1) { this.gridT -= .1; this.grid(.1); }
     this.zoneStep(dt); this.sitStep(dt);
     if (this.dark > 0) this.dark -= dt;
@@ -293,8 +361,9 @@ class Sim {
   shift(e, dx, dy) { if (!this.block(e.x + dx, e.y)) e.x += dx; if (!this.block(e.x, e.y + dy)) e.y += dy; }
   block(x, y, r = .29) { const t = this.t; return SOLID[t[at(x - r, y - r)]] || SOLID[t[at(x + r, y - r)]] || SOLID[t[at(x - r, y + r)]] || SOLID[t[at(x + r, y + r)]]; }
   move(e, dt) {
-    const i = at(e.x, e.y), fl = this.floating(e), ice = this.ice[i] > 0 && !fl, c = e.c; let mx = c.mx, my = c.my; const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
-    let sp = 4.1; if (!e.me) sp *= .9; if (e.slow > 0) sp *= .55; if (e.root > 0) sp = 0; if (this.t[i] === T.CANAL && !fl && !ice) sp *= .75; if (e.me && e.quiz) sp *= .5;
+    const i = at(e.x, e.y), fl = this.floating(e), ice = this.ice[i] > 0 && !fl && !(this.multiplayer && e.stone==='sticky' && e.act>0), c = e.c; let mx = c.mx, my = c.my; const m = Math.hypot(mx, my); if (m > 1) { mx /= m; my /= m; }
+    let sp = 4.1; if (!this.multiplayer && !e.me) sp *= .9; if (e.slow > 0) sp *= .55; if (e.root > 0) sp = 0; if (this.t[i] === T.CANAL && !fl && !ice) sp *= .75; if ((this.multiplayer || e.me) && e.quiz) sp *= .5;
+    if (this.powerRules) sp = this.powerRules.speed(this,e,sp);
     const grip = Math.min(1, (fl ? 3.5 : ice ? 1.6 : 16) * dt), kd = Math.exp(-dt * (fl ? 2.4 : ice ? 2 : 7));
     e.vx += (mx * sp - e.vx) * grip; e.vy += (my * sp - e.vy) * grip; e.kx *= kd; e.ky *= kd;
     const dx = (e.vx + e.kx) * dt, dy = (e.vy + e.ky) * dt, n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / .2) || 1;
@@ -311,20 +380,21 @@ class Sim {
     if (this.fire[i] > 0) { if (sh) this.note('dropfire', e); else { const s = this.fSrc[i]; e.bSrc = s >= 0 ? this.ents[s] : null; e.burn = 1.5; this.hurt(e, 13 * dt, e.bSrc, 'fire', true); } }
     if (e.burn > 0) { e.burn -= dt; if (sh || (this.isWet(i) && !fl)) e.burn = 0; else this.hurt(e, 7 * dt, e.bSrc, 'fire', true); }
     if (this.na[i] >= 0 && sh) { const s = this.ents[this.na[i]]; this.na[i] = -1; this.blast(e.x, e.y, s); }
-    const z = this.zone; if (e.x < z.L || e.x > z.R) { this.hurt(e, z.dps * (e.club === 'bio' ? .5 : 1) * dt, null, 'co2', true); e.gasp = 1; if (!e.me && this.rnd() < dt * .08) this.say(e, this.pick(LINES.zone)); } else e.gasp = 0;
+    const z = this.zone; if ((this.multiplayer && z.phase === 'end') || e.x < z.L || e.x > z.R) { this.hurt(e, z.dps * (e.club === 'bio' ? .5 : 1) * dt, null, 'co2', true); e.gasp = 1; if (!this.multiplayer && !e.me && this.rnd() < dt * .08) this.say(e, this.pick(LINES.zone)); } else e.gasp = 0;
+    if (this.multiplayer && !e.alive) return;
     if (!this.story || e.me) for (let k = this.picks.length; k--;) {
       const p = this.picks[k], d = Math.abs(p.x - e.x) + Math.abs(p.y - e.y);
       if (e.stone === 'mag' && e.act > 0 && p.k === 'item' && ITEMS[p.id].metal && d < 9 && d > .3) { p.x += (e.x - p.x) * dt * 3; p.y += (e.y - p.y) * dt * 3; }
       if (d > .75) continue;
-      if (p.k === 'item') { if (this.give(e, p.id, p.n)) { this.picks.splice(k, 1); if (e.me) { this.ev.push({ k: 'got', id: p.id }); this.snd('pick', e.x, e.y); } } }
-      else if (!e.stone) { e.stone = p.id; e.scd = 0; e.act = 0; this.picks.splice(k, 1); if (e.me) { this.ev.push({ k: 'stone', id: p.id }); this.snd('power', e.x, e.y); } }
+      if (p.k === 'item') { if (this.give(e, p.id, p.n)) { this.picks.splice(k, 1); if (this.multiplayer || e.me) { this.privateEvent(e, { k: 'got', id: p.id }); this.snd('pick', e.x, e.y); } } }
+      else if (!e.stone) { e.stone = p.id; e.scd = 0; e.act = 0; this.picks.splice(k, 1); if (this.multiplayer || e.me) { this.privateEvent(e, { k: 'stone', id: p.id }); this.snd('power', e.x, e.y); } }
     }
   }
-  swapStone(e) { const k = this.picks.findIndex(p => p.k === 'stone' && Math.hypot(p.x - e.x, p.y - e.y) < 1.1); if (k < 0) return false; const p = this.picks[k], o = e.stone; e.stone = p.id; e.scd = 1; e.act = 0; if (o) p.id = o; else this.picks.splice(k, 1); this.ev.push({ k: 'stone', id: e.stone }); return true; }
-  openBox(b, e) { b.open = true; this.sfx('딸깍', b.x, b.y, '#1c9a5b'); for (let i = 0; i < 3; i++) this.drop(b.x, b.y, this.pick(['na', 'bat', 'mg', 'med', 'ball', 'eth'])); if (this.rnd() < .45) this.dropStone(b.x, b.y, this.pick(Object.keys(STONES))); this.snd('power', b.x, b.y); }
+  swapStone(e) { const k = this.picks.findIndex(p => p.k === 'stone' && Math.hypot(p.x - e.x, p.y - e.y) < 1.1); if (k < 0) return false; const p = this.picks[k], o = e.stone; e.stone = p.id; e.scd = this.multiplayer ? Math.max(2,e.scd) : 1; e.act = 0; if (o) p.id = o; else this.picks.splice(k, 1); this.privateEvent(e, { k: 'stone', id: e.stone }); return true; }
+  openBox(b, e) { b.open = true; this.sfx('딸깍', b.x, b.y, '#1c9a5b'); for (let i = 0; i < 3; i++) this.drop(b.x, b.y, this.pick(['na', 'bat', 'mg', 'med', 'ball', 'eth'])); if (this.rnd() < .45) this.dropStone(b.x, b.y, this.pick(Object.keys(this.skills || STONES))); this.snd('power', b.x, b.y); }
   swing(e) {
-    if (e.acd > 0 || e.root > 0) return; e.acd = e.me ? .5 : .85; e.swing = .2; this.snd('swing', e.x, e.y); this.ev.push({ k: 'swing', e });
-    for (const o of this.ents) { if (!o.alive || o === e || this.pal(o, e)) continue; const dx = o.x - e.x, dy = o.y - e.y, d = Math.hypot(dx, dy); if (d < 1.35 && (dx * Math.cos(e.dir) + dy * Math.sin(e.dir)) / (d || 1) > .45 && this.los(e.x, e.y, o.x, o.y, NOTHROW)) { if (this.time >= PREP) { this.hurt(o, e.me ? 9 : 5, e, 'punch'); this.sfx('퍽', o.x, o.y - .5, '#111', .9); this.snd('hit', o.x, o.y); } this.push(o, dx, dy, 5); } }
+    if (e.acd > 0 || e.root > 0) return; e.acd = this.multiplayer || e.me ? .5 : .85; e.swing = .2; this.snd('swing', e.x, e.y); this.ev.push({ k: 'swing', e });
+    for (const o of this.ents) { if (!o.alive || o === e || this.pal(o, e)) continue; const dx = o.x - e.x, dy = o.y - e.y, d = Math.hypot(dx, dy); if (d < 1.35 && (dx * Math.cos(e.dir) + dy * Math.sin(e.dir)) / (d || 1) > .45 && this.los(e.x, e.y, o.x, o.y, NOTHROW)) { if (this.time >= PREP) { this.hurt(o, this.multiplayer || e.me ? 9 : 5, e, 'punch'); this.sfx('퍽', o.x, o.y - .5, '#111', .9); this.snd('hit', o.x, o.y); } this.push(o, dx, dy, 5); } }
   }
   projs(dt) {
     for (let k = this.proj.length; k--;) {
@@ -369,6 +439,7 @@ class Sim {
   }
   // ── 상황 ──
   sitStep(dt) {
+    if (this.multiplayer && this.advanceIncident?.(dt)) return;
     if (this.over) return;
     if (!this.sit && !this.story) { this.sitT -= dt; if (this.sitT <= 0) { if (!this.sitBag.length) this.sitBag = Object.keys(SITS).sort(() => this.rnd() - .5); this.startSit(this.sitBag.pop()); } }
     const s = this.sit; if (s) {
@@ -379,24 +450,24 @@ class Sim {
         if (s.t > 3.6 && (s.p -= dt) <= 0 && s.rl.length) { s.p = .16; s.rl.shift().fall = 1.15; }
       }
       if (s.id === 'spill' && s.t > 4 && !s.s) { s.s = 1; for (let k = 0; k < 14; k++) this.ignite(at(s.c.x0 + this.ri(1, 11), s.c.y0 + this.ri(1, 5)), null); this.sfx('화르륵', s.c.x0 + 6, s.c.y0 + 3, '#f06a1e', 1.4); }
-      if (s.t > s.dur) { if (s.id === 'quake' && this.me.alive && !this.me.rocked && Math.abs(this.me.x - s.cx) < 30) this.note('psw', this.me); this.sit = null; this.sitT = 15 + this.rnd() * 8; }
+      if (s.t > s.dur) { if (s.id === 'quake') for (const e of this.ents) if ((this.multiplayer || e.me) && e.alive && !e.rocked && Math.abs(e.x-s.cx)<30) this.note('psw', e); this.sit = null; this.sitT = 15 + this.rnd() * 8; }
     }
     for (let k = this.rocks.length; k--;) {
       const r = this.rocks[k]; if (r.fall == null) continue; r.fall -= dt; if (r.fall <= 0) {
         this.rocks.splice(k, 1); this.ev.push({ k: 'rock', x: r.x, y: r.y }); this.snd('hit', r.x, r.y); if (this.rnd() < .4) this.sfx('쿵', r.x, r.y, '#111', 1.1);
-        for (const e of this.ents) if (e.alive && Math.hypot(e.x - r.x, e.y - r.y) < 1.15) { if (e.me) e.rocked = 1; this.hurt(e, 36, null, 'rock'); e.slow = 1; }
-        if (r.stone) this.dropStone(r.x, r.y, this.pick(Object.keys(STONES)));
+        for (const e of this.ents) if (e.alive && Math.hypot(e.x - r.x, e.y - r.y) < 1.15) { if (this.multiplayer || e.me) e.rocked = 1; this.hurt(e, 36, null, 'rock'); e.slow = 1; }
+        if (r.stone) this.dropStone(r.x, r.y, this.pick(Object.keys(this.skills || STONES)));
       }
     }
   }
   startSit(id, cx0) {
     const z = this.zone, L = Math.max(z.L, z.toL - 6) + 2, R = Math.min(z.R, z.toR + 6) - 2; let cx = L + this.rnd() * Math.max(1, R - L);
-    if (cx0 != null) cx = cx0; else if (this.me.alive && this.rnd() < .5) cx = clamp(this.me.x + (this.rnd() - .5) * 14, Math.min(L, R), Math.max(L, R));
+    if (cx0 != null) cx = cx0; else if (!this.multiplayer && this.me.alive && this.rnd() < .5) cx = clamp(this.me.x + (this.rnd() - .5) * 14, Math.min(L, R), Math.max(L, R));
     const s = this.sit = { id, t: 0, cx, dur: 11, p: 0 };
     if (id === 'leak') { const y = this.pick([10, 21, 16]); for (let k = 0; k < 6; k++) this.splash(clamp(cx + this.ri(-6, 6), 3, W - 4) + .5, y + this.ri(-2, 2) + .5, 2.6, i => { this.wet[i] = Math.max(this.wet[i], 26 + this.rnd() * 6); }); s.dur = 8; }
     if (id === 'gas') { const p = this.near(cx | 0, this.pick([5, 10, 16, 21])) || { x: cx, y: 10 }; const q = [at(p.x, p.y)], seen = new Set(q); let h = 0; while (h < q.length && q.length < 74) { const i = q[h++]; this.gas[i] = 1; for (const d of DIRS) if (!seen.has(i + d) && !SOLID[this.t[i + d]] && this.rnd() < .85) { seen.add(i + d); q.push(i + d); } } s.dur = 16; s.cx = p.x; }
     if (id === 'quake') {
-      this.me.rocked = 0; s.rl = []; for (let k = 0; k < 30; k++) { const x = clamp(cx + (this.rnd() - .5) * 34, 3, W - 4), y = this.pick([4, 5, 8, 9, 10, 11, 12, 21, 22, 23, 26]) + .5; if (this.walk(x, y) && !this.inCar(x, y)) { const r = { x, y, fall: null, stone: s.rl.length < 3 }; s.rl.push(r); this.rocks.push(r); } } s.dur = 10; s.rl.sort(() => this.rnd() - .5);
+      for (const e of this.ents) e.rocked = 0; s.rl = []; for (let k = 0; k < 30; k++) { const x = clamp(cx + (this.rnd() - .5) * 34, 3, W - 4), y = this.pick([4, 5, 8, 9, 10, 11, 12, 21, 22, 23, 26]) + .5; if (this.walk(x, y) && !this.inCar(x, y)) { const r = { x, y, fall: null, stone: s.rl.length < 3 }; s.rl.push(r); this.rocks.push(r); } } s.dur = 10; s.rl.sort(() => this.rnd() - .5);
     }
     if (id === 'dark') { this.dark = 18; s.dur = 18; }
     if (id === 'spill') { const c = this.cars.reduce((a, b) => Math.abs(b.x0 + 6 - cx) < Math.abs(a.x0 + 6 - cx) ? b : a); s.c = c; s.cx = c.x0 + 6; for (let y = c.y0 + 1; y < c.y1; y++) for (let x = c.x0 + 1; x < c.x1; x++) if (this.rnd() < .8 && !SOLID[this.t[y * W + x]] && !this.isWet(y * W + x)) this.eth[y * W + x] = 16; s.dur = 10; }
@@ -430,23 +501,6 @@ class Sim {
     const out = []; for (let i = best; i !== -1; i = from[i]) out.push([i % W + .5, (i / W | 0) + .5]); out.reverse(); if (best === goal) out[out.length - 1] = [tx, ty]; return out;
   }
   go(b, x, y) { b.ai.path = this.findPath(b.x, b.y, x, y, b); b.ai.pi = 1; }
-  safeNear(b) { const s = at(b.x, b.y), seen = new Set([s]), q = [[s, 0]]; let h = 0; while (h < q.length) { const [i, d] = q[h++]; if (d && this.danger(i, b) < .4) return i; if (d < 8) for (const o of DIRS) if (!seen.has(i + o) && !SOLID[this.t[i + o]]) { seen.add(i + o); q.push([i + o, d + 1]); } } return -1; }
-
-  bot(b, dt) {
-    const a = b.ai, c = b.c; a.t -= dt; a.icd -= dt; c.atk = false;
-    if (b.blind > 0) { c.mx = Math.cos(b.look * 9 + this.time * 3); c.my = Math.sin(b.look * 7 + this.time * 3); return; }
-    if (a.t <= 0) { a.t = .22 + (1 - a.skill) * .3; this.think(b); }
-    const f = a.foe; if (f && f.alive && a.mode === 'fight') { const d = Math.hypot(f.x - b.x, f.y - b.y); c.ax = f.x; c.ay = f.y; if (d < 1.2 && this.time > PREP) { c.atk = true; } }
-    let mx = 0, my = 0; const p = a.path;
-    if (p && a.pi < p.length) {
-      let [x, y] = p[a.pi]; if (Math.hypot(x - b.x, y - b.y) < .3) { a.pi++; if (a.pi < p.length)[x, y] = p[a.pi]; }
-      mx = x - b.x; my = y - b.y; const m = Math.hypot(mx, my) || 1; mx /= m; my /= m;
-      if (a.mode !== 'fight') { c.ax = b.x + mx; c.ay = b.y + my; }
-    }
-    if (a.mode === 'fight' && f && Math.hypot(f.x - b.x, f.y - b.y) < .95) { const s = b.look > .5 ? 1 : -1; mx = -(f.y - b.y) * s * .7; my = (f.x - b.x) * s * .7; }
-    c.mx = mx; c.my = my;
-    if (a.stuck == null) a.stuck = 0; if ((mx || my) && Math.hypot(b.vx, b.vy) < .4) { a.stuck += dt; if (a.stuck > .6) { a.stuck = 0; a.goal = null; a.path = null; } } else a.stuck = 0;
-  }
   sbot(b, dt) {
     const a = b.ai, c = b.c, s = a.s || (a.s = { mode: 'stay' }); a.t -= dt; c.atk = false; c.mx = c.my = 0; s.blocked = false;
     if (b.down) return;
@@ -472,56 +526,6 @@ class Sim {
     else if (!(c.mx || c.my)) { const o = b.lookId >= 0 ? this.ents[b.lookId] : s.mode === 'follow' ? this.ents[s.who || 0] : null; if (o && o !== b) { c.ax = o.x; c.ay = o.y; } else { c.ax = b.x + Math.cos(b.dir) * 2; c.ay = b.y + Math.sin(b.dir) * 2; } }
     if (c.ax === b.x && c.ay === b.y) c.ax += .01;
   }
-  think(b) {
-    const a = b.ai, i = at(b.x, b.y), z = this.zone, prep = this.time < PREP, D = this.danger(i, b);
-    if (prep && this.rnd() < .03) this.say(b, this.pick(LINES.prep));
-    // 1) 위험하면 피한다
-    if (D >= 2) { if (b.stone === 'float' && b.scd <= 0 && this.cond(i)) b.c.pow = true; if (b.stone === 'drop' && b.scd <= 0 && this.fire[i] > 0) b.c.pow = true; const s = this.safeNear(b); if (s >= 0 && (this.rnd() < a.skill + .3)) { a.mode = 'dodge'; this.go(b, s % W + .5, (s / W | 0) + .5); return; } }
-    if (this.sit && this.sit.id === 'quake' && this.sit.t < 5 && !this.inCar(b.x, b.y) && Math.abs(b.x - this.sit.cx) < 18 && a.skill > .55) { const c = this.cars.reduce((p, q) => Math.abs(q.x0 + 6 - b.x) < Math.abs(p.x0 + 6 - b.x) ? q : p); a.mode = 'dodge'; this.go(b, c.x0 + 6.5, c.y0 + 3.5); return; }
-    // 2) 가장 가까운 상대
-    let foe = null, fd = 99; const sg = Math.min(8.5, this.sight(b)); for (const o of this.ents) if (o.alive && o !== b && !this.pal(o, b)) { const d = Math.hypot(o.x - b.x, o.y - b.y); if (d < fd && d < sg && this.los(b.x, b.y, o.x, o.y)) { fd = d; foe = o; } }
-    const med = this.has(b, 'med'); if (b.hp < 58 && med >= 0 && (!foe || fd > 3 || b.hp < 32) && !(b.icd > 0)) b.c.use = med;
-    // 3) 공기가 있는 곳으로
-    const m = 1.5, tl = z.phase === 'shrink' || z.t < 9 ? z.toL : z.L, tr = z.phase === 'shrink' || z.t < 9 ? z.toR : z.R;
-    if ((b.x < tl + m || b.x > tr - m) && z.stage < 6 && !prep && (!foe || fd > 2 || b.x < z.L || b.x > z.R)) {
-      if (a.mode !== 'zone' || !a.path || a.pi >= a.path.length) { const L = Math.min(tl + m, (tl + tr) / 2), R = Math.max(tr - m, (tl + tr) / 2), x = clamp(b.x, L, R) + (b.x < L ? 1 : -1) * this.rnd() * Math.min(6, (R - L) / 2), p = this.near(x | 0, clamp(b.y | 0, 8, 23)); if (p) this.go(b, p.x, p.y); } a.mode = 'zone'; if (foe) this.fight(b, foe, fd, true); return;
-    }
-    // 4) 싸움
-    // 초반엔 서로 눈치만 본다. 시간이 갈수록 대담해진다
-    const will = prep ? 0 : this.pace * (.4 + a.brave * .8), hit = b.last && this.time - b.last.t < 2.5 && b.last.s.alive && (this.pace > .3 || a.brave > .8);
-    if (foe && !prep && (fd < 7.8 * will - .2 || hit)) {
-      if (b.hp < 25 + 45 * (1 - will) && foe.hp > b.hp - 10 * (1 - will) && a.brave < .85 && z.stage < 5) { const dx = b.x - foe.x, dy = b.y - foe.y, d = fd || 1; const p = this.near(clamp(b.x + dx / d * 7, z.L + 2, z.R - 2) | 0, clamp(b.y + dy / d * 5, 3, 27) | 0); a.mode = 'flee'; a.wary = this.time + 6; if (p && (!a.path || a.pi >= a.path.length)) this.go(b, p.x, p.y); if (this.rnd() < .05) this.say(b, this.pick(LINES.low)); this.fight(b, foe, fd, true); return; }
-      a.mode = 'fight'; a.foe = foe; if (this.rnd() < .025) this.say(b, this.pick(LINES.fight)); this.fight(b, foe, fd, false); return;
-    }
-    // 5) 줍기, 돌아다니기 (멀리 보이는 상대에게는 과학으로 견제한다)
-    if (foe && !prep && fd > 2.2 && this.rnd() < will * .5) this.fight(b, foe, fd, true);
-    if (a.path && a.pi < a.path.length && (a.mode === 'loot' || a.mode === 'roam') && this.rnd() < .9) return;
-    if (this.duo && b.id === 1 && this.me.alive) { const dm = Math.hypot(this.me.x - b.x, this.me.y - b.y); if (dm > 4.5) { a.mode = 'roam'; const q = this.near(this.me.x + this.ri(-2, 2) | 0, this.me.y + this.ri(-2, 2) | 0); if (q) { this.go(b, q.x, q.y); return; } } }
-    let best = null, bd = 13; const full = !b.inv.includes(null);
-    for (const p of this.picks) { if (p.k === 'stone' ? b.stone : full && this.has(b, p.id) < 0) continue; if (p.x < z.L || p.x > z.R) continue; const d = Math.hypot(p.x - b.x, p.y - b.y) * (p.k === 'stone' ? .6 : 1); if (d < bd) { bd = d; best = p; } }
-    for (const q of this.boxes) if (!q.open) { const d = Math.hypot(q.x - b.x, q.y - b.y); if (d < 1) { if ((a.box += .3) > 4) { a.box = 0; this.openBox(q, b); } b.c.mx = b.c.my = 0; a.path = null; return; } if (a.skill > .7 && d < bd) { bd = d; best = q; } }
-    if (best) { a.mode = 'loot'; this.go(b, best.x, best.y); if (a.path && a.path.length < 2 && bd > 1) best = null; }
-    if (!best) { a.mode = 'roam'; const L = Math.max(z.L, z.toL) + 1, R = Math.min(z.R, z.toR) - 1; const p = this.freeIn(clamp(b.x - 16, Math.min(L, R), Math.max(L, R)), clamp(b.x + 16, Math.min(L, R), Math.max(L, R))); if (p) this.go(b, p.x, p.y); }
-  }
-  fight(b, f, d, run) {
-    const a = b.ai, c = b.c, fi = at(f.x, f.y), bi = at(b.x, b.y), wet = this.isWet(fi), myWet = this.cond(bi), jit = () => (this.rnd() - .5) * 2.2 * (1 - a.skill);
-    c.ax = f.x + jit(); c.ay = f.y + jit();
-    if (b.stone && b.scd <= 0 && this.rnd() < a.skill * .5) { const s = b.stone; if ((s === 'cold' && wet && d < 3.4) || (s === 'stat' && ((wet && !myWet && d < 2.2) || d < 1.2)) || (s === 'drop' && d < 2) || (s === 'mag' && this.has(f, 'ball') >= 0) || (s === 'float' && wet && myWet)) { c.pow = true; c.ax = f.x; c.ay = f.y; } }
-    if (a.icd <= 0 && !(b.icd > 0) && this.los(b.x, b.y, f.x, f.y, NOTHROW)) {
-      const h = id => this.has(b, id); let u = -1;
-      if (wet && d > 2.9 && h('na') >= 0) u = h('na'); else if (this.cond(fi) && !myWet && d < 6.5 && h('bat') >= 0) u = h('bat'); else if (d > 1.4 && d < 5 && !myWet && h('bat') >= 0 && h('water') < 0 && this.rnd() < .4) u = h('bat');
-      else if (wet && h('salt') >= 0 && h('bat') >= 0 && this.salt[fi] <= 0 && this.rnd() < .4) u = h('salt');
-      else if (!wet && d > 2.4 && d < 6.5 && h('water') >= 0 && (h('na') >= 0 || h('bat') >= 0 || b.stone === 'stat')) { u = h('water'); a.icd = -1; }
-      else if ((this.eth[fi] > 0 || this.gas[fi] > .05) && d > 2 && this.gas[bi] <= 0 && h('mg') >= 0) u = h('mg'); else if (d > 2.2 && h('eth') >= 0 && h('mg') >= 0) u = h('eth');
-      else if (d < 2.3 && h('stick') >= 0) u = h('stick'); else if (d > 1.7 && h('ball') >= 0) u = h('ball'); else if (d > 1.6 && d < 6.5 && ['base', 'bball', 'comp', 'ruler', 'bottle', 'pen'].some(k => h(k) >= 0)) u = h(['base', 'bball', 'comp', 'ruler', 'bottle', 'pen'].find(k => h(k) >= 0)); else if (d < 2.6 && h('ext') >= 0 && (run || this.rnd() < .3)) u = h('ext'); else if (d > 2.4 && h('mg') >= 0 && this.rnd() < .25) u = h('mg');
-      if (u >= 0) { c.use = u; const id = b.inv[u].id; a.icd = id === 'water' || id === 'eth' ? .5 : id === 'ball' || ITEMS[id].hit || ITEMS[id].melee ? 1.1 + (1 - a.skill) * 1.2 : 1.2 + (1 - a.skill) * 1.4; if (this.rnd() < .12 && LINES[b.club]) this.say(b, this.pick(LINES[b.club])); }
-    }
-    if (!run) {
-      // 던질 것이 있으면 거리를 유지한다
-      const armed = ['na', 'bat', 'ball', 'mg', 'eth', 'base', 'bball', 'comp', 'ruler', 'pen'].some(id => this.has(b, id) >= 0);
-      if (armed && a.skill > .4 && a.icd < 1.2 && d > 2.2 && d < 6) { a.path = null; return; }
-      const D = this.danger(fi, b); if (D < 2) this.go(b, f.x, f.y); else a.path = null;
-    }
-  }
+
 }
 if (typeof module !== 'undefined') module.exports = { Sim, W, H, T, PREP, SOLID, OPAQUE, NOTHROW, ZONES };

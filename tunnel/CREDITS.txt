@@ -16,3 +16,6 @@
 - Poly Haven (CC0) — rock_ground, concrete_block_wall, concrete_floor, concrete_floor_worn_001, rock_face_03, rust_coarse_01, wood_planks — https://polyhaven.com
 - 나머지 재질, 표지판, 효과, 소리는 이 게임을 위해 코드로 만들었다.
 - 표지판 글꼴: Gothic A1, Black Han Sans (SIL Open Font License 1.1)
+
+온라인 연결
+- PeerJS v1.5.5 (MIT) · https://peerjs.com/ · vendor/LICENSE-peerjs.txt
