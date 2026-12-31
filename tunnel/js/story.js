@@ -358,6 +358,7 @@ export function createStory(env) {
     greeting(dt);
     art.update(dt);
     hud.instrument=!!S.dial;
+    hud.hideNames=!!(S.lock||S.counting||S.transport);
     hud.palReady=pal.stone==='cold'||S.remote; hud.palCd=0;
     hud.aff=F.aff; hud.saved=F.saved; hud.remote=!!S.remote; S.hintsUsed=F.hints;
     ctx.story=hud;

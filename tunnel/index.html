@@ -7,11 +7,11 @@
 <title>터널 30</title>
 <meta name="description" content="터널 30. 끊어진 방송 뒤의 친구들을 찾는 1·3인칭 재난 생존 어드벤처와 초대 코드로 함께하는 2~30인 배틀로얄.">
 <link rel="stylesheet" href="base.css">
-<link rel="stylesheet" href="ui.css?v=34-2">
-<link rel="stylesheet" href="rooms.css?v=34-2">
-<link rel="stylesheet" href="surface.css?v=34-2">
+<link rel="stylesheet" href="ui.css?v=34-3">
+<link rel="stylesheet" href="rooms.css?v=34-3">
+<link rel="stylesheet" href="surface.css?v=34-3">
 <link rel="preload" as="image" href="assets/tunnel-cover.png">
-<link rel="stylesheet" href="assets/menu.css?v=34-2">
+<link rel="stylesheet" href="assets/menu.css?v=34-3">
 </head>
 <body>
 <canvas id="gl" aria-label="게임 화면"></canvas>
@@ -20,8 +20,8 @@
 <dialog id="lobby" aria-labelledby="room-title"></dialog>
 <div id="boot" role="status"><b>터널 30</b><span id="bootmsg">불러오는 중…</span><div id="bootbar"><i></i></div></div>
 <script src="js/data.js"></script>
-<script src="js/sim.js?v=34-2"></script>
-<script type="importmap">{"imports":{"./js/tripwear.js":"./js/tripwear.js?v=34-2","./js/aftermath.js":"./js/aftermath.js?v=34-2","./js/minimap.js":"./js/minimap.js?v=34-2","./js/incidents.js":"./js/incidents.js?v=34-2","./js/classbook.js":"./js/classbook.js?v=34-2","./js/movement.js":"./js/movement.js?v=34-2","./js/match.js":"./js/match.js?v=34-2","./js/motion.js":"./js/motion.js?v=34-2","./js/outfits.js":"./js/outfits.js?v=34-2","./js/charanim.js":"./js/charanim.js?v=34-2","./js/world_rooms.js":"./js/world_rooms.js?v=34-2","./js/story_coach.js":"./js/story_coach.js?v=34-2","./js/story_art.js":"./js/story_art.js?v=34-2","./js/fx_items.js":"./js/fx_items.js?v=34-2","./js/const.js":"./js/const.js?v=34-2","./js/main.js":"./js/main.js?v=34-2","./js/chars.js":"./js/chars.js?v=34-2","./js/battle.js":"./js/battle.js?v=34-2","./js/ui.js":"./js/ui.js?v=34-2","./js/story.js":"./js/story.js?v=34-2","./js/autoplay.js":"./js/autoplay.js?v=34-2","./js/data.js":"./js/data.js?v=34-2","./js/engine.js":"./js/engine.js?v=34-2","./js/story_book.js":"./js/story_book.js?v=34-2","./js/story_escape.js":"./js/story_escape.js?v=34-2","./js/anchors.js":"./js/anchors.js?v=34-2","./js/world_train.js":"./js/world_train.js?v=34-2","./js/surfaceWorld.js":"./js/surfaceWorld.js?v=34-2","./js/surfaceStory.js":"./js/surfaceStory.js?v=34-2","./js/surface.js":"./js/surface.js?v=34-2","./js/coach.js":"./js/coach.js?v=34-2","./js/railview.js":"./js/railview.js?v=34-2","./js/guide.js":"./js/guide.js?v=34-2","./js/audio.js":"./js/audio.js?v=34-2","./js/world.js":"./js/world.js?v=34-2"}}</script>
-<script type="module" src="js/main.js?v=34-2"></script>
+<script src="js/sim.js?v=34-3"></script>
+<script type="importmap">{"imports":{"./js/tripwear.js":"./js/tripwear.js?v=34-3","./js/aftermath.js":"./js/aftermath.js?v=34-3","./js/minimap.js":"./js/minimap.js?v=34-3","./js/incidents.js":"./js/incidents.js?v=34-3","./js/classbook.js":"./js/classbook.js?v=34-3","./js/movement.js":"./js/movement.js?v=34-3","./js/match.js":"./js/match.js?v=34-3","./js/motion.js":"./js/motion.js?v=34-3","./js/outfits.js":"./js/outfits.js?v=34-3","./js/charanim.js":"./js/charanim.js?v=34-3","./js/world_rooms.js":"./js/world_rooms.js?v=34-3","./js/story_coach.js":"./js/story_coach.js?v=34-3","./js/story_art.js":"./js/story_art.js?v=34-3","./js/fx_items.js":"./js/fx_items.js?v=34-3","./js/const.js":"./js/const.js?v=34-3","./js/main.js":"./js/main.js?v=34-3","./js/chars.js":"./js/chars.js?v=34-3","./js/battle.js":"./js/battle.js?v=34-3","./js/ui.js":"./js/ui.js?v=34-3","./js/story.js":"./js/story.js?v=34-3","./js/autoplay.js":"./js/autoplay.js?v=34-3","./js/data.js":"./js/data.js?v=34-3","./js/engine.js":"./js/engine.js?v=34-3","./js/story_book.js":"./js/story_book.js?v=34-3","./js/story_escape.js":"./js/story_escape.js?v=34-3","./js/anchors.js":"./js/anchors.js?v=34-3","./js/world_train.js":"./js/world_train.js?v=34-3","./js/surfaceWorld.js":"./js/surfaceWorld.js?v=34-3","./js/surfaceStory.js":"./js/surfaceStory.js?v=34-3","./js/surface.js":"./js/surface.js?v=34-3","./js/coach.js":"./js/coach.js?v=34-3","./js/railview.js":"./js/railview.js?v=34-3","./js/guide.js":"./js/guide.js?v=34-3","./js/audio.js":"./js/audio.js?v=34-3","./js/world.js":"./js/world.js?v=34-3"}}</script>
+<script type="module" src="js/main.js?v=34-3"></script>
 </body>
 </html>

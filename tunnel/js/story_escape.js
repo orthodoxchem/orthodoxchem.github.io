@@ -155,12 +155,14 @@ export function evacuation(t,notes,knock){
     art.set('bridge',71.5,21.5); put(1,70.5,20.67);
     yield* visit([70.4,21.5,1.2],'출발 쪽 카메라를 낮추기');
     gather(true);F.saved=0;
+    // 숫자가 멈춘 뒤 안내문을 읽는 동안에도 이동·지도·이름표를 다시 켜지 않는다.
+    S.lock=true;S.counting=true;
     yield* animate(2.85,v=>{
       F.saved=Math.floor(28*v);
       art.read('meter',landingCount(F.saved));
     });
     yield* wait(.9);
-    art.read(null);
+    art.read(null);S.counting=false;
     step(0);snd('creak');api.shake?.(.34); S.eye=-.55;
     yield* lines('운반판이 멎더니 출발 경보가 울렸다. 반대편에서 누가 덮개를 내리기 시작했다.',
       ['도겸의 무전','다 건넜어? 뒤에 누구 남았어?'],[1,'아직 둘! …무전기 왜 이래. 우리 목소리 안 나가!']);

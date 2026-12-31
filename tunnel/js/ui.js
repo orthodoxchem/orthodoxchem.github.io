@@ -537,7 +537,7 @@ export async function createUI(root, api) {
   function hideTag(t) { t.el.setAttribute("aria-hidden","true"); if (t.op !== 0) { t.op = 0; t.el.style.opacity = 0; } }
   function hideTags() { if (!tagsOn) return; tagsOn = false; for (let s = 0; s < TAGN; s++) { tagId[s] = -1; hideTag(tags[s]); } }
   function updTags(dt, ctx, sim, me) {
-    if (ln.open || vnOn || ctx.paused || ctx.ride || ctx.story?.instrument) { hideTags(); tagT = 0; return; }
+    if (ln.open || vnOn || ctx.paused || ctx.ride || ctx.story?.instrument || ctx.story?.hideNames) { hideTags(); tagT = 0; return; }
     tagsOn = true; tagT -= dt; if (tagT <= 0) { tagT = .12; scanTags(sim, me); }
     const placed=[];
     const chars = ctx.chars, w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight, eng = api.engine;
