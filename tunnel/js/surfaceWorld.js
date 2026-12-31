@@ -23,6 +23,7 @@ export function createSurfaceWorld(engine,chars){
    o.removeFromParent(); if(parent)parent.add(o);o.position.copy(pos);o.quaternion.copy(rot);o.scale.copy(size);o.visible=visible;
    if(a.offset)rig.hipsOffset.copy(a.offset);
    if(a.c.phone)a.c.phone.visible=phone;
+   if(a.dressing)a.dressing.visible=false;
    for(const mood of ['aa','blink','joy','sorrow'])rig.setExpression(mood,0);
    rig.flushExpressions();rig.commit();
   }
@@ -771,6 +772,14 @@ export function createSurfaceWorld(engine,chars){
   node=n;state=s;
   const next=[n.world,n.faces.join(','),n.kind==='look'||n.id==='red'?n.id:'',n.world==='subway'&&['filter','heart','unknown'].includes(n.id),n.world==='photo'||n.world==='glass'||n.kind==='lab'?n.kind:'',n.day==='30일',n.world==='photo'&&s.steps>=3].join(':');
   if(key!==next){clear();build(n,s);key=next;}
+  // 1부에서 처치를 끝낸 경우에만 첫날의 민서에게 거즈를 돌려준다.
+  // 얼굴·옷의 사고 재질과 보온포는 2부에 가져오지 않는다.
+  const minseo=actors.find(a=>a.id===13);
+  if(minseo){
+   const treated=n.c===1&&s.flags?.aidStage===3;
+   if(treated)minseo.dressing??=chars.minseoDressing?.();
+   if(minseo.dressing)minseo.dressing.visible=treated;
+  }
  }
  // 관람차 좌판 높이 48cm. 골반이 뒤로 이동하는 만큼 무릎을 굽혀 두 발을 바닥에 남긴다.
  function cabinPose(a,md,q,t,dt){
@@ -924,7 +933,14 @@ export function createSurfaceWorld(engine,chars){
     }
     if(alt)photoPose(a,md,q,t);
     if(node.world==='cabin'&&id===1)cabinPose(a,md,q,t,dt);
-    if(!alt&&gesture>.01){
+    if(a.dressing?.visible){
+     // 부상 부위를 가슴 앞에 두고, 말할 때는 오른손만 움직인다.
+     const U=BI.leftUpperArm,L=BI.leftLowerArm;
+     aimBone(q,U,md.restDir.subarray(U*3),.08,-.8,.58);
+     aimBone(q,L,md.restDir.subarray(L*3),-.88,.35+.025*Math.sin(2*t),.39);
+     aimBone(q,BI.rightUpperArm,md.restDir.subarray(BI.rightUpperArm*3),-.36,-.95,.23+.19*gesture);
+     aimBone(q,BI.rightLowerArm,md.restDir.subarray(BI.rightLowerArm*3),.08,-.76+.97*gesture,.65);
+    }else if(!alt&&gesture>.01){
      const hand=dir>0?'left':'right',U=BI[hand+'UpperArm'],L=BI[hand+'LowerArm'];
      aimBone(q,U,md.restDir.subarray(U*3),dir*.2,-.91,.42,gesture);
      aimBone(q,L,md.restDir.subarray(L*3),-dir*.28,.24+Math.sin(t*5)*.22,.91,gesture);

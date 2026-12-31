@@ -129,18 +129,21 @@ export function createStory(env) {
     F.moved|=bit;
   }
   function gather(final=false) {
-    // 아래 집결대에서 마지막 두 사람을 기다린다. 각자 다른 칸에 앉힌다.
+    // 사다리 앞은 민서·도윤과 다음 장면의 은결이까지 쓴다. 다온이도 뒤쪽 줄에 앉힌다.
+    // 휴식 장면을 저장점에서 열면 겨울의 시작점이 하람의 자리와 겹친다.
+    if(!final&&Math.hypot(me.x-74.42,me.y-21.48)<1) shift(me,73.3,21.48);
     const slots=[];
-    for(let r=0;r<4;r++) for(let c=0;c<10;c++){
-      const x=78.5+c*.95, y=19.8+r*1.05;
-      if(!sim.block(x,y)) slots.push([x,y]);
+    for(let c=0;c<12;c++) for(let r=0;r<4;r++){
+      const x=79.85+c*1.08+(r%2)*.23, y=20.45+r*1.02;
+      if(!sim.block(x,y,.4)) slots.push([x,y]);
     }
-    for (let i=2;i<30;i++) {
+    for(let i=2;i<30;i++){
       const [x,y]=slots[i-2];
       put(i,x,y,i%4?'sit':null,Math.PI);
       sim.ents[i].saved=true;
     }
-    put(23,76.9,20.42); put(16,77.45,22.45); put(7,78.6,21.4);
+    // 건우는 판 앞에서, 도겸은 경사로에서 대기한다. 리안과 하람의 엔딩 위치를 비워 둔다.
+    put(23,77.58,19.35); put(16,77.46,23.16);
     if(final) F.saved=28;
     hud.saved=F.saved;
     if(!final) { for (const e of sim.ents) e.saved=false; }

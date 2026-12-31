@@ -247,7 +247,9 @@ function frame(now) {
   if (me.hitT > 0.2) kick = .05; kick *= Math.exp(-dt * 9);
   cam.position.set(view.x + r(), view.y + r(), view.z + r());
   cam.rotation.set(view.pitch + kick + r(), -view.yaw - Math.PI / 2, Math.cos(me.walk * 1.15) * .004 * clamp(sp / 3, 0, 1) + fall * 1.1); cam.updateMatrixWorld();
-  moves.camera(dt,ctx,cam,free);
+  ctx.transport=!!(state==='play'&&mode==='story'&&tale.S.transport);
+  ctx.seatWeight=ctx.transport?clamp(-2*tale.S.eye,0,1):0;
+  moves.camera(dt,ctx,cam,free||ctx.transport);
   if (ending3d) safe(ending, 'update', dt, ctx); else { safe(world, 'update', dt, ctx); safe(chars, 'update', dt, ctx); safe(fx, 'update', dt, ctx); }
   safe(audio, 'update', dt, ctx); safe(ui, 'update', dt, ctx);
   if (!SKIP || frames < 4 || frames % SKIP === 0) engine.render(dt);   // SKIP: 시험용 (?skip=12 → 열두 프레임에 한 번만 그린다)

@@ -92,7 +92,9 @@ export function makeMovement({root,engine,inp,keys,view,ui,guide,calm}){
     ctx.third=false;
     root.classList.toggle('third-view',!!(active&&third));
     if(!active||!third){zoom=0;return;}
-    const sim=ctx.sim,me=sim.me,ground=engine.heightAt(me.x,me.y),c=view.dirX,s=view.dirZ;
+    // 경사로에서는 미는 학생 바로 뒤를 피해서 두 사람이 모두 보이는 쪽에서 따라간다.
+    const sim=ctx.sim,me=sim.me,ground=engine.heightAt(me.x,me.y);
+    const c=ctx.transport ? .48 : view.dirX,s=ctx.transport ? .8773 : view.dirZ;
     const prone=me.stance==='crawl',sit=me.stance==='sit',aim=ground+(prone?.58:sit?1.07+.83*(look+.6):1.51)+(me.jumpH||0)*.68;
     const tight=sim.block(me.x-s*.67,me.y+c*.67,.13)||sim.block(me.x+s*.67,me.y-c*.67,.13);
     const offset=tight?.038:.19,dx=-c-s*offset,dz=-s+c*offset;

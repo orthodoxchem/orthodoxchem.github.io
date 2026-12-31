@@ -458,6 +458,36 @@ export async function createChars(engine, sim, opts = {}) {
       grip('right',x,yy,zz,1,.087*down,-.044-.70*up,-.48*up,down,-up,c.support);
     }
   }
+  // 의자의 좌판, 양쪽 발판과 손잡이는 월드 단위다. 학생별 뼈 길이에 맞춰 푼다.
+  const chairHand=new THREE.Quaternion();
+  function chairPose(c,pushing,w){
+    const md=c.model,k=1/c.scale,q=P.q;
+    if(!pushing){
+      setWorldRot(q,BI.hips,0,0,0,1,w);
+      const hip=.753*k;
+      P.hips[0]*=1-w; P.hips[1]=lerp(P.hips[1],hip/md.hipsHeight,w);
+      P.hips[2]=lerp(P.hips[2],-.062*k/md.hipsHeight,w);
+      for(const [u,l,f] of [sLegL,sLegR]){
+        const sign=u===BI.leftUpperLeg?1:-1;
+        const footY=.17*k+md.restPos[f*3+1],dx=.032*k*sign;
+        const socket=jointPos(P,md,u,footL);
+        const dy=footY-socket[1],dz=.484*k-socket[2],dist=Math.hypot(dy,dz);
+        const a2=md.boneLen[u]**2-dx*dx,b=md.boneLen[l];
+        const along=(a2-b*b+dist*dist)/(2*dist),out=Math.sqrt(Math.max(0,a2-along*along));
+        const y=(dy*along+dz*out)/dist,z=(dz*along-dy*out)/dist;
+        aimBone(q,u,md.restDir.subarray(u*3),dx,y,z,w);
+        aimBone(q,l,md.restDir.subarray(l*3),0,dy-y,dz-z,w);
+        setWorldRot(q,f,0,0,0,1,w);
+      }
+    } else rotX(q,BI.spine,.16*w);
+    for(const side of ['left','right']){
+      const right=side==='right',sg=right?-1:1;
+      ikArm(P,md,side,sg*.32*k,(pushing?1.295:.965)*k,(pushing?.314:.108)*k,sg*.55,-1,-.7,w);
+      handQuat(chairHand,right,0,-.24,1,0,-1,-.24);
+      setWorldRot(q,BI[side+'Hand'],chairHand.x,chairHand.y,chairHand.z,chairHand.w,w);
+      curl(q,side,.64*w,.72*w,.58*w,.38*w);
+    }
+  }
   function animateNpc(c, e, dt, time, prep,ctx) {
     const q = P.q, md = c.model;
     baseGait(c, e, dt);
@@ -555,6 +585,10 @@ export async function createChars(engine, sim, opts = {}) {
     motion.signal(c,e,false);
     if(c.recover>.005||c.offer>.001)wakingPose(c,time);
     if(ctx.aftermath&&(c.id===13||c.id===11))firstAidPose(c,e,dt,time,ctx);
+    if(ps==='chair'||ps==='pushChair'){
+      if(c.phone)c.phone.visible=false;
+      chairPose(c,ps==='pushChair',ps==='chair'?(ctx.seatWeight??1):1);
+    }
     c.inst.hipsOffset.set(0, c.wHover * (0.05 + Math.sin(time * 2.1 + c.seed * 9) * 0.012) / 1, 0);
   }
 
@@ -1174,6 +1208,7 @@ export async function createChars(engine, sim, opts = {}) {
 
   return {
     update, onEvent, headPos, handPos, reset, stage, tickStage, unstage, board,
+    minseoDressing: aftermath.getWrap,
     setQuality() { applyQuality(); },
     dispose() {
       riding?.dispose();

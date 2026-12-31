@@ -187,16 +187,20 @@ export function evacuation(t,notes,knock){
       npc(16);helper.pose='hold';helper.lookId=0;S.lock=true;
       yield* say(16,'거기 있어! 경사로로 의자 가져갈게.');
       S.lock=true;
+      helper.pose='pushChair';helper.lookId=-1;
+      const chairSpot={x:77.9,y:22.98,pose:'sit'};
+      S.focus=chairSpot;
       yield* animate(3.15,v=>{
         const x=77.05-6.4*v*v*(3-2*v);
-        shift(helper,x,23.02,v<.89?Math.PI:0);
-        helper.vx=v>.08&&v<.9?-2:0;
+        shift(helper,x,22.98,0);
+        helper.vx=-6.4*6*v*(1-v)/3.15;
+        chairSpot.x=x+.85;
         art.chair?.(x+.85,22.98);
       });
-      helper.vx=0;S.lock=false;
+      helper.vx=0;S.focus=null;S.lock=false;
       yield* lines([16,'이제 앉아. 내가 뒤에서 밀게.'],[1,'난 옆에서 잡아 줄게.']);
       yield* visit([71.5,22.98,.7],'경사로 앞 이동 의자에 앉기',{r:1.16});
-      me.pose='sit';S.lock=true;
+      me.pose='chair';S.lock=true;S.transport=true;helper.pose='pushChair';
       const x0=me.x,z0=me.y;
       yield* animate(.54,v=>{S.eye=-.5*v;shift(me,x0+(71.5-x0)*v,z0+(22.98-z0)*v);});
     } else {
@@ -229,7 +233,11 @@ export function evacuation(t,notes,knock){
     }
     shift(me,start+m(3.2),F.chance?22.98:21.5);
     pal.vx=0;
-    if(F.chance){sim.ents[16].vx=0;sim.ents[16].pose=null;me.pose=null;yield* animate(.48,v=>{S.eye=-.5*(1-v);});}
+    if(F.chance){
+      sim.ents[16].vx=0;
+      yield* animate(.48,v=>{S.eye=-.5*(1-v);shift(me,start+m(3.2)+.52*v,22.98);});
+      sim.ents[16].pose=null;me.pose=null;S.transport=false;
+    }
     pal.stone='cold';pal.act=me.act=0;S.eye=0;S.lock=false;art.clear();note('inertia');
     if(F.hand)yield* lines([1,'넘었어? 내 발끝에 뭐 닿았는데.'],[0,'응. 반씩 떠도 넘었어. 건우야, 뒤에 판 좀 잡아 줘.']);
     else yield* say(1,'우리 둘 다 여기 있어. 내 옆에 겨울이도 왔어.');
@@ -241,23 +249,31 @@ export function evacuation(t,notes,knock){
   }
   function* ending(){
     S.lock=true; S.ending=true; S.power=1; hud.quest=null; hud.steps=[]; hud.saved=F.saved=28;
+    shift(me,77.45,21.5,-1.57);view.yaw=me.dir;view.pitch=-.035;
     U('fade',0,.55);snd('creak');
     put(10,78.68,21.6,'sit');put(1,76.8,20.1);put(5,76.1,22.6);
-    yield* lines('06시 29분. 해치 앞 전실. 은결이가 벽에 기대 다시 졸고 있다.',
-      F.promise?[0,'은결아. 깨워 주기로 했잖아.']:[5,'이제 일어나자. 은결아.'],
-      F.broadcast?'하람이 마이크를 켠다. “2학년 3반, 해치 앞으로 모여 주세요.” 출발 방송 일곱 번 만에 처음으로 웃는 애가 없다.':'은결이 자기 몫의 두 사람을 깨운 뒤 겨울을 한 번 더 흔든다.',
-      '목에 걸린 00번 구조등이 뒤집혔다. 민서가 덮개 안에 쓴 내 이름이 보였다. 한겨울. 글자가 떨려 있었다.',
-      '06시 30분. 리안이 문을 조금 열었다가 닫는다. 세 번이나 입으로 잠깐, 한다.',
-      [0,'누구 기다려?'],[1,'은결이.'],[0,'깼어.'],[1,'걔 지금 엄마한테 전화할 거라고 그랬단 말이야.']);
+    yield* lines('오전 6시 29분. 사다리 위로 찬바람이 샌다. 은결이가 벽에 기대 꾸벅꾸벅 졸고 있다.',
+      F.promise?'주머니에서 알람이 울렸다. 어제 은결이랑 맞춰 둔 시간이다.':'휴대폰 시계가 6시 30분으로 바뀌었다.',
+      F.promise?[0,'은결아, 여섯 시 반이야.']:[5,'은결아. 일어나 봐. 우리 이제 나갈 수 있어.'],
+      [10,'…왔어? 구조대?'],[0,'아직. 우리가 출구를 찾았어.']);
+    sim.ents[10].pose=null;
+    if(F.broadcast)yield* lines('하람이가 마이크를 켰다. 이번엔 녹음된 내 목소리가 아니었다.',
+      [5,'다들 들려? 우리 서른 명 다 올라왔어. 지금부터 문 열게.']);
+    else yield* lines('은결이가 옆에 기댄 두 아이를 깨웠다. 그 애들이 다시 옆 사람의 어깨를 흔들었다.',
+      [10,'내 쪽은 다 깼어. 문 열어도 돼.']);
+    yield* lines('고개를 숙이자 목에 걸린 구조등이 뒤집혔다. 덮개 안쪽에 민서가 꾹꾹 눌러 쓴 내 이름. 한겨울.',
+      [1,'잠깐만. 은결아, 폰 이리 줘 봐. 네 손 너무 떨려.'],
+      [10,'엄마한테… 나 나왔다고, 그거 한마디만 할 건데.'],
+      [1,'응. 문 열면 다시 걸어 보자. 겨울아, 저쪽 손잡이 좀 잡아 줘.']);
     yield* visit('ladder','리안과 문을 밀어 열기',{r:2.6});
     S.lock=true; safe(mods().world,'setHatch',true);snd('hatch');U('fade',1,.84);yield* wait(1);
     const data={title:'나 아직 안 탔어',saved:28,total:28,aff:F.aff,notes:found.size,noteTotal:notes.length,time:Math.round(F.time),hints:F.hints};
     api.ending(data);U('fade',0,1.8);yield* wait(3.25);
     yield* lines('발치에 빨간 운동화 한 짝. 끊어진 고가도로. 움직이지 않는 도시.',
       '그리고 그 위에, 반쯤 부서진 달.',
-      F.broadcast?[0,'은결아, 여섯 시 반이야. 우리 다 왔어. 문 앞까지.']:[0,'은결아, 일어나. 밖이… 좀 이상해.']);
+      '은결이가 귀에 댄 휴대폰을 내렸다. 통화 연결음조차 들리지 않았다.');
     yield* choose('back','문 앞에서 한 걸음 물러난 리안이 뒤를 돌아본다.',['반 전체가 볼 수 있게 네 걸음 물러난다']);
-    yield* lines('능선 아래 멈춘 열차에 아침에 놓친 첫 차 번호가 붙어 있다. 차창 하나에서 불빛이 세 번 깜빡였다.',[1,'한겨울.'],[0,'어.'],[1,'우리 집 가는 쪽이 어디였지.']);
+    yield* lines('능선 아래 멈춰 선 열차. 어제 아침 우리가 놓친 첫차와 번호가 같다. 창 하나에서 불빛이 세 번 깜빡였다.',[1,'겨울아. 방금 봤어?'],[0,'응. 저쪽에도 누가 있나 봐.'],[1,'근데… 우리 집은 어느 쪽이야?']);
     yield* choose('surface','1부 끝 · 서른 명이 터널을 나왔다.',['2부로 · 부서진 달 아래']);
     hud.talk=false;hud.hot=null;S.lock=true;
     if(api.surface)api.surface({...F,time:Math.round(F.time)});

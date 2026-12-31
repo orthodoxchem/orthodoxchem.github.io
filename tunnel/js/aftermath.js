@@ -367,6 +367,11 @@ export function createAftermath(students,attach){
   const swaps=[],shapes=[],owned=new Set(),outlines=[],aid={value:0},untreated={value:0};
   const wound={value:0},minseo=students[13],yuchan=students[11];
   let pad,wrap,blanket;
+  // 2부 저장본에서 바로 시작할 때도 사고 재질과 담요를 만들지 않고 소매만 준비한다.
+  function getWrap(){
+    if(!wrap&&minseo&&attach)wrap=dressing(minseo,attach,owned,true);
+    return wrap;
+  }
   function prepare(){
     const maps={ash:ashTile(),faces:faceSheet()};
     const lipShapes=new Map();
@@ -411,7 +416,7 @@ export function createAftermath(students,attach){
         if(original!==worn)swaps.push([mesh,original,worn]);
       }
     }
-    if(minseo&&attach){pad=dressing(minseo,attach,owned,false);wrap=dressing(minseo,attach,owned,true);}
+    if(minseo&&attach){pad=dressing(minseo,attach,owned,false);getWrap();}
     if(yuchan)blanket=thermalSheet(yuchan,owned);
     built=true;
   }
@@ -436,6 +441,6 @@ export function createAftermath(students,attach){
     for(const thing of owned)thing.dispose();
     swaps.length=0;shapes.length=0;outlines.length=0;owned.clear();built=false;
   }
-  return {update,dispose};
+  return {update,dispose,getWrap};
 }
 
