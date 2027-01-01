@@ -145,6 +145,12 @@ export function makeGuide({tale,ui,root,onReach}){
     if(g.act==='dial'){
       el.hidden=true;cancel();
       const d=tale.S.dial,tow=four&&d?.kind==='tow';
+      if(d?.kind==='witness'){
+        h.nav={title:g.label,reason:g.reason,place:place(g),range:d.side===null?'문간':d.side?'도윤':'민서',
+          help:d.phase===2&&d.side===0?(touch?'민서 손잡기 누르기':'E로 오른손 잡기'):
+            touch?'한 번 눌러 보기 · 다시 눌러 말 걸기':'A·D 보기 · E 말 걸기',witness:d};
+        return;
+      }
       const range=tow?'카트 기울기':d?.kind==='hatch'?'지레':d?.care?'응급처치':'장비 조절';
       const help=d?.physics?h.quest?.text:tow?(touch?'좌우로 끌고 확인해 신호 보내기':'A·D로 조절 · E로 신호'):
         four?(touch?'좌우로 끌고 확인':'A·D / ← → 조절 · E 확정'):

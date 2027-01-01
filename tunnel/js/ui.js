@@ -5,6 +5,7 @@ import { CLASS } from './story.js';
 import { renderClassbook } from './classbook.js';
 import { THREE } from './lib.js';
 import { G, m, clamp } from './const.js';
+import { witnessControls } from './doorWitness.js';
 
 const { ITEMS, STONES, NOTES } = G;
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
@@ -285,6 +286,10 @@ export async function createUI(root, api) {
       #ui .quest.focused.four .q-text{grid-area:3 / 1;margin:0!important}
       #ui .quest.focused.four .q-prog{grid-area:3 / 2;font-size:12px;max-width:118px;font-weight:600}
       #ui .quest.focused.four .q-hint{grid-area:4 / 1 / 5 / -1;margin:0;line-height:1.25}
+      #ui .door-witness:not([hidden]){position:absolute;left:50%;top:65%;transform:translate(-50%,-50%);display:flex;gap:clamp(10px,7vw,74px);z-index:7;pointer-events:auto}
+      #ui .door-witness button{font-size:clamp(12px,2.7vw,15px);font-weight:750;white-space:nowrap;min-height:44px;padding:7px 14px;color:#fff;border:1px solid #8fcedd;background:#11293df5;border-radius:9px;touch-action:manipulation}
+      #ui .door-witness button[aria-pressed=true]{background:#143b37;border-color:#a6ffdd;color:#a6ffdd}
+      #ui:not([data-mode=play]) .door-witness,#ui.is-paused .door-witness,#ui:has(.modal:not([hidden])) .door-witness{display:none}
       #ui.is-touch .quest.focused.four .q-hint{display:none}
       @media(max-width:520px){
         #ui .quest.focused.four{gap:4px 5px;width:calc(60vw - 6px);padding:8px 9px}
@@ -577,6 +582,7 @@ export async function createUI(root, api) {
   qHint.setAttribute('role','button');
   qHint.setAttribute('aria-keyshortcuts','H');
   qHint.addEventListener('click',()=>{ if(!vnOn)input.hint=true; });
+  const showWitness=witnessControls(root,input);
   function updQuest(st) {
     const nav = st?.nav;
     if(nav){
@@ -620,10 +626,10 @@ export async function createUI(root, api) {
   function updPal(sim, me, st) {
     if(sim.story){
       // R은 부탁할 일이 있을 때만 보여 준다. 장비를 볼 때는 미세 조절 키로 바뀐다.
-      const fine=!!st?.instrument;
+      const witness=st?.nav?.witness,fine=!!st?.instrument&&!witness;
       hatchAvailable=fine&&!!st?.nav?.hold;
       if(!hatchAvailable){input.hatchHeld=false;hatchFinger=null;}
-      if(st?.four)setTxt(actButtonText,'actionButton',hatchAvailable?'밀기':fine?'확인':'사용');
+      if(st?.four)setTxt(actButtonText,'actionButton',witness?witness.phase===2&&witness.side===0?'손잡기':'부르기':hatchAvailable?'밀기':fine?'확인':'사용');
       show(tbPal,fine||!!(st?.hot?.near&&st.hot.key==='R'));
       setTxt(palButtonText,'palButton',fine?'미세 조절':'지원');
       return;
@@ -673,7 +679,7 @@ export async function createUI(root, api) {
   }
   const scr = { x: 0, y: 0, z: 0 }, v3 = new THREE.Vector3();
   function updHot(ctx, st) {
-    const hot = st && st.hot, talk = vnOn, pr = !hot && ctx.prompt ? ctx.prompt : null;
+    const hot = st?.nav?.witness?null:st && st.hot, talk = vnOn, pr = !hot && ctx.prompt ? ctx.prompt : null;
     let ring = false;
     if (hot && !talk && ctx.toScreen(hot.x, hot.y, hot.z, scr)) {
       const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
@@ -765,6 +771,7 @@ export async function createUI(root, api) {
     cls(root,'is-ride',riding);
     cls(root,'is-waking',sim.story&&!!ctx.glassesOffer);
     const knock=st?.knock;
+    showWitness(!ctx.paused&&!talk&&!riding&&st?.nav?.witness);
     actionCue?.(shortStory()&&st?.four&&!riding&&!knock&&!talk&&!ctx.paused?st:null,touchOn);
     if(knock){
       setTxt(source,'knockSource',knock.source);

@@ -416,7 +416,7 @@ export function createFieldArt(engine,sim,view) {
         }
         if(state.strap&&!strap)strap=tieStrap();
         strap?.(!!state.strap);
-        const passage=Math.max(open,state.passage||0);
+        const passage=state.crossing??Math.max(open,state.passage||0);
         for(const [o,oz] of leaf){o.visible=passage<.99;o.position.z=oz+passage*.985;}
         low.position.y=1.15-slot*.47;rim.position.y=.948-slot*.47;latch.position.y=1.28-slot*.47;
         // 장편은 쪽지를 건넨다. 본편에서는 열린 문틈에 같은 주황 끈을 먼저 건다.

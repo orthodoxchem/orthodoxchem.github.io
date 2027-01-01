@@ -626,6 +626,8 @@ export async function createChars(engine, sim, opts = {}) {
       }
     }
     if (prep || c.wMove < 0.1) ty += Math.sin(time * 0.6 + c.seed * 40) * (prep ? 0.35 : c.addressing?.027:.12);
+    if(e.doorGaze==='wheel'){ty=0;tp=.54;}
+    if(e.doorGaze==='friend'){ty=Math.atan2(S.ents[13].y-e.y,e.x-S.ents[13].x);tp=-.15;}
     if(c.player)tp=clamp(-c.pitch,-.47,.54);
     ease(c, 'lookYaw', ty, 4, dt); ease(c, 'lookPitch', tp + c.wLow * 0.2, 4, dt);
     rotY(q, BI.neck, c.lookYaw * 0.4); rotY(q, BI.head, c.lookYaw * 0.55); rotX(q, BI.head, c.lookPitch);
@@ -634,15 +636,27 @@ export async function createChars(engine, sim, opts = {}) {
     if(c.recover>.005||c.offer>.001)wakingPose(c,time);
     if(ctx.aftermath&&(c.id===13||c.id===11))firstAidPose(c,e,dt,time,ctx);
     // 민서가 겨울에게 가방을 건네고 카트에 끈을 걸 때는 다친 왼팔 자세를 유지한다.
-    if(ctx.aftermath&&((c.id===13&&e.bagHand)||(c.id===1&&e.counterHand))){
-      const h=e.counterHand||e.bagHand,w=h.weight,k=1/c.scale,dx=h.x-e.x,dz=h.z-e.y;
+    if(ctx.aftermath&&((c.id===13&&e.bagHand)||(c.id===1&&e.counterHand)||(c.id===22&&e.onShoulder))){
+      let h=e.counterHand||e.bagHand;
+      if(e.onShoulder){
+        // 민서(13)의 포즈 갱신 뒤에 도윤(22)을 그린다. 걸을 때 위아래로 움직이는 실제 어깨를 따라간다.
+        const leader=chars[13],p=S.ents[13],y0=engine.heightAt(e.x,e.y);
+        if(!leader.hidden){
+          leader.inst.bonePos(BI.rightUpperArm,hand);
+          h={x:hand.x-.05*Math.cos(p.dir),y:hand.y-y0+.045,z:hand.z-.05*Math.sin(p.dir),weight:e.onShoulder};
+        }else{
+          h={x:p.x-.22*Math.sin(p.dir),y:1.66,z:p.y+.22*Math.cos(p.dir),weight:e.onShoulder};
+        }
+      }
+      const w=h.weight,k=1/c.scale,dx=h.x-e.x,dz=h.z-e.y;
       const a=Math.sin(c.yaw),b=Math.cos(c.yaw);
       const y=h.y+.018-(e.grip==='sleeve'?.452:0);
       ikArm(P,md,'right',(dx*b-dz*a)*k,(y+.064)*k,(dx*a+dz*b-.071)*k,-.9,-.78,-.3,w);
       handQuat(careHand,true,.06,-.62,1,-.92,-.33,-.22);
       setWorldRot(q,BI.rightHand,careHand.x,careHand.y,careHand.z,careHand.w,w);
       for(const finger of FING.right)for(const i of finger)mixTo(q,i,0,0,0,1,w);
-      curl(q,'right',.81*w,.94*w,.58*w,.39*w);
+      if(e.onShoulder)curl(q,'right',.25*w,.34*w,.3*w,.22*w);
+      else curl(q,'right',.81*w,.94*w,.58*w,.39*w);
       if(c.phone)c.phone.visible=false;
     }
     if(e.grip==='rail'){
@@ -654,6 +668,10 @@ export async function createChars(engine, sim, opts = {}) {
       setWorldRot(q,BI.rightHand,careHand.x,careHand.y,careHand.z,careHand.w,1);
       curl(q,'right',.68,.92,.47,.4);
     }else if(bracing)braceProp(c,e,time);
+    if(e.reply){
+      signalPalm(c,e,'left',e.reply,c.yaw);
+      signalPalm(c,e,'right',e.reply.release,c.yaw);
+    }
     if(ps==='chair'||ps==='pushChair'){
       if(c.phone)c.phone.visible=false;
       chairPose(c,ps==='pushChair',ps==='chair'?(ctx.seatWeight??1):1);
@@ -679,6 +697,26 @@ export async function createChars(engine, sim, opts = {}) {
 
   // ── 애니메이션: 1인칭 몸 ──
   const HQ = new THREE.Quaternion();
+  // 손목이 아니라 손바닥의 접촉점으로 두 손을 맞춘다. 손을 뒤집어도 손목에서
+  // 중지 뿌리까지의 오프셋이 각 VRM의 손 길이와 함께 돌아간다.
+  function signalPalm(c,e,side,h,yaw){
+    if(!h?.w)return;
+    const right=side==='right',md=c.model,root=c.inst.root.position,k=1/c.scale;
+    const a=Math.sin(yaw),b=Math.cos(yaw),x=h.x-root.x,z=h.z-root.z;
+    const sn=Math.sin(h.roll||0),cs=Math.cos(h.roll||0),w=h.w;
+    handQuat(HQ,right,b*h.fx-a*h.fz,h.fy,a*h.fx+b*h.fz,b*sn,-cs,a*sn);
+    const id=BI[side+'Hand'],tip=BI[side+'MiddleProximal'],p=md.restPos;
+    _v.fromArray(p,tip*3).sub(_v2.fromArray(p,id*3)).multiplyScalar(.8).applyQuaternion(HQ);
+    ikArm(P,md,side,(b*x-a*z)*k-_v.x,(h.y+engine.heightAt(e.x,e.y)-root.y)*k-_v.y,
+      (a*x+b*z)*k-_v.z,right?-.82:.82,-.86,-.32,w);
+    setWorldRot(P.q,id,HQ.x,HQ.y,HQ.z,HQ.w,w);
+    for(const f of FING[side])for(const joint of f)mixTo(P.q,joint,0,0,0,1,w);
+    // 두드릴 때는 겨울의 엄지를 옆에 둔다. 손바닥을 펴며 답을 받을 때 천천히 연다.
+    const open=h.kind==='signal'?(h.roll||0)/Math.PI:1;
+    for(const b of ['ThumbMetacarpal','ThumbProximal','ThumbDistal'])mixTo(P.q,BI[side+b],0,0,0,1,w*open);
+    const bend=(h.curl??.22)*w;
+    curl(P.q,side,bend,bend*.9,bend*.58,.14*w);
+  }
   function animateMe(c, e, dt, time, ctx) {
     const q = P.q, md = c.model, view = ctx.view;
     baseGait(c, e, dt);
@@ -723,6 +761,23 @@ export async function createChars(engine, sim, opts = {}) {
       ikArm(P, md, 'left', -r2, cy + uy * u2 + fy * f2, lz, 0.55, -1, -0.25, clamp(up * 1.6, 0, 1));
     }
     motion.signal(c,e,true,cy,cz,p);
+    if(e.doorHelp?.kind==='signal'){
+      signalPalm(c,e,'left',e.doorHelp,Math.PI/2-view.yaw);
+    }else if(e.doorGrip){
+      // 오른손은 손잡이, 왼손은 민서의 오른손을 향한다. 카메라가 돌아도 두 접점은 같은 자리에 남는다.
+      const a=Math.sin(view.yaw),b=Math.cos(view.yaw),world=1/c.scale;
+      const reach=(side,h,right)=>{
+        if(!h||!h.w)return;
+        const dx=h.x-e.x,dz=h.z-e.y,fx=b*dx+a*dz;
+        const blend=h.w*clamp((fx+.14)*4,0,1);
+        const tx=(a*dx-b*dz)*world,ty=cy+(h.y+.018+engine.heightAt(e.x,e.y)-view.eyeY)*world,tz=cz+fx*world;
+        ikArm(P,md,side,tx,ty,tz,right?-.85:.85,-.9,-.35,blend);
+        handQuat(HQ,right,0,-.22,1,right?.77:-.77,-.54,-.12);
+        setWorldRot(q,BI[side+'Hand'],HQ.x,HQ.y,HQ.z,HQ.w,blend);
+        curl(q,side,.65*blend,.78*blend,.62*blend,.44*blend);
+      };
+      reach('right',e.doorGrip,true);reach('left',e.doorHelp,false);
+    }
   }
 
   // ── 매 프레임 ──
@@ -791,7 +846,7 @@ export async function createChars(engine, sim, opts = {}) {
     if(c.player||ctx.state!=='play')return false;
     // 가방을 잡고 동행하는 민서는 카메라와 겨울 사이에 서야 한다.
     // 겨울과 가까워졌다는 이유로 사라지지 않게 하고 렌즈 안에 들어올 때만 가린다.
-    if(ctx.third&&c.id===13&&e.bagHand&&engine.camera?.position){
+    if(ctx.third&&(c.id===13&&e.bagHand||e.leading||e.onShoulder)&&engine.camera?.position){
       const p=engine.camera.position;
       return (p.x-e.x)**2+(p.z-e.y)**2<.34**2 && p.y<ground+m(1.88);
     }
@@ -853,7 +908,7 @@ export async function createChars(engine, sim, opts = {}) {
       if (e.alive || !c.frozen) root.position.set(e.x, gy+m(e.jumpH||0), e.y);
       const dxMe=S.me.x-e.x,dzMe=S.me.y-e.y,close=dxMe*dxMe+dzMe*dzMe;
       if(e.talk>0)c.listen=2.8;else c.listen=Math.max(0,c.listen-dt);
-      const bracing=e.grip==='cart'||e.grip==='frost'||e.grip==='rail'||!!e.counterHand;
+      const bracing=e.grip==='cart'||e.grip==='frost'||e.grip==='rail'||!!e.counterHand||!!e.onShoulder||!!e.leading;
       c.addressing=S.story && !bracing && !e.foe && e.lookId<=0 && close>.12 && close<16 && (c.listen>0||
         (ctx.story?.talk && close<5.8 && (e.pose==='sit'||e.pose==='crouch') && dxMe*fdx+dzMe*fdz<-.35));
       c.eye=view.y-gy;
