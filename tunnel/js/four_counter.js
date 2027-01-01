@@ -1,0 +1,310 @@
+// 1부 카페칸. 카운터와 객차 바닥은 원래 지형을 쓰고 밀려온 짐과 선반만 추가한다.
+import { G, clamp } from './const.js';
+import { createCounterArt } from './counterArt.js';
+
+const rear=[59.33,14.54,1.16],front=[57.56,16.57,.78];
+const stool=[50.66,18.36],post=[58.36,15.42];
+const lerp=(a,b,k)=>a+(b-a)*k;
+const blend=k=>k*k*(3-2*k);
+const dist=(e,x,z)=>Math.hypot(e.x-x,e.y-z);
+
+// 처음 민서를 찾아갈 때에는 짐이 창가에 쌓여 있고 선반은 천장에 붙어 있다.
+export function prepareCafe({S,engine,sim}){
+  if(S.counterScene)return;
+  const props=createCounterArt(engine,sim);
+  props.update({t:0,fall:0,shelf:0,cargo:0,hand:false,route:''});
+  S.counterScene={waiting:true,props,update(){},dispose:()=>props.dispose()};
+}
+// 매점을 떠나도 짐의 위치가 바뀌지 않는다. 충돌과 약도는 유지하고 멀어지면 모델만 해제한다.
+export function keepCafe({S,F,sim,engine,me}){
+  if(!F.counterRoute||S.counterScene)return;
+  const front=F.counterRoute==='front',tiles=new Map();
+  for(let x=55;x<=56;x++)for(let z=front?18:16;z<=18;z++){
+    const i=x+z*G.W;
+    tiles.set(i,sim.t[i]);sim.t[i]=G.T.RUBBLE;
+  }
+  sim.counterGate=front?'window':'bags';
+  const fixed={fall:1,shelf:0,cargo:front?1:0,route:F.counterRoute,hand:false,t:0};
+  let props;
+  S.counterScene={
+    update(dt){
+      if(S.ending||me.x>69.6){
+        props?.dispose();props=null;return;
+      }
+      if(!props&&me.x<68)props=createCounterArt(engine,sim);
+      if(!props)return;
+      fixed.t+=dt;props.update(fixed);
+      if(me.y>14&&me.y<15&&me.x>53.69&&me.x<57.33&&me.stance==='stand'){
+        me.stance='sit';me.slow=Math.max(me.slow,.12);me.jumpH=0;
+      }
+    },
+    dispose(){
+      props?.dispose();props=null;
+      for(const [i,v] of tiles)sim.t[i]=v;
+      delete sim.counterGate;
+    }
+  };
+}
+export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
+  const {sim,me,pal,S,F,view,engine,art,put,shift,npc,snd,U,ev,api,say,animate,record}=t;
+  const min=sim.ents[13],w='카페칸에 물이 차기 전에';
+  const memo=S.safePoint?.kind==='counter'?S.safePoint:F.counterResume;
+  let phase=memo?.phase||'start';
+  const q={phase,t:0,fall:memo?1:0,shelf:0,cargo:0,route:memo?.route||'',hand:false};
+  const props=S.counterScene?.waiting?S.counterScene.props:createCounterArt(engine,sim),tiles=new Map();
+  S.counter=q;S.framed=false;S.power=.48;
+  const mark=(x,z,solid)=>{
+    const i=x+z*G.W;
+    if(!tiles.has(i))tiles.set(i,sim.t[i]);
+    sim.t[i]=solid?G.T.RUBBLE:tiles.get(i);
+  };
+  function resetTiles(){
+    for(const [i,v] of tiles)sim.t[i]=v;
+    delete sim.counterGate;
+  }
+  function block(){
+    const shut=phase==='start';
+    mark(54,14,shut);
+    for(let x=55;x<=56;x++)for(let z=16;z<=18;z++)mark(x,z,q.cargo<1||z===18);
+    sim.counterGate=shut?'shelf':q.cargo===1?'window':'bags';
+  }
+  function sceneHands(){
+    if(q.shelf>0)pal.counterHand={x:57.98,y:1.27+.70*q.shelf,z:15.02,weight:Math.min(1,q.shelf*4)};
+    else if(q.cargo>0&&q.cargo<.99)pal.counterHand={x:58.11,y:1.26+.24*q.cargo,z:15.86,weight:1};
+    else pal.counterHand=null;
+    if(pal.counterHand)pal.counterHand.y-=.018;
+  }
+  S.counterScene={
+    update(dt){
+      q.t+=dt;
+      // 1인칭과 전신 모두 선반 아래에서 일어서지 않는다.
+      if(q.fall===1&&q.shelf<.98&&me.y<15&&me.y>14&&me.x>53.69&&me.x<57.33){
+        if(me.stance==='stand'){me.stance='sit';me.slow=Math.max(me.slow,.12);}
+        me.jumpH=0;
+      }
+      sceneHands();props.update(q);
+    },
+    dispose(){
+      resetTiles();props.dispose();
+      min.bagHand=pal.counterHand=null;delete min.counterSpeed;
+      S.counter=null;
+    }
+  };
+  function save(where,place){
+    phase=q.phase=where;
+    markSafe('counter');
+    Object.assign(S.safePoint,{phase,place,route:q.route});
+    // 위치와 선택, 도달 당시의 물높이는 새로고침 후에도 같다.
+    F.counterResume={...S.safePoint};record('counter',true);
+  }
+  function arrive(x,z,yaw){
+    shift(me,x,z,yaw);view.yaw=yaw;view.pitch=-.12;
+  }
+  function waitAtStep(){
+    put(13,...stool,'sit',-.46);
+    min.grip='sleeve';min.lookId=0;min.mood='fear';
+  }
+  function holdAtPost(){
+    put(1,...post,null,q.route==='front'?2.45:-2.6);
+    pal.lookId=-1;pal.mood='fear';
+    npc(1,{aim:{x:57.65,y:q.route==='front'?16.2:14.64}});
+  }
+  art.set('aidStep',...stool);
+  art.satchel?.({back:true});
+  waitAtStep();
+  if(!memo&&dist(me,...stool)<.72){
+    const a=Math.atan2(me.y-stool[1],me.x-stool[0]);
+    shift(me,stool[0]+.72*Math.cos(a),stool[1]+.72*Math.sin(a),view.yaw);
+  }
+  if(memo){
+    S.safePoint={...memo};resumeAt('counter',.45,w);
+    if(phase==='choose')arrive(58.53,14.52,Math.PI*.44);
+    else if(phase==='back')arrive(q.route==='front'?57.6:59.33,q.route==='front'?17.65:14.55,Math.PI);
+    else arrive(51.47,17.5,phase==='walk'?0:-.66);
+    if(phase==='back'||phase==='walk'){
+      q.cargo=+(q.route==='front');q.shelf=+(q.route==='rear');
+    }
+    holdAtPost();block();
+  }else{
+    flood(Math.max(.25,F.level||0),.45,65,w);
+    const [a,b]=[pal.x,pal.y];
+    pal.pose=null;pal.grip=null;
+    npc(1);S.power=.54;
+    U('toast','홍리안','저 문 열리나 보고 올게. 민서 좀 부탁해!',2.5);
+    // 리안이 먼저 살피러 가는 모습을 보여 준다. 민서는 아직 방금 앉힌 발판에 있다.
+    yield* focus(58.44,16.38,-.07,.38);
+    yield* animate(2.25,v=>{
+      const k=blend(v);
+      shift(pal,lerp(a,post[0],k),lerp(b,post[1],k)-.64*Math.sin(Math.PI*k),-.38);
+      pal.walk+=S.dt*2.6;pal.vx=2.6;
+    });
+    holdAtPost();
+    api.shake?.(.29);snd('rumble');
+    yield* animate(.85,v=>{q.fall=blend(v);});
+    snd('clunk');block();
+    yield* say(1,'짐이 쏟아졌어! 겨울아, 매점 뒤로 돌아와!');
+    yield* say(13,'겨울아… 나 또 두고 갈 거야?','fear');
+    yield* say(0,'아니, 너 팔 짚으면 또 피 나잖아. 잠깐만. 내가 길 내고 데리러 올게.');
+    yield* focus(53.27,14.54,-.14,.56);
+    save('start','매점 발판');
+  }
+  if(phase==='start'){
+    yield* reach([53.27,14.54,.62],'매점 뒤 선반 아래 살피기',
+      ['민서가 앉은 발판에서 매점 왼쪽 끝을 돌아.','선반 밑에 한 사람이 몸을 낮추고 지날 틈이 있어.'],
+      {r:.72,low:true,place:'매점 안쪽',face:[55.1,14.52],reason:'민서가 팔을 짚지 않고 지날 길을 찾자'});
+    phase=q.phase='scout';block();S.keepLow=true;
+    yield* reach([58.44,14.52,1.06],'선반 밑으로 리안에게 가기',
+      ['선반 밑을 따라 끝까지 가. 리안이 건너편에 있어.'],
+      {pass:true,r:.72,place:'매점 뒤',reason:'선반을 받치거나 창가 짐을 옮길 수 있다'});
+    S.keepLow=false;save('choose','매점 건너편');
+    yield* say(1,'왼쪽 선반은 내가 들 수 있어. 오른쪽 짐은… 아까처럼 띄울 수 있겠어?');
+  }
+  if(phase==='choose'){
+    let chosen='rear';
+    yield* reach(rear,'선반 받치기 또는 창가 짐 옮기기',
+      ['선반 끝까지 나와. 왼쪽에 손잡이, 오른쪽 창가에 주황색 고리가 있어.','선반을 받치면 매점 뒤로, 짐을 옮기면 창가로 민서가 지나갈 수 있어.'],
+      {r:.8,place:'선반 손잡이',reason:'민서가 다친 팔을 쓰지 않고 지날 길을 찾자',
+        tick(g){
+          const far=dist(me,...front)<dist(me,...rear);
+          chosen=far?'front':'rear';
+          const [x,y,h]=far?front:rear,[ox,oy]=far?rear:front;
+          Object.assign(g,{x,y,h,arrival:far?'창가 짐 띄우기':'리안과 선반 받치기',
+            place:far?'창가 짐':'선반 손잡이',face:far?[56.94,16.69]:[58.17,14.91],
+            atHint:far?'짐 밑에 손을 뻗어. 다시 선반 쪽으로 가도 돼.':'리안과 선반을 들거나, 창가 짐 앞에서 다른 길을 열어.',
+            other:{x:ox,y:oy,name:far?'선반':'창가 짐'}});
+        }});
+    q.route=chosen;holdAtPost();
+    if(chosen==='rear'){
+      snd('creak');sim.gesture(pal,'reach');
+      yield* focus(58.1,15.08,-.16);
+      yield* animate(1.12,v=>{q.shelf=blend(v);palm(.28);});
+      snd('clunk');U('toast','홍리안','내가 이쪽에서 들고 있을게. 민서 데려와!',2.1);
+    }else{
+      for(;;){
+        snd('whoosh');sim.gesture(pal,'reach');
+        yield* focus(56.68,16.98,-.26);
+        yield* animate(.54,v=>{q.cargo=.12*v;palm(.24);});
+        const moved=yield* reach([57.57,17.85,.78],'짐과 함께 창가 쪽으로 밀기',
+          ['짐 옆에 붙어서 창가로 한 걸음 더 움직여 봐.'],
+          {pass:true,r:.35,place:'창가',reason:'리안이 끈을 당긴다. 손은 짐 가까이에 두자',
+            tick(g,dt){
+              palm(.24);
+              q.cargo=.12+.86*clamp((me.y-16.57)/1.23,0,1);
+              return me.x<58.63&&me.y>15.45;
+            }});
+        if(moved)break;
+        q.cargo=0;snd('clunk');
+        yield* reach(front,'짐 옆으로 돌아와 다시 띄우기',['손이 너무 멀어졌어. 창가 짐에 다시 붙어.'],
+          {r:.73,reason:'리안이 반대쪽 끈을 잡아 줬다'});
+      }
+      yield* animate(.32,v=>{q.cargo=lerp(q.cargo,1,v);});
+      snd('clunk');block();
+      U('toast','홍리안','앞쪽 길 열렸어! 민서가 있는 데까지 보여.',2);
+    }
+    save('back','열어 둔 통로');
+  }
+  const through=q.route==='rear';
+  const end=through?[59.64,15.86,.93]:[59.64,17.22,.93];
+  function giveHandle(strength){
+    // 가방은 겨울의 등에 있다. 민서의 오른손만 노란 고리와 같은 좌표를 쓴다.
+    const step=Math.min(1,Math.hypot(me.vx,me.vy)/2);
+    const x=me.x-.38*Math.cos(me.dir),z=me.y-.38*Math.sin(me.dir);
+    const y=(me.stance==='crawl'?.69:me.stance==='sit'?1.28:1.68)+.026*step*Math.sin(me.walk*6)-.018;
+    const near=dist(min,x,z);
+    const weight=strength*clamp((1.12-near)/.31,0,1);
+    min.bagHand=weight>0?{x,y,z,weight}:null;
+    q.hand=weight>.1;
+  }
+  if(phase==='back'){
+    yield* reach(13,'민서에게 다시 돌아가기',
+      [through?'리안이 든 선반 밑으로 되돌아가.':'짐을 치운 앞 통로로 바로 돌아가.','민서는 아까 앉았던 발판에 있어.'],
+      {r:1.12,place:'매점 발판',reason:'민서가 오른손으로 내 가방을 잡게 하자',arrival:'민서에게 가방 고리 내밀기'});
+    save('walk','매점 발판');
+  }
+  function* standUp(){
+    min.grip=null;min.pose=null;min.lookId=0;
+    pal.mood='fear';
+    yield* focus(through?52.48:55.68,through?14.69:16.76,-.15,.45);
+    // 발판에 앉았다가 일어나며 겨울의 등이 향한 쪽에 선다.
+    const mx=min.x,mz=min.y,d=Math.atan2(me.y-mz,me.x-mx);
+    const tx=me.x-.97*Math.cos(view.yaw),tz=me.y-.97*Math.sin(view.yaw);
+    yield* animate(.73,v=>{
+      const k=blend(v);
+      const x=lerp(mx,tx,k),z=lerp(mz,tz,k);
+      if(!sim.block(x,z))shift(min,x,z,d);
+      giveHandle(k);
+    });
+  }
+  if(phase==='walk'){
+    yield* standUp();
+    if(!memo||memo.phase!=='walk'){
+      S.framed=true;
+      yield* say(13,'가방 고리 잡았어. 나 뛰지는 못해.');
+      S.framed=false;
+    }
+  }
+  let lost=false;
+  for(;;){
+    if(lost){
+      min.counterSpeed=0;
+      yield* reach(13,'멈춰 선 민서에게 돌아가기',
+        ['민서가 놓친 자리로 돌아가.','등에 멘 가방 고리를 다시 잡게 해 줘.'],
+        {r:1.17,place:'민서',reason:'민서가 혼자 남았다',arrival:'민서에게 다시 고리 건네기'});
+      snd('cloth');
+      yield* focus(through&&me.x<57.8?58.48:end[0],through&&me.x<57.8?14.52:end[1],-.13,.34);
+    }
+    // 지나온 길을 따라간다. 멀리 떨어진 채 카운터를 가로지르거나 뒤에서 순간 이동하지 않는다.
+    const line=[[me.x,me.y]];
+    let dash=0,stuck=0;
+    const crossed=yield* reach(end,through?'민서와 매점 뒤로 건너기':'민서와 창가 앞 통로 건너기',
+      [through?'리안이 든 선반 아래로 걸어가.':'짐을 치운 앞 통로를 따라 걸어가.','뛰면 민서가 고리를 놓쳐. 민서와 보폭을 맞추자.'],
+      {pass:true,r:.49,accept:()=>false,place:through?'매점 뒤':'매점 앞',reason:'뛰지 말고 민서와 함께 걷자',
+        tick(g,dt){
+          const prev=line[line.length-1];
+          if(dist(me,...prev)>.075)line.push([me.x,me.y]);
+          const gap=dist(min,me.x,me.y);
+          dash=me.sprint?dash+dt:Math.max(0,dash-2*dt);
+          if(gap>2.42||(dash>.31&&gap>1.27))return false;
+          while(line.length>1&&dist(min,...line[0])<.17)line.shift();
+          let [tx,tz]=line[0];
+          if(line.length>2&&dist(min,...line[0])<.29&&sim.los(min.x,min.y,...line[2]))[tx,tz]=line[2];
+          const len=dist(min,tx,tz)||1;
+          const amount=Math.min(len,dt*(me.sprint?1.44:3.61),Math.max(0,gap-.88));
+          const oldX=min.x,oldZ=min.y;
+          if(amount>0)sim.shift(min,(tx-min.x)*amount/len,(tz-min.y)*amount/len);
+          const moved=dist(min,oldX,oldZ);
+          min.counterSpeed=moved/Math.max(.001,dt);
+          if(moved>.001)min.walk+=moved;
+          min.dir=Math.atan2(me.y-min.y,me.x-min.x);
+          giveHandle(1);
+          if(gap>.8)min.lookId=0;
+          // 민서가 모퉁이를 다 돌아야 리안이 손을 놓는다.
+          const clear=min.x>=58.06;
+          g.pass=clear||dist(me,...end)>.49;
+          if(!clear&&dist(me,...end)<=.49)return false;
+          stuck=gap>1.24&&moved<.002?stuck+dt:0;
+          if(stuck>.52)return false;
+        }});
+    if(crossed&&min.x>=58.06)break;
+    min.bagHand=null;q.hand=false;lost=true;
+    snd('cloth');U('toast','차민서','잠깐, 놓쳤어! 나 여기 있어!',2.3);
+  }
+  stop();S.safePoint=null;delete F.counterResume;F.counterRoute=q.route;
+  min.bagHand=null;min.counterSpeed=0;q.hand=false;min.mood='sorrow';
+  snd('cloth');ev('crossed',{route:q.route,lost});
+  if(through){
+    const from=q.shelf;
+    yield* animate(.6,v=>{q.shelf=from*(1-blend(v));});
+    snd('clunk');
+  }
+  yield* say(13,lost?'돌아와 줘서 고마워. 나도 저 문까지 같이 갈게.':'겨울아, 나도 다 건넜어. …이제 저 문이야.');
+  S.counterScene.dispose();S.counterScene=null;keepCafe(t);
+  // 셋이 가운데 통로에 모인다. 옆문 벽이 아닌 실제 출입구 중앙을 보고 다음 조작을 시작한다.
+  const x=me.x,z=me.y,yaw=view.yaw,pitch=view.pitch;
+  const turn=Math.atan2(Math.sin(-yaw),Math.cos(-yaw));
+  yield* animate(.61,v=>{
+    const k=blend(v);
+    view.yaw=yaw+turn*k;view.pitch=lerp(pitch,-.07,k);
+    shift(me,lerp(x,59.33,k),lerp(z,16.48,k),view.yaw);
+  });
+}

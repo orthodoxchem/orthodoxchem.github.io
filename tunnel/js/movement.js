@@ -91,6 +91,11 @@ export function makeMovement({root,engine,inp,keys,view,ui,guide,calm}){
   }
   function camera(dt,ctx,cam,active){
     positionCamera(dt,ctx,cam,active);
+    const me=ctx.sim.me;
+    if(!ctx.third&&ctx.sim.counterGate&&me.x>54.12&&me.x<57.12&&me.y>14&&me.y<15.08&&me.stance!=='stand'){
+      const cap=engine.heightAt(me.x,me.y)+(ctx.shelfHeight??1.607)-.12;
+      if(cam.position.y>cap){cam.position.y=cap;cam.updateMatrixWorld();}
+    }
     root.classList.toggle('third-view',ctx.third);
   }
   function positionCamera(dt,ctx,cam,active){
@@ -102,26 +107,32 @@ export function makeMovement({root,engine,inp,keys,view,ui,guide,calm}){
     const c=ctx.transport ? .48 : view.dirX,s=ctx.transport ? .8773 : view.dirZ;
     const prone=me.stance==='crawl',sit=me.stance==='sit',aim=ground+(prone?.58:sit?1.07+.83*(look+.6):1.51)+(me.jumpH||0)*.68;
     const tight=sim.block(me.x-s*.67,me.y+c*.67,.13)||sim.block(me.x+s*.67,me.y-c*.67,.13);
-    const offset=tight?.038:.19,dx=-c-s*offset,dz=-s+c*offset;
+    const escort=!!(sim.counterGate&&sim.ents?.[13]?.bagHand);
+    const offset=tight?.038:escort?.27:.19,dx=-c-s*offset,dz=-s+c*offset;
     // 앞뒤 칸막이와 좌석을 통과하지 않게 어깨에서 카메라까지 확인한다.
-    let clear=0;
+    let clear=0,ceiling=Infinity;
     const reach=prone?3.35:sit?2.95:3.48;
     for(let t=.12;t<reach;t+=.095){
       const x=me.x+dx*t,z=me.y+dz*t;
       if(sim.block(x,z,.14)||engine.heightAt(x,z)>ground+.65)break;
+      if(sim.counterGate&&x>54.03&&x<57.19&&z>13.96&&z<15.14){
+        const cap=ground+(ctx.shelfHeight??1.607)-.154;
+        if(!prone&&!sit&&cap<aim+.22)break;
+        ceiling=Math.min(ceiling,cap);
+      }
       clear=t;
     }
     zoom=zoom===0?clear:Math.min(clear,zoom+dt*5.8);
     // 벽이 가릴 때는 즉시 당기고, 다시 여유가 생겼을 때만 잠시 기다린다.
     // 통로와 출입문 사이를 훑는 동안 잠깐 열린 틈으로 카메라가 튀어나오지 않는다.
-    if(zoom<(prone?1.36:.78)){returnDelay=.43;return;}
+    if(zoom<(escort?1.54:prone?1.36:.78)){returnDelay=.43;return;}
     if(returnDelay>0&&!ctx.transport){
-      if(clear<(prone?1.62:1.06))return;
+      if(clear<(escort?1.76:prone?1.62:1.06))return;
       returnDelay=Math.max(0,returnDelay-dt);
       if(returnDelay>0)return;
     }
-    const rise=Math.min(1.36,Math.max(-.42,.38-view.pitch*.85));
-    const y=Math.min(ground+2.92,Math.max(ground+.38,aim+rise*zoom));
+    const rise=Math.min(1.36,Math.max(-.42,(escort?.59:.38)-view.pitch*.85));
+    const y=Math.min(ceiling,ground+2.92,Math.max(ground+.38,aim+rise*zoom));
     cam.position.set(me.x+dx*zoom,y,me.y+dz*zoom);
     cam.lookAt(me.x+c*.66,aim+.28+view.pitch*.62,me.y+s*.66);
     cam.updateMatrixWorld();ctx.third=true;

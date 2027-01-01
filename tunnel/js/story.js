@@ -111,6 +111,9 @@ export function createStory(env) {
         else if(n>0&&api?.touch)tip='지원 버튼을 눌러 리안에게 물을 얼려 달라고 해.';
       }else if(!here&&S.id==='door'&&S.freeze&&g.act==='interact'&&!hud.tug){
         local='리안이 물을 얼린 자리로 돌아가. 거기서 5호차 유리문에 손이 닿아.';
+      }else if(g.low&&S.id==='counter'){
+        if(!here)local='매점 왼쪽 끝을 돌아 직원 통로 입구까지 가.';
+        else local=lowered(g)?'선반 아래 빈틈을 확인해.':api?.touch?'동작에서 앉기를 누른 뒤 사용을 눌러.':'C로 앉고 E로 틈을 살펴봐.';
       }else if(g.low){
         if(!here)local='짐에 조금 더 가까이 붙어. 멀어지면 다시 떨어져.';
         else if(n>0)tip=lowered(g)?'그 자세로 노란 고리를 풀어.':'먼저 몸을 낮춰. 앉거나 엎드려야 노란 고리에 손이 닿아.';
@@ -312,12 +315,12 @@ export function createStory(env) {
     while(t<duration) { draw(t/duration); yield; t+=S.dt; }
     draw(1); S.lock=lock;
   }
-  function record(id) {
+  function record(id,progress=false) {
     const snapshot={version:3,name:id,title:chapters[id][0],aff:F.aff,time:F.time,hints:F.hints,flags:{...F},
       bag:hud.bag.map(v=>({...v})),inv:me.inv.map(v=>v?{...v}:null)};
     cp=snapshot;
     if(!auto||env.persistAuto) store.set(short?'four':'cp',snapshot);
-    ev('checkpoint',{id});
+    if(!progress)ev('checkpoint',{id});
   }
   function* run(from) {
     const tools={sim,me,pal,S,F,hud,engine,api,view,art,auto,mods,safe,ev,U,snd,shift,npc,put,follow,sendRear,moveVolunteer,gather,
@@ -410,13 +413,14 @@ export function createStory(env) {
       const safePoint=S.safePoint;
       flow.retry(); F.failures=failures;F.failedAt=at; S.retrying=true;S.resumeCart=resumeCart;
       S.resumeHatch=resumeHatch;S.safePoint=safePoint;
-      const where=resumeHatch?'사다리 맨 위':resumeCart?'카트 앞':safePoint?.kind==='lift'?'민서 앞':safePoint?'도윤을 구한 자리':'직전 지점';
+      const where=resumeHatch?'사다리 맨 위':resumeCart?'카트 앞':safePoint?.kind==='lift'?'민서 앞':safePoint?.kind==='counter'?safePoint.place:safePoint?'도윤을 구한 자리':'직전 지점';
       const bonus=failures-(resumeHatch?.prior??safePoint?.prior??0);
       U('toast','물이 길을 덮었다',where+'에서 다시 시작해.'+(bonus<=3?' 10초를 더 벌었어.':''),3);
       // reset 직후 dt는 0이다. 카메라가 장 시작 좌표를 그리기 전에 아래에서 구조 지점까지 복원한다.
     }
     if(short&&S.flood?.lost){clearHint();hud.hot=null;art.hideRoute();return;}
     if(seq?.next().done) seq=null;
+    S.counterScene?.update(dt);
     if(!live) return;
     const g=S.goal;
     if(g&&!hud.talk) {
@@ -461,6 +465,7 @@ export function createStory(env) {
   function cleanup(){
     if(live)safe(mods().audio,'stopScene');
     S.pipe?.dispose(); S.pipe=null;
+    S.counterScene?.dispose();S.counterScene=null;
     S.collapse?.dispose(); S.collapse=null;
     live=false; seq=null;
     art?.dispose(); art=null;

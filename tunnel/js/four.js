@@ -4,11 +4,13 @@ import { createFrost, createCollapse } from './frost.js';
 import { cartTilt,cartStop,cartBagX } from './story_art.js';
 import { location as trainLocation } from './minimap.js';
 import { G } from './const.js';
+import { crossCafe,keepCafe,prepareCafe } from './four_counter.js';
 
 export const fourChapters={
   intro: ['터널에 들어가기 전',39.52,17.5,0],
   signal:['옆 칸에서 들린 소리',39.52,17.5,0],
   care:  ['민서의 다친 팔',51.63,16.31,Math.PI],
+  counter:['가방 고리를 잡아',51.42,17.38,0],
   door:  ['닫힌 문',51.42,17.38,0],
   run:   ['한 사람의 발소리',63.12,15.5,0],
   last:  ['대답',74.42,17.27,Math.PI]
@@ -30,12 +32,13 @@ export function fourStage({S,F,sim,put,follow},id){
   }
   setGate(sim,S,!['run','last'].includes(id));
   for(const e of sim.ents){
-    e.grip=null;e.gripLift=0;e.inactive=!cast.includes(e.id); e.alive=!e.inactive;
+    e.grip=null;e.gripLift=0;e.counterHand=null;e.bagHand=null;e.inactive=!cast.includes(e.id); e.alive=!e.inactive;
     if(e.inactive){e.hp=0;e.down=true;}
   }
   put(1,40.9,17.45,'crouch',Math.PI);
   put(13,50.47,16.35,'crouch',.12);
   put(22,65.42,14.32,null,2.3);
+  if(id==='counter')F.aidStage=3;
   if(id==='care')put(1,52.5,16.9,null,Math.PI);
   if(['door','run','last'].includes(id)){
     const gate=id==='run',far=id==='last';
@@ -262,6 +265,7 @@ export function fourScript(t){
     markSafe('lift');
   }
   function* signal(){
+    prepareCafe(t);
     if(resumeAt('lift',.28,'짐 밑까지 물이 차기 전에')){
       S.framed=true;S.power=.49;
       shift(me,51.86,16.35,Math.PI);view.yaw=Math.PI;view.pitch=-.46;
@@ -312,6 +316,7 @@ export function fourScript(t){
     art.satchel?.({x,y,z,turn,detached});
   }
   function* care(){
+    prepareCafe(t);
     flood(Math.max(.14,F.level||0),.28,0,'');F.aidStage=1;
     S.framed=true;S.power=.55;
     art.set('aidStep',50.66,18.36);
@@ -359,8 +364,23 @@ export function fourScript(t){
     min.grip=null;S.framed=false;
   }
 
+  function* counter(){
+    yield* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm});
+  }
   function* door(){
-    pair();S.power=.58;S.collapse?.reveal();pipe(0);
+    if(F.counterRoute&&!S.resumeCart){
+      // 새 저장에서만 세 사람 모두 카운터 건너편에서 이어 간다.
+      const end=F.counterRoute==='front'?17.22:15.86;
+      if(me.x<57.6){
+        shift(me,59.33,16.48,0);view.yaw=0;view.pitch=-.07;
+        put(13,58.62,end);
+        put(1,58.54,F.counterRoute==='front'?15.36:17.45);
+      }
+    }
+    if(!F.counterRoute&&!S.resumeCart&&me.x<53){
+      view.yaw=me.dir=Math.atan2(16.38-me.y,61-me.x);
+    }
+    keepCafe(t);pair();S.power=.58;S.collapse?.reveal();pipe(0);
     put(22,67.38,15.5,null,Math.PI);doyun.mood='fear';doyun.grip='cart';
     function moveCart(roll,open=0,aside=0){
       shift(doyun,67.38-1.13*roll*(1-open),15.5-.82*aside,Math.PI);
@@ -573,6 +593,7 @@ export function fourScript(t){
     doyun.gripLift=cartTilt(cartStop).dy/.15;
   }
   function* run(){
+    keepCafe(t);
     openDoor();pipe(1);
     pair();S.power=.52;
     put(22,67.38+cartTilt(cartStop).dx,14.68,'crouch',Math.PI);doyun.mood='fear';doyun.grip='cart';
@@ -739,6 +760,7 @@ export function fourScript(t){
     S.safePoint=null;S.pipe?.dispose();S.pipe=null;
   }
   function* last(){
+    keepCafe(t);
     if(S.resumeHatch){
       const {x,z}=S.A.ladder;
       put(22,x,z-.93,null,Math.PI/2);
@@ -765,5 +787,5 @@ export function fourScript(t){
     yield* say(0,'무전기야. …안테나가 부러졌어.');
     S.lock=true;api.result(result);
   }
-  return {intro,signal,care,door,run,last};
+  return {intro,signal,care,counter,door,run,last};
 }

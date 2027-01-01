@@ -98,7 +98,7 @@ export function createMinimap(){
  let folded=store.get('mapFolded',false)===true;
  const get=s=>root.querySelector(s),canvas=get('canvas'),g=canvas.getContext('2d');
  const here=get('.tm-here'),task=get('.tm-task'),action=get('.tm-k span'),range=get('.tm-range'),legend=get('.tm-key');
- let sim,me,map,gate,goal,path,ctx,battle,full=false,vertical=false,dirty=true,key='',frame=0,reroute=0,relayout=0,screen='';
+ let sim,me,map,gate,counter,goal,path,ctx,battle,full=false,vertical=false,dirty=true,key='',frame=0,reroute=0,relayout=0,screen='';
  let w,h,scale,ox,oy,small;
  const label=(el,msg)=>{if(el.textContent!==msg)el.textContent=msg;};
  const xy=(x,y)=>vertical?[ox-y*scale,oy+x*scale]:[ox+x*scale,oy+y*scale];
@@ -261,7 +261,7 @@ export function createMinimap(){
     if(e===me||e.inactive||!e.alive||e===goal?.ent||ctx.story?.four&&!companions.has(e.id))continue;
     if(ctx.story?.four){
       const scene=ctx.story.scene;
-      if(e.id===13&&!['care','door','run','last'].includes(scene))continue;
+      if(e.id===13&&!['care','counter','door','run','last'].includes(scene))continue;
       if(e.id===22&&!['run','last'].includes(scene))continue;
     }
     const [x,y]=xy(e.x,e.y);
@@ -275,6 +275,13 @@ export function createMinimap(){
    const dx=x-fromX,dy=y-fromY;
    const u=Math.min(1,dx===0?Infinity:((dx>0?w-10:10)-fromX)/dx,dy===0?Infinity:((dy>0?h-10:10)-fromY)/dy);
    return [fromX+dx*u,fromY+dy*u,Math.atan2(dy,dx)];
+  }
+  if(!battle&&goal?.other){
+   const [u,v]=xy(goal.other.x,goal.other.y);
+   if(inside(u,v)){
+    dot(u,v,5,INK);dot(u,v,3.6,AQUA);
+    text(goal.other.name,u,v+14,AQUA,small?10:11);
+   }
   }
   if(goal){
    const [tx,ty]=xy(goal.x,goal.y);
@@ -307,7 +314,8 @@ export function createMinimap(){
  function update(context,enabled,target){
   if(!enabled||!context?.sim||context.paused||context.quiz||context.story?.talk){hide();return;}
   ctx=context;
-  if(sim!==ctx.sim||gate!==ctx.sim.fourGate){
+  if(sim!==ctx.sim||gate!==ctx.sim.fourGate||counter!==ctx.sim.counterGate){
+   counter=ctx.sim.counterGate;
    sim=ctx.sim;gate=sim.fourGate;map=atlas(sim);battle=!!sim.multiplayer||!sim.story;
    key='';dirty=true;full=false;keyItems();
   }

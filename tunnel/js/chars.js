@@ -272,7 +272,7 @@ export async function createChars(engine, sim, opts = {}) {
   const sLegL = [BI.leftUpperLeg, BI.leftLowerLeg, BI.leftFoot], sLegR = [BI.rightUpperLeg, BI.rightLowerLeg, BI.rightFoot];
 
   function baseGait(c, e, dt) {
-    const sp = Math.hypot(e.vx, e.vy);
+    const sp = e.counterSpeed??Math.hypot(e.vx, e.vy);
     c.sp += (sp - c.sp) * (1 - Math.exp(-dt * (sp<c.sp?12:7)));
     let wMove = smooth(0.075, 1.82, c.sp);
     if (e.root > 0) wMove = 0; wMove *= 1 - c.wHover;
@@ -634,8 +634,8 @@ export async function createChars(engine, sim, opts = {}) {
     if(c.recover>.005||c.offer>.001)wakingPose(c,time);
     if(ctx.aftermath&&(c.id===13||c.id===11))firstAidPose(c,e,dt,time,ctx);
     // 민서가 겨울에게 가방을 건네고 카트에 끈을 걸 때는 다친 왼팔 자세를 유지한다.
-    if(ctx.aftermath&&c.id===13&&e.bagHand){
-      const h=e.bagHand,w=h.weight,k=1/c.scale,dx=h.x-e.x,dz=h.z-e.y;
+    if(ctx.aftermath&&((c.id===13&&e.bagHand)||(c.id===1&&e.counterHand))){
+      const h=e.counterHand||e.bagHand,w=h.weight,k=1/c.scale,dx=h.x-e.x,dz=h.z-e.y;
       const a=Math.sin(c.yaw),b=Math.cos(c.yaw);
       const y=h.y+.018-(e.grip==='sleeve'?.452:0);
       ikArm(P,md,'right',(dx*b-dz*a)*k,(y+.064)*k,(dx*a+dz*b-.071)*k,-.9,-.78,-.3,w);
@@ -789,6 +789,12 @@ export async function createChars(engine, sim, opts = {}) {
   // 카메라와 플레이어 몸 사이의 좁은 구간만 판정한다. 옆줄이나 낮게 웅크린 학생은 남긴다.
   function blocksPlayer(c,e,ground,ctx,rangeSq){
     if(c.player||ctx.state!=='play')return false;
+    // 가방을 잡고 동행하는 민서는 카메라와 겨울 사이에 서야 한다.
+    // 겨울과 가까워졌다는 이유로 사라지지 않게 하고 렌즈 안에 들어올 때만 가린다.
+    if(ctx.third&&c.id===13&&e.bagHand&&engine.camera?.position){
+      const p=engine.camera.position;
+      return (p.x-e.x)**2+(p.z-e.y)**2<.34**2 && p.y<ground+m(1.88);
+    }
     if(rangeSq<.47*.47)return true;
     // 통로나 옆문에서 다른 친구의 등이 조사 상대 얼굴을 완전히 가리는 경우만 제외한다.
     const target=ctx.attention;
@@ -847,7 +853,7 @@ export async function createChars(engine, sim, opts = {}) {
       if (e.alive || !c.frozen) root.position.set(e.x, gy+m(e.jumpH||0), e.y);
       const dxMe=S.me.x-e.x,dzMe=S.me.y-e.y,close=dxMe*dxMe+dzMe*dzMe;
       if(e.talk>0)c.listen=2.8;else c.listen=Math.max(0,c.listen-dt);
-      const bracing=e.grip==='cart'||e.grip==='frost'||e.grip==='rail';
+      const bracing=e.grip==='cart'||e.grip==='frost'||e.grip==='rail'||!!e.counterHand;
       c.addressing=S.story && !bracing && !e.foe && e.lookId<=0 && close>.12 && close<16 && (c.listen>0||
         (ctx.story?.talk && close<5.8 && (e.pose==='sit'||e.pose==='crouch') && dxMe*fdx+dzMe*fdz<-.35));
       c.eye=view.y-gy;
