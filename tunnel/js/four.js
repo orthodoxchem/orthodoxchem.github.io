@@ -2,6 +2,7 @@
 import { crash } from './story_book.js';
 import { createFrost, createCollapse } from './frost.js';
 import { cartTilt } from './story_art.js';
+import { location as trainLocation } from './minimap.js';
 import { G } from './const.js';
 
 export const fourChapters={
@@ -75,9 +76,22 @@ export function fourScript(t){
     const a=view.yaw,b=view.pitch,q=Math.atan2(z-me.y,x-me.x)-a;
     return animate(secs,v=>{view.yaw=a+Math.atan2(Math.sin(q),Math.cos(q))*v;view.pitch=b+(pitch-b)*v;});
   };
-  function flood(start,end,seconds,warning){
-    const duration=seconds>0?seconds+Math.min(3,F.failedAt===S.id?F.failures||0:0)*10:0;
+  const failuresHere=()=>F.failedAt===S.id?F.failures||0:0;
+  function flood(start,end,seconds,warning,prior=0){
+    const earned=Math.min(3,Math.max(0,failuresHere()-prior));
+    const duration=seconds>0?seconds+earned*10:0;
     S.flood={start,end,level:start,remaining:duration,duration,warning,active:false,running:seconds>0};
+  }
+  // 이미 끝낸 난간 응답이나 도윤 구조는 같은 장면 안에서 반복하지 않는다.
+  function markSafe(kind){
+    const w=S.flood;
+    S.safePoint={kind,level:w.level,left:w.remaining,prior:failuresHere()};
+  }
+  function resumeAt(kind,end,warning){
+    const p=S.safePoint;
+    if(p?.kind!==kind)return false;
+    // 앞 구간에서 보조 시간을 모두 받은 경우에도 이 지점에서 다시 움직일 기회가 있다.
+    flood(p.level,end,p.left,warning,p.prior);return true;
   }
   function stop(){
     const w=S.flood;
@@ -100,6 +114,15 @@ export function fourScript(t){
     if((yield* visit(where,label,{...opts,tips}))===false)return false;
     step(0);
     return true;
+  }
+  // 우회하거나 되돌아갔을 때도 미니맵에 표시되는 실제 위치에 맞춰 안내한다.
+  function* cross(where,label,byPlace,opts){
+    const current=()=>byPlace[trainLocation(sim,me.x,me.y)]||byPlace.outside;
+    let tips=current();
+    yield* reach(where,label,tips,{...opts,tick(){
+      const next=current();
+      if(tips!==next){tips=next;hints(...tips);}
+    }});
   }
   function* answer(where,label,source,reason,r,tap){
     const beat=hud.beats={source,count:0,rest:false,assist:false};
@@ -164,13 +187,15 @@ export function fourScript(t){
       [0,'민서가 매점 간다고 카페칸으로 갔어. 저 옆문으로 나가면 돼. 같이 가자!']);
   }
 
-  function* signal(){
+  function* findMin(){
     flood(.015,.28,39,'짐 밑까지 물이 차기 전에');follow();S.power=.49;
     art.set('glass',49.98,16.4);
     snd('rumble');api.shake?.(.18);
-    yield* reach([51.76,16.33,.43],'카페칸에서 민서 찾기',
-      ['앞쪽 좌석 끝에서 왼쪽 옆문으로 나가.','물빛 고리를 따라 카페칸으로 들어가.'],
-      {r:.78,pass:true,face:[50.7,16.31],reason:'사고 직전 민서가 매점에 갔다'});
+    yield* cross([51.76,16.33,.43],'카페칸에서 민서 찾기',{
+      '3호차':['앞쪽 좌석 끝에서 왼쪽 옆문으로 나가.','바닥에 보이는 물빛 고리가 옆문까지 이어져.'],
+      outside:['옆 칸이 매점이야. 물빛 고리를 따라 카페칸으로 들어가.','막힌 문을 지나서 고리가 꺾이는 쪽에 열린 문이 있어.'],
+      '카페칸':['안쪽에 주황색 가방이 쌓여 있어. 그쪽으로 가 봐.','노란 난간을 잡은 손 보여? 거기 민서가 있어.']
+    },{r:.78,pass:true,face:[50.7,16.31],reason:'사고 직전 민서가 매점에 갔다'});
     S.framed=true;
     const ox=me.x,oy=me.y;
     yield* animate(.32,v=>shift(me,ox+(51.86-ox)*v,oy+(16.35-oy)*v,view.yaw));
@@ -186,6 +211,16 @@ export function fourScript(t){
     snd('creak');api.shake?.(.2);
     yield* animate(.72,v=>art.lift?.(.55*Math.sin(v*Math.PI)));
     yield* say(1,'겨울아, 방금 네가 손 펴니까 짐이 떴어. 한 번만 더!');
+    markSafe('lift');
+  }
+  function* signal(){
+    if(resumeAt('lift',.28,'짐 밑까지 물이 차기 전에')){
+      S.framed=true;S.power=.49;
+      shift(me,51.86,16.35,Math.PI);view.yaw=Math.PI;view.pitch=-.46;
+      put(1,52.52,17.22,null,Math.PI);pal.mood='fear';
+      art.set('glass',49.98,16.4);
+      min.grip='rail';min.dir=0;
+    }else yield* findMin();
     const clasp=[51.56,16.27,.29];
     for(let attempt=0;;attempt++){
       const helped=attempt>0,duration=helped?10:6;
@@ -212,7 +247,7 @@ export function fourScript(t){
       U('toast','짐이 내려앉았다',lift.remaining>0?'손이 너무 멀어졌다. 짐 옆에 붙어 있자.':'힘이 풀렸다. 다시 띄운 뒤 몸을 낮추자.',2.5);
       if(!helped)yield* say(1,'내가 옆에서 받칠게. 가까이 붙어서 한 번 더!');
     }
-    stop();min.grip=null;snd('creak');yield* animate(.62,v=>{art.release?.(v);art.lift?.(1-v);});
+    stop();S.safePoint=null;min.grip=null;snd('creak');yield* animate(.62,v=>{art.release?.(v);art.lift?.(1-v);});
     U('fade',1,.35);yield* wait(.39);
   }
 
@@ -229,7 +264,7 @@ export function fourScript(t){
       [0,'혼자 가라고 해서 미안해. …야, 너 소매에 피가!'],
       [1,'민서야, 거기 계속 누르고 있어. 구급함 내가 꺼낼게.']);
     yield* reach([51.46,18.03,.74],'민서의 왼팔 살피기',
-      ['짐 옆으로 빠져나온 민서에게 가.'],{r:.93,face:[50.66,18.36],reason:'민서 소매가 피로 젖는다',atHint:'민서가 누르고 있는 왼팔을 살펴봐.'});
+      ['매점 옆 발판에 앉은 민서에게 가.'],{r:.93,face:[50.66,18.36],reason:'민서 소매가 피로 젖는다',atHint:'민서가 누르고 있는 왼팔을 살펴봐.'});
     min.mood='fear';
     S.treat=13;
     yield* focus(50.66,18.36,-.42);
@@ -420,7 +455,7 @@ export function fourScript(t){
       yield* lines([0,'덮개가 안 열려! 아까처럼 띄워도 조금밖에 안 움직여.'],
         [22,'경첩 바로 옆을 밀고 있잖아. 반대쪽 끝으로 손 옮겨 봐. 내가 같이 밀게!']);
     }
-    S.hatchStart={level:S.flood.level,left:S.flood.remaining};
+    S.hatchStart={level:S.flood.level,left:S.flood.remaining,prior:failuresHere()};
     mission('경첩에서 먼 쪽 밀기',['덮개 열기'],['왼쪽 경첩을 중심으로 덮개가 돌아.','같은 힘이라도 경첩에서 멀리 밀면 더 잘 열려.']);
     yield* dial('hatch','도윤과 덮개 밀기',.16,.9,.12,
       v=>art.read('hatch',{value:v,title:'출구 덮개',tag:v>=.78-1e-8?'둘이 함께 밀어!':'덮개가 걸려 있다',hint:'경첩에서 멀어질수록 같은 힘으로 더 잘 열린다.'}),
@@ -432,7 +467,7 @@ export function fourScript(t){
     yield* lines([22,'열렸다! 내가 잡았어. 민서 먼저 올려 보내.'],[13,'도윤아, 나 올라왔어. 이제 네 차례야. 손 줘.'],
       '민서가 다치지 않은 오른손을 내밀었다. 도윤이 그 손을 잡고 올라갔다.');
   }
-  function* bringBack(){
+  function* fetchDoyun(){
     openDoor();pipe(0);pair();S.power=.16;doyun.mood='fear';doyun.grip='cart';
     // 옆문을 지나도 사다리의 시간과 물 높이는 끊기지 않는다.
     flood(F.level||.62,1,F.exitLeft||32,'비상 사다리가 잠기기까지');
@@ -459,16 +494,28 @@ export function fourScript(t){
     yield* focus(doyun.x,doyun.y,-.4);
     yield* say(13,'겨울아, 아까 우리 신호 있잖아. 도윤이 손등에 해 줘. 곁에 있는 거 알게.');
     yield* answer(22,'도윤의 손등 두드리기','도윤의 손등','겁에 질려 손을 못 놓는다',1.9);
+    markSafe('retreat');
+  }
+  function* bringBack(){
+    const resumed=resumeAt('retreat',1,'비상 사다리가 잠기기까지');
+    if(resumed){
+      openDoor();pipe(0);
+      shift(me,68.49,15.5,0);view.yaw=0;view.pitch=-.05;
+      put(1,74.54,18.23,null,-1.7);pal.mood='fear';
+      put(13,66.32,16.75,null,-1.21);min.mood='sorrow';
+    }else yield* fetchDoyun();
     doyun.grip=null;doyun.pose=null;doyun.lookId=0;doyun.mood='sorrow';
     npc(22,{mode:'follow',who:0,keep:1.46});npc(13,{mode:'follow',who:22,keep:1.33});
     S.power=.49;snd('rumble');api.shake?.(.36);
-    yield* lines('도윤이 내 손을 두 번, 한 박자 쉬고 한 번 더 눌렀다.',
+    if(!resumed)yield* lines('도윤이 내 손을 두 번, 한 박자 쉬고 한 번 더 눌렀다.',
       [13,'도윤아, 내 어깨 잡아. 같이 가.'],[1,'옆문 내가 잡고 있어! 빨리!']);
     S.allowWalkAhead=true;
     yield* focus(74.4,15.44,-.05);
-    yield* reach('ladder','사다리 위로 올라가기',
-      ['5호차 끝 옆문으로 나가.','물빛 고리를 따라 사다리로 가.'],{r:1.74,reason:'리안이 옆문을 잡고 기다린다',place:'비상 사다리',arrival:'사다리 붙잡기',atHint:'사다리 바로 앞이야. 발판을 잡고 올라가.'});
-    S.pipe?.dispose();S.pipe=null;
+    yield* cross('ladder','사다리 위로 올라가기',{
+      '5호차':['5호차 끝 옆문으로 나가.','리안이가 오른쪽 옆문을 잡고 있어. 거기까지 달려!'],
+      outside:['물빛 고리를 따라 비상 사다리로 가.','열차 바깥, 사다리 맨 아래 발판까지 붙어!']
+    },{r:1.74,reason:'도윤과 민서가 뒤따라온다',place:'비상 사다리',arrival:'사다리 붙잡기',atHint:'사다리 바로 앞이야. 발판을 잡고 올라가.'});
+    S.safePoint=null;S.pipe?.dispose();S.pipe=null;
   }
   function* last(){
     if(S.resumeHatch){
@@ -477,7 +524,7 @@ export function fourScript(t){
       put(13,x-.46,z-1.42,null,Math.PI/2);
       put(1,x+.46,z-1.42,null,Math.PI/2);
       for(const i of cast.slice(1))sim.ents[i].mood='fear';
-      flood(S.resumeHatch.level,1,S.resumeHatch.left,'비상 사다리가 잠기기까지');
+      flood(S.resumeHatch.level,1,S.resumeHatch.left,'비상 사다리가 잠기기까지',S.resumeHatch.prior);
     }else yield* bringBack();
     yield* climb();
     stop();S.lock=true;S.flood=null;

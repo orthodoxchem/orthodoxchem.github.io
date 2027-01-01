@@ -81,16 +81,49 @@ export function createStory(env) {
     while (t<duration) { yield; t+=S.dt; }
   }
   function hints(...tips) { S.tips = tips; hud.hintN = 0; hud.hintMax = tips.length; }
+  function clearHint() {
+    if(!S.hintFor)return;
+    S.hintFor=null; U('hint',0,0,'');
+  }
+  function lowered(g){return g.low && (me.stance==='sit'||me.stance==='crawl');}
   function hint() {
     if (!S.tips?.length || hud.talk) return;
     const g=S.goal;
-    if(short&&g?.atHint&&nearGoal(g)){
-      U('hint',1,1,g.atHint);snd('ui');
-      if(!g.askedHere){g.askedHere=true;F.hints++;}
-      return;
-    }
     const n = Math.min(hud.hintN,S.tips.length-1);
-    U('hint',n+1,S.tips.length,S.tips[n]); snd('ui');
+    let tip=S.tips[n];
+    if(short){
+      if(!g)return; // 장면 전환 중에는 방금 끝낸 행동의 힌트를 다시 띄우지 않는다.
+      const here=nearGoal(g),beat=g.rhythm;
+      // 힌트는 물어본 순간의 동작에만 유효하다. 박자와 자세는 같은 목표 안에서도 바뀐다.
+      S.hintFor={g,here,tips:S.tips,low:lowered(g),count:beat?.count,rest:beat?.rest};
+      let local=here&&g.atHint;
+      if(beat){
+        if(!here){
+          const where=g.ent?'카트 옆 도윤이한테 돌아가.':'짐 옆 노란 난간에 가까이 가.';
+          tip=where+(beat.count===2?' 마지막 한 번만 남았어.':beat.count===1?' 첫 번째는 쳤어. 이어서 두드려.':'');
+        }else if(beat.count===1){
+          local='한 번 더 두드려. 그다음 한 박자 쉬고 마지막 한 번이야.';
+        }else if(beat.count===2){
+          local=beat.rest?'두 번 쳤어. ‘마지막’이 뜨면 한 번만 더 두드려.':beat.source+'에 마지막 한 번만 더 두드려.';
+        }
+      }else if(g.act==='pal'){
+        if(!here)local='5호차 유리문 앞으로 돌아가. 문 오른쪽에 물이 새는 관이 있어.';
+        else if(n>0&&api?.touch)tip='지원 버튼을 눌러 리안에게 물을 얼려 달라고 해.';
+      }else if(!here&&S.id==='door'&&S.freeze&&g.act==='interact'){
+        local='리안이 물을 얼린 자리로 돌아가. 거기서 5호차 유리문에 손이 닿아.';
+      }else if(g.low){
+        if(!here)local='짐에 조금 더 가까이 붙어. 멀어지면 다시 떨어져.';
+        else if(n>0)tip=lowered(g)?'그 자세로 노란 고리를 풀어.':'먼저 몸을 낮춰. 앉거나 엎드려야 노란 고리에 손이 닿아.';
+      }
+      // 거리 안내를 요청해도 도착 후에 볼 단계별 힌트가 소모되지 않는다.
+      if(local){
+        U('hint',1,1,local);snd('ui');
+        const flag=here?'askedHere':'askedAway';
+        if(!g[flag]){g[flag]=true;F.hints++;}
+        return;
+      }
+    }
+    U('hint',n+1,S.tips.length,tip); snd('ui');
     if(hud.hintN < S.tips.length) { hud.hintN++; F.hints++; }
   }
   function mission(text,steps,tips) {
@@ -307,6 +340,7 @@ export function createStory(env) {
     }
   }
   function reset(s,stageOnly=false) {
+    clearHint();
     cleanup(); sim=s; me=sim.me; pal=sim.ents[1];
     const save=flow.save, from=resolve(requested || save?.name);
     if(!stageOnly) { requested=null; flow.save=null; }
@@ -373,12 +407,15 @@ export function createStory(env) {
       const at=S.id,failures=(F.failedAt===at?F.failures||0:0)+1;
       const resumeCart=S.cartReady?{strap:F.strap}:null;
       const resumeHatch=S.dial?.kind==='hatch'?S.resumeHatch||S.hatchStart:null;
+      const safePoint=S.safePoint;
       flow.retry(); F.failures=failures;F.failedAt=at; S.retrying=true;S.resumeCart=resumeCart;
-      S.resumeHatch=resumeHatch;
-      U('toast','물이 길을 덮었다',(resumeHatch?'사다리 맨 위':resumeCart?'카트 앞':'직전 지점')+'에서 다시 시작해. 여유 시간 '+Math.min(failures*10,30)+'초.',3);
-      return;
+      S.resumeHatch=resumeHatch;S.safePoint=safePoint;
+      const where=resumeHatch?'사다리 맨 위':resumeCart?'카트 앞':safePoint?.kind==='lift'?'민서 앞':safePoint?'도윤을 구한 자리':'직전 지점';
+      const bonus=failures-(resumeHatch?.prior??safePoint?.prior??0);
+      U('toast','물이 길을 덮었다',where+'에서 다시 시작해.'+(bonus<=3?' 10초를 더 벌었어.':''),3);
+      // reset 직후 dt는 0이다. 카메라가 장 시작 좌표를 그리기 전에 아래에서 구조 지점까지 복원한다.
     }
-    if(short&&S.flood?.lost){hud.hot=null;art.hideRoute();return;}
+    if(short&&S.flood?.lost){clearHint();hud.hot=null;art.hideRoute();return;}
     if(seq?.next().done) seq=null;
     if(!live) return;
     const g=S.goal;
@@ -389,6 +426,9 @@ export function createStory(env) {
         near,guided:g.act!=='dial',key:g.act==='pal'?'R':g.act==='float'&&!sim.floating(me)?'Space':'E',
         label:near?g.arrival||g.label:(visible.turn||'')+g.label+' · '+Math.ceil(d*.75)+'m',id:g.id};
     } else { hud.hot=null; art.hideRoute(); }
+    const asked=S.hintFor;
+    if(asked&&(!g||asked.g!==g||asked.tips!==S.tips||asked.here!==hud.hot?.near||asked.low!==lowered(g)
+      ||asked.count!==g.rhythm?.count||asked.rest!==g.rhythm?.rest))clearHint();
     if(!short)greeting(dt);
     art.update(dt);
     S.pipe?.update(dt,S.freeze||0);

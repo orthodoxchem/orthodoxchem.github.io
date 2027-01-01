@@ -36,7 +36,7 @@ export function makeMovement({root,engine,inp,keys,view,ui,guide,calm}){
   function use(id){
     if(!available||id==='bag'&&buttons.bag.hidden)return;
     if(id==='menu'){expand(menu.hidden);return;}
-    if(id==='view')flip();
+    if(id==='view'&&!quick.hidden)flip();
     if(id==='sit'||id==='crawl'){guide.cancel();stance=stance===id?'stand':id;running=false;}
     if(id==='jump'){guide.cancel();stance='stand';inp.jump=true;}
     if(id==='wave'||id==='point'){inp.gesture=id;}
@@ -64,8 +64,9 @@ export function makeMovement({root,engine,inp,keys,view,ui,guide,calm}){
     inp.stance=stance;
     inp.sprint=enabled&&stance==='stand'&&!!(running||keys.ShiftLeft||keys.ShiftRight);
   }
-  function ready(on,battle){
+  function ready(on,battle,closeWork=false){
     available=!!on;
+    quick.hidden=buttons.view.hidden=closeWork;
     box.hidden=!available;
     if(!on){if(!menu.hidden)expand(false);closeBag();return;}
     buttons.bag.hidden=battle;

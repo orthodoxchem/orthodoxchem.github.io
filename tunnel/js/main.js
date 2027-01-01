@@ -265,7 +265,9 @@ function frame(now) {
   flood.update(mode==='story'&&state==='play'?tale.S:null,playing?dt:0);
   const free=state==='play'&&me.alive&&!story.lock&&!story.choice&&!ending3d&&!ride&&!(mode==='story'&&tale.S.dial);
   const canMove=playing&&free&&!(ctx.glassesOffer&&tale.S.four);
-  moves.ready(canMove,mode==='battle');
+  // 이동 시 선택한 시점은 유지한다. 손 앞의 물체를 조작할 때만 어깨에 가리지 않게 한다.
+  const closeWork=!!(mode==='story'&&free&&tale.S.four&&tale.goal&&(tale.S.framed||tale.goal.rhythm||ctx.glassesOffer)&&tale.nearGoal(tale.goal));
+  moves.ready(canMove,mode==='battle',closeWork);
   minimap?.update(ctx,canMove,mode==='story'?tale.goal:null);
   canvas.classList.toggle('lost-focus',!!(playing&&mode==='story'&&tale.S.blur&&!calm.matches));
   if(ride){
@@ -291,7 +293,7 @@ function frame(now) {
   cam.rotation.set(view.pitch + kick + r(), -view.yaw - Math.PI / 2, Math.cos(me.walk * 1.15) * .004 * clamp(sp / 3, 0, 1) + fall * 1.1); cam.updateMatrixWorld();
   ctx.transport=!!(state==='play'&&mode==='story'&&tale.S.transport);
   ctx.seatWeight=ctx.transport?clamp(-2*tale.S.eye,0,1):0;
-  moves.camera(dt,ctx,cam,free||ctx.transport);
+  moves.camera(dt,ctx,cam,free&&!closeWork||ctx.transport);
   if (ending3d) safe(ending, 'update', dt, ctx); else { safe(world, 'update', dt, ctx); safe(chars, 'update', dt, ctx); safe(fx, 'update', dt, ctx); }
   safe(audio, 'update', dt, ctx); safe(ui, 'update', dt, ctx);
   if (!SKIP || frames < 4 || frames % SKIP === 0) engine.render(dt);   // SKIP: 시험용 (?skip=12 → 열두 프레임에 한 번만 그린다)

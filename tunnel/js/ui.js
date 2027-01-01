@@ -177,9 +177,10 @@ function createActionCue(root){
       else{tone='ready';action=touch?'사용':'E';}
     }else if(kind==='lift'){
       const {remaining,duration,helped}=state.lift;
-      const time=Math.max(0,remaining),ratio=Math.round(clamp(time/Math.max(.01,duration),0,1)*200);
+      const wet=state.flood?.running&&state.flood.remaining<remaining;
+      const time=Math.max(0,wet?state.flood.remaining:remaining),ratio=Math.round(clamp(time/Math.max(.01,duration),0,1)*200);
       if(previousRatio!==ratio){fill.style.transform='scaleX('+(ratio/200)+')';previousRatio=ratio;}
-      message=!near?'짐 가까이 붙어!':helped?'리안이 받치는 중':'짐을 버티는 중';
+      message=wet?'침수까지':!near?'짐 가까이 붙어!':helped?'리안이 받치는 중':'짐을 버티는 중';
       value=(Math.ceil(time*10)/10).toFixed(1)+'초';
       if(time<=2||!near)tone='urgent';
     }else{
@@ -393,6 +394,7 @@ export async function createUI(root, api) {
     if (text == null || text === '') { closeLine(); return; }
     opts = opts || {}; text = String(text); who = who == null || who === '' ? null : String(who);
     if (ln.open && ln.who === who && ln.text === text) return;
+    if (hintEl && opts.wait !== false) hint(0, 0, '');
     ln.open = true; ln.who = who; ln.text = text; ln.wait = opts.wait !== false; ln.bark = opts.wait === false; ln.n = 0; ln.acc = 0; ln.hold = 0; ln.done = false; ui.lineDone = false;
     const kind = who == null ? 'narr' : SPEAKER[who] || 'other';
     dlg.className = 'dlg k-' + kind + (ln.bark ? ' bark' : '') + (ln.wait ? ' wait' : '');
