@@ -1,5 +1,6 @@
 // 로그인 창: 첫 화면 위에 뜬다. 로그인, 가입(학생·학부모), 확인을 기다리는 안내가 모두 이 창 안에서 바뀐다.
 import {api, h} from '/static/studio/lib.js';
+import {ahead} from './cloud.js';
 import {connect, enter, next} from './session.js';
 
 const TRACKS = {transfer: ['편입', '목표 대학', '예) 한의대, 약대'], school: ['내신', '학교', '예) 화성고 1학년'], csat: ['수능', '학교', '재수생은 비워 두세요']};
@@ -51,6 +52,7 @@ export function openLogin({track = 'transfer', signup = false} = {}) {
     if (!got) return;
     if (got.state === 'waiting') return waiting(got);
     if (got.state === 'join') return whoIs(got);
+    if (got.state === 'first') return firstPin(got);
     await enter(got);
     box.classList.add('done');
     location.href = `my/${next()}`;
@@ -59,13 +61,15 @@ export function openLogin({track = 'transfer', signup = false} = {}) {
 
   /** 구글 단추. 열쇠가 없으면 자리를 만들지 않는다. */
   function byGoogle(after = got => got) {
-    if (!place.google && !place.sample) return null;
+    if (!place.google && !place.sample && !place.door) return null;
     const problem = h('p', {class: 'bad', role: 'alert', hidden: true}), now = turn + 1;
     const own = click => h('button', {type: 'button', class: 'btn google', onclick: click}, h('span', {html: G}), 'Google로 계속하기');
     const fail = message => { problem.textContent = message; problem.hidden = false; };
-    if (!place.google) return [own(() => attempt(async () => after(await post('/google', {demo: true})), problem)), problem, or()];
+    if (place.sample && !place.google) return [own(() => attempt(async () => after(await post('/google', {demo: true})), problem)), problem, or()];
     if (inApp) return [own(() => { if (/KAKAOTALK/i.test(navigator.userAgent)) location.href = `kakaotalk://web/openExternal?url=${encodeURIComponent(`${location.origin}/#login`)}`; else fail('이 앱 안에서는 구글이 로그인을 막습니다. 크롬이나 사파리에서 oxchem.co.kr 을 열어 주세요.'); }), problem, or()];
-    const host = h('div', {class: 'g-host'}), nonce = hex(crypto.getRandomValues(new Uint8Array(24)));
+    const nonce = hex(crypto.getRandomValues(new Uint8Array(24)));
+    if (!place.google) return [own(() => attempt(async () => after(await post('/google', {door: await byDoor(nonce, late => attempt(async () => after(await post('/google', {door: late, nonce})), problem)), nonce})), problem)), problem, or()];
+    const host = h('div', {class: 'g-host'});
     Promise.all([google(), crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce))]).then(([lib, sum]) => {
       if (turn !== now) return;
       lib.accounts.id.initialize({client_id: place.google, nonce: hex(sum), callback: got => attempt(async () => after(await post('/google', {credential: got.credential, nonce})), problem)});
@@ -73,15 +77,33 @@ export function openLogin({track = 'transfer', signup = false} = {}) {
     }).catch(() => { host.remove(); fail('구글에 연결하지 못했습니다. 아래에서 번호로 로그인할 수 있습니다.'); });
     return [host, problem, or()];
   }
+  /** 구글이 여는 작은 창에서 계정을 고르면, 그 창이 서명한 이메일을 돌려준다. 창이 닫히면 단추를 되돌리되, 구글이 창 사이를 끊어 닫힌 것처럼 보일 때도 있어 5분 동안은 표를 기다렸다가 late 로 잇는다. */
+  function byDoor(nonce, late) {
+    const small = open(`${place.door}?n=${nonce}`, 'ox-google', `popup,width=480,height=640,left=${Math.max(0, screenX + (outerWidth - 480) / 2)},top=${Math.max(0, screenY + (outerHeight - 640) / 2)}`);
+    if (!small) return Promise.reject(new Error('브라우저가 구글 창을 막았습니다. 팝업을 허용하고 다시 눌러 주세요.'));
+    return new Promise((resolve, reject) => {
+      let gone = false;
+      const talk = new BroadcastChannel('ox-google'), end = work => { clearInterval(look); clearTimeout(limit); removeEventListener('message', hear); talk.close(); try { small.close(); } catch { /* 이미 닫혔다 */ } work(); };
+      const take = value => { if (typeof value === 'string' && /^[\w=-]{20,2000}\.[0-9a-f]{64}$/.test(value)) end(() => gone ? box.isConnected && late(value) : resolve(value)); };
+      const hear = event => { if (/^https:\/\/([\w-]+\.)*(googleusercontent|google)\.com$/.test(event.origin)) take(event.data?.ox); };
+      addEventListener('message', hear); talk.onmessage = event => take(event.data);
+      const look = setInterval(() => { if (small.closed) { gone = true; clearInterval(look); reject(new Error('구글 창에서 계정을 고르면 이어집니다. 창이 안 보이면 다시 눌러 주세요.')); } }, 700), limit = setTimeout(() => end(() => gone || reject(new Error('시간이 지났습니다. 다시 눌러 주세요.'))), 300000);
+    });
+  }
   const or = () => h('p', {class: 'or'}, h('span', {}, '또는'));
 
   // ───────── 로그인 ─────────
   function signIn() {
     if (!place.open) return closed();
-    const id = text({maxLength: 100, required: true, autocomplete: 'username', autocapitalize: 'none', placeholder: '010-0000-0000'}), pin = secret('current-password');
-    show('로그인', [byGoogle(), form([field('휴대폰 번호나 학생번호', id), field('비밀번호', pin)], '로그인', () => post('/login', {id: id.value, pin: pin.value}), [
+    const id = text({maxLength: 100, required: true, autocomplete: 'username', autocapitalize: 'none', placeholder: place.cloud ? '010-0000-0000 또는 이메일' : '010-0000-0000'}), pin = secret('current-password');
+    show('로그인', [byGoogle(), form([field(place.cloud ? '휴대폰 번호, 학생번호, 이메일' : '휴대폰 번호나 학생번호', id), field('비밀번호', pin)], '로그인', () => post('/login', {id: id.value, pin: pin.value}), [
       h('p', {class: 'hint'}, '처음이세요? ', link('가입하기', () => whoIs())),
-      place.sample ? h('p', {class: 'hint'}, link('예시 학생으로 보기', () => { id.value = place.student.code; pin.value = place.student.pin; id.form.requestSubmit(); }), link('예시 학부모로 보기', () => { id.value = place.parent.id; pin.value = place.parent.pin; id.form.requestSubmit(); })) : h('p', {class: 'hint'}, '비밀번호를 잊었으면 선생님께 말씀해 주세요. 바로 새로 드립니다.')])]);
+      place.sample ? h('p', {class: 'hint'}, link('예시 학생으로 보기', () => { id.value = place.student.code; pin.value = place.student.pin; id.form.requestSubmit(); }), link('예시 학부모로 보기', () => { id.value = place.parent.id; pin.value = place.parent.pin; id.form.requestSubmit(); })) : h('p', {class: 'hint'}, place.cloud ? '성적분석에서 쓰던 이메일과 비밀번호 네 자리로도 그대로 들어옵니다. 비밀번호를 잊었으면 선생님께 말씀해 주세요.' : '비밀번호를 잊었으면 선생님께 말씀해 주세요. 바로 새로 드립니다.')])]);
+  }
+  /** 성적분석에 이름만 있고 비밀번호를 아직 정하지 않은 학생. */
+  function firstPin(got) {
+    const pin = secret('new-password'), again = secret('new-password'); pin.minLength = 6;
+    show('비밀번호 정하기', [h('p', {}, '처음 들어오셨네요. 앞으로 쓸 비밀번호를 정하면 지난 성적까지 바로 보입니다.'), form([h('div', {class: 'two'}, field('비밀번호', pin, '6자 이상'), field('한 번 더', again))], '정하고 들어가기', () => { if (pin.value !== again.value) throw new Error('두 번 적은 비밀번호가 다릅니다.'); return post('/first', {ticket: got.ticket, pin: pin.value}); })], signIn);
   }
   /** 새 로그인과 이어지지 않으면 말없이 성적분석으로 보낸다. 거기는 언제나 열려 있다. */
   function closed() { location.href = '/test/'; }
@@ -136,5 +158,6 @@ export function openLogin({track = 'transfer', signup = false} = {}) {
   document.body.append(box);
   box.showModal();
   busy(true);
-  connect().then(found => { place = found; busy(false); signup && place.open ? whoIs() : signIn(); });
+  connect().then(found => { place = found; busy(false); ahead(['/api/home/info']);          // 구글 서버를 미리 깨워 로그인 단추를 누를 때 기다리지 않게 한다
+    signup && place.open ? whoIs() : signIn(); });
 }

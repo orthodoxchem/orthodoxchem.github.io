@@ -70,19 +70,19 @@ export default function pages({show, frame, fill, practice, parent}) {
   // ───────── 질문 ─────────
   /** 질문 쓰기 창. 문항에서 열면 어느 문항인지 함께 보낸다. */
   function askNow({item_id = null, about = ''} = {}) {
-    const text = h('textarea', {rows: 4, maxLength: 1500, 'aria-label': '질문', placeholder: '어디까지 풀었고 어디서 막혔는지 적으면 답을 빨리 받을 수 있습니다.'});
+    const odd = about.startsWith('문항 오류'), text = h('textarea', {rows: 4, maxLength: 1500, 'aria-label': odd ? '이상한 곳' : '질문', placeholder: odd ? '어디가 이상한지 적어 주세요. 예) 정답이 두 개예요, 그림이 안 보여요' : '어디까지 풀었고 어디서 막혔는지 적으면 답을 빨리 받을 수 있습니다.'});
     let id = null;
     const photos = uploader({camera: '풀이 찍어 붙이기', gallery: '앨범에서 붙이기', hold: true, path: () => `/api/home/student/questions/${id}/photos`});
-    const send = btn('질문 보내기', async () => {
-      if (!text.value.trim() && !photos.count()) return toast('질문을 적거나 사진을 붙여 주세요.', true);
+    const send = btn(odd ? '선생님께 알리기' : '질문 보내기', async () => {
+      if (!text.value.trim() && !photos.count()) return toast(odd ? '어디가 이상한지 적어 주세요.' : '질문을 적거나 사진을 붙여 주세요.', true);
       send.disabled = true;
       id ||= (await post('/questions', {text: text.value.trim() || '사진을 봐 주세요.', item_id, about}))?.id;
       const all = id && await photos.flush();
       send.disabled = false;
       if (id && !all) { text.disabled = true; send.textContent = '남은 사진 올리기'; return toast('질문은 보냈지만 사진을 다 올리지 못했습니다.', true); }
-      if (all) { box.close(); toast('질문을 보냈습니다.'); if (location.hash === '#questions') questions(); }
+      if (all) { box.close(); toast(odd ? '선생님께 알렸습니다.' : '질문을 보냈습니다.'); if (location.hash === '#questions') questions(); }
     }, 'main');
-    const box = dialog('질문하기', [about ? h('p', {class: 'muted'}, about) : null, text, photos], [send]);
+    const box = dialog(odd ? '문항이 이상해요' : '질문하기', [about ? h('p', {class: 'muted'}, about) : null, text, photos], [send]);
     text.focus();
   }
   async function questions() {

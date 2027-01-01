@@ -4,7 +4,8 @@ export function h(tag, props = {}, ...children) {
   for (const [key, value] of Object.entries(props || {})) {
     if (value === null || value === undefined || value === false) continue;
     if (key === 'class') node.className = value;
-    else if (key === 'html') node.innerHTML = net.key ? String(value).replace(/("|')(\/api\/home\/figure\/[0-9a-f]{64})\1/g, (_, mark, path) => mark + link(path) + mark) : value;   // 서버가 검사해 만든 문항 HTML만 넣는다
+    else if (key === 'html') node.innerHTML = value;                          // 서버가 검사해 만든 문항 HTML만 넣는다
+    else if (key === 'src' && tag === 'img' && net.blob && String(value).startsWith('/api/')) paint(node, value);
     else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
     else if (key in node && !['list', 'form', 'type'].includes(key) && !key.includes('-')) node[key] = value;
     else node.setAttribute(key, value === true ? '' : value);
@@ -18,23 +19,23 @@ export function toast(message, error = false) {
   box.append(node);
   if (box.showPopover && document.querySelector('dialog[open]')) { box.popover = 'manual'; if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }          // 열려 있는 창 위로 띄운다
   setTimeout(() => node.remove(), error ? 7000 : 3200);
+  return node;
 }
 
-/** 홈페이지(oxchem.co.kr)에 올린 화면이 선생님 컴퓨터를 부를 때 쓰는 값. 이 컴퓨터가 보여 주는 화면에서는 base 와 token 이 비어 있다.
- *  base 접속 주소 · token 로그인 표 · key 그림과 파일을 읽는 열쇠 · child 학부모가 보는 자녀 · lost() 접속 주소가 바뀌었으면 새 주소로 맞추고 true · offline 이어지지 않을 때 할 말 */
-export const net = {base: '', token: '', key: '', child: null, lost: null, offline: '문제은행에 연결할 수 없습니다. 문제은행이 켜져 있는지 확인해 주세요.'};
-const more = (path, name, value) => `${path}${path.includes('?') ? '&' : '?'}${name}=${encodeURIComponent(value)}`;
-/** 그림·사진·파일의 주소. 태그나 새 창에는 로그인 표를 실을 수 없어서 읽기 열쇠를 붙인다. */
-export const link = path => net.base + (net.key ? more(path, 'k', net.key) : path);
-/** 서버를 부른다. 이어지지 않으면 접속 주소가 바뀌었는지 보고 한 번만 다시 부른다. */
+/** 학생 화면이 서버를 부르는 길. 선생님 컴퓨터가 보여 주는 화면은 비워 두고, 올린 홈페이지에서는 cloud.js 가 via 와 blob 을 채운다.
+ *  via(주소, 옵션) 구글의 홈페이지 서버에 묻기 · blob(주소) 사진과 파일 받기 · token 로그인 표 · child 학부모가 보는 자녀 · offline 이어지지 않을 때 할 말 */
+export const net = {via: null, blob: null, token: '', child: null, offline: '문제은행에 연결할 수 없습니다. 문제은행이 켜져 있는지 확인해 주세요.'};
+/** 서버의 사진을 그림 칸에 넣는다. 구글에서 받을 때는 화면에 보일 때 받는다. */
+export function paint(node, path) {
+  if (!net.blob || !path.startsWith('/api/')) { node.src = path; return; }
+  const get = () => net.blob(path).then(got => { node.src = got.url; }, () => { node.alt = '사진을 불러오지 못했습니다'; });
+  const eye = new IntersectionObserver(rows => { if (rows.some(one => one.isIntersecting)) { eye.disconnect(); get(); } }, {rootMargin: '300px'});
+  eye.observe(node);
+}
 export async function call(path, options = {}) {
-  const go = () => fetch(net.base + (net.child && path.startsWith('/api/home/student') ? more(path, 'child', net.child) : path),
-    {credentials: 'same-origin', ...options, headers: {...options.headers, ...(net.token ? {Authorization: `Bearer ${net.token}`} : {})}});
-  try { return await go(); } catch (error) {
-    if (error.name === 'AbortError') throw error;
-    if (net.lost && await net.lost()) try { return await go(); } catch { /* 새 주소도 닫혀 있다 */ }
-    throw new Error(net.offline);
-  }
+  if (net.via && path.startsWith('/api/home/')) return net.via(path, options);
+  const url = net.child && path.startsWith('/api/home/student') ? `${path}${path.includes('?') ? '&' : '?'}child=${net.child}` : path;
+  try { return await fetch(url, {credentials: 'same-origin', ...options}); } catch (error) { if (error.name === 'AbortError') throw error; throw new Error(net.offline); }
 }
 
 const listeners = {signedOut: () => {}};

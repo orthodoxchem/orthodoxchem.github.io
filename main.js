@@ -2,7 +2,7 @@
 import {cover, KINDS, SHELF} from './covers.js';
 import {openLogin} from './login.js';
 import {lineArt, slide, weekDots} from './motion.js';
-import {connect, forget, leave, store, who} from './session.js';
+import {connect, forget, leave, store, warm, who} from './session.js';
 import {drive, view} from './viewer.js';
 import {api, toast} from '/static/studio/lib.js';
 
@@ -41,16 +41,17 @@ const login = signup => openLogin({track, signup});
 goIn.onclick = $('#take').onclick = event => { if (mine) return; event.preventDefault(); login(false); };
 under.onclick = async () => { if (!mine) return login(true); await leave(); mine = null; door(); toast('로그아웃했습니다.'); };
 $('#take').href = 'my/';
-/** 선생님 화면은 선생님 컴퓨터가 직접 보여 준다. */
-$('#teacher').onclick = async event => { event.preventDefault(); const at = await connect(true); at.open ? location.href = `${at.base}/admin/` : toast('문제은행 컴퓨터가 꺼져 있습니다.', true); };
+/** 선생님 화면은 문제은행이 있는 선생님 컴퓨터가 보여 준다. */
+$('#teacher').onclick = event => { event.preventDefault(); if (matchMedia('(pointer: coarse)').matches) toast('선생님 화면은 문제은행을 켠 컴퓨터에서 열립니다.'); else location.href = location.port ? '/admin/' : 'http://localhost:8780/admin/'; };
 function asked() { if (location.hash !== '#login' && location.hash !== '#join') return; const signup = location.hash === '#join'; history.replaceState(null, '', location.pathname); mine ? location.href = 'my/' : login(signup); }
 door();
 addEventListener('hashchange', asked); asked();
 // 로그인해 있으면 표가 아직 살아 있는지 보고, 내 화면의 첫 자료를 미리 받아 둔다.
 connect().then(async at => {
   if (!at.open) { goIn.href = $('#take').href = '/test/'; goIn.onclick = $('#take').onclick = null; under.hidden = !mine; if (!mine) return; goIn.textContent = '로그인'; return; }          // 새 로그인을 열기 전에는 지금 쓰는 성적분석으로 바로 간다
-  ['my/', 'my/my.js', 'my/my.css', 'my/study.js', 'my/work.js', 'my/sheet.js', 'my/mine.js', 'photos.js', 'chart.js'].forEach(href => document.head.append(add('link', {rel: 'prefetch', href})));
+  ['my/', 'my/my.js', 'my/my.css', 'my/study.js', 'my/work.js', 'my/sheet.js', 'my/mine.js', 'my/bank.js', 'photos.js', 'chart.js'].forEach(href => document.head.append(add('link', {rel: 'prefetch', href})));
   if (!mine) return;
+  warm();
   try { store(await api('/api/home/student/me')); mine = who(); } catch (error) { if (!error.signedOut) return; forget(); mine = null; }
   door();
 });
@@ -106,19 +107,21 @@ addEventListener('scroll', later, {passive: true}); addEventListener('resize', l
 /** 시험지와 구글폼을 이 화면 위에 바로 연다. 창 안에서 열 수 없는 주소면 새 창으로 보낸다. */
 function open(one, event) { const known = drive(one.url); if (known) { event.preventDefault(); view({title: one.title, open: one.url, ...known}); } }
 async function papers() {
-  const items = (await (await fetch('tests.json', {cache: 'no-cache'})).json()).items || [];
-  if (!items.length) return;
-  const list = $('#tests-list'), pick = $('#tests-pick'), groups = [...new Set(items.map(one => one.group))];
+  let items = (await (await fetch('tests.json', {cache: 'no-cache'})).json()).items || [];
+  const list = $('#tests-list'), pick = $('#tests-pick');
   const day = text => { const [, m, d] = text.split('-').map(Number); return `${m}/${d}`; }, fresh = text => Date.now() - new Date(text) < 4 * 86400000;
   let now = '', all = false;
   const draw = () => {
-    const rows = items.filter(one => !now || one.group === now), some = all ? rows : rows.slice(0, 6);
+    if (!items.length) return;
+    $('#tests').hidden = $('#to-tests').hidden = false;
+    const groups = [...new Set(items.map(one => one.group))], rows = items.filter(one => !now || one.group === now), some = all ? rows : rows.slice(0, 6);
     list.replaceChildren(...some.map(one => add('li', {}, add('a', {href: one.url, target: '_blank', rel: 'noopener', className: fresh(one.date) ? 'new' : '', onclick: event => open(one, event)}, add('time', {dateTime: one.date}, day(one.date)), add('b', {}, one.title), add('span', {}, one.kind === 'form' ? '응시하기' : '열기')))));
     if (rows.length > some.length) list.append(add('li', {}, add('button', {type: 'button', className: 'link', onclick: () => { all = true; draw(); }}, `지난 시험지 ${rows.length - some.length}개 더 보기`)));
     if (groups.length > 1) pick.replaceChildren(...['', ...groups].map(name => { const node = add('button', {type: 'button', onclick: () => { now = name; all = false; draw(); }}, name || '모두'); node.setAttribute('aria-pressed', String(now === name)); return node; }));
   };
-  draw();
-  $('#tests').hidden = $('#to-tests').hidden = false;
-  later();
+  draw(); later();
+  // 선생님 컴퓨터가 꺼져 있어도 드라이브에 방금 올린 시험지까지 보인다
+  const at = await connect(), got = at.cloud ? await api('/api/home/tests') : null;
+  if (got?.items.length) { items = got.items; draw(); later(); }
 }
 papers().catch(() => {});                 // 목록이 없으면 자리를 숨긴 채로 둔다

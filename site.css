@@ -118,6 +118,9 @@ dialog.look .tools { display: flex; gap: 8px; }
 dialog.look .stage iframe { display: block; width: 100%; height: 100%; border: 0; }
 dialog.look .stage { overflow: auto; background: #ececec; }
 dialog.look .stage img { margin: 0 auto; max-width: 100%; }
+dialog.look .stage :is(.getting, .ready) { height: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--soft); }
+.getting i { width: 11px; height: 11px; border-radius: 50%; background: var(--red); animation: wait-dot 1.1s ease-in-out infinite alternate; }
+@keyframes wait-dot { from { transform: translateX(-9px); } to { transform: translateX(9px); } }
 
 /* 표지(covers.js): 화면에 들어올 때 선이 그려지고, 올려놓으면 움직인다 */
 .cover { display: block; position: relative; aspect-ratio: 210 / 297; overflow: hidden; background: #eee; container-type: inline-size; }

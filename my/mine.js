@@ -3,6 +3,7 @@ import {api, ask, dialog, field, h, load, run, toast} from '/static/studio/lib.j
 import {trendChart} from '../chart.js';
 import {countUp} from '../motion.js';
 import {reportSheet} from '../report.js';
+import {renew} from '../session.js';
 
 export const TRACKS = {transfer: ['편입', '일반화학 · 유기화학 · 일반생물'], school: ['내신', '학교 시험 대비 통합과학 · 화학'], csat: ['수능', '통합과학 · 화학 · 생명과학']};
 const get = path => load(() => api('/api/home/student' + path));
@@ -26,7 +27,8 @@ export default function pages({show, frame, shape, again, study, work, who}) {
     const boxes = ['current-password', 'new-password', 'new-password'].map(kind => h('input', {type: 'password', autocomplete: kind, maxLength: 20}));
     const box = dialog('비밀번호 바꾸기', [field('지금 비밀번호', boxes[0]), field('새 비밀번호 (6자 이상)', boxes[1]), field('새 비밀번호 한 번 더', boxes[2])], [btn('바꾸기', async () => {
       if (boxes[1].value !== boxes[2].value) return toast('두 번 적은 비밀번호가 다릅니다.', true);
-      if (await post('/pin', {old: boxes[0].value, new: boxes[1].value})) { box.close(); toast('비밀번호를 바꿨습니다.'); }
+      const got = await post('/pin', {old: boxes[0].value, new: boxes[1].value});
+      if (got) { renew(got.token); box.close(); toast('비밀번호를 바꿨습니다.'); }
     }, 'main')], {narrow: true});
   }
   async function mine() {

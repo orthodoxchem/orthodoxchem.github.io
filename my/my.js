@@ -2,16 +2,19 @@
 import {api, ask, h, load, net, onSignedOut, run, select, toast} from '/static/studio/lib.js';
 import {tiles, uploader} from '../photos.js';
 import {countUp, lineArt, slide} from '../motion.js';
+import {ahead} from '../cloud.js';
 import {connect, first, forget, leave, remember, store, who} from '../session.js';
+import bankPages from './bank.js';
 import minePages, {TRACKS} from './mine.js';
 import {analysis} from './sheet.js';
 import studyPages from './study.js';
 import workPages from './work.js';
+import {canShowPdf} from '../viewer.js';
 
 const $ = query => document.querySelector(query), app = $('#app'), nav = $('#nav'), side = $('#side'), dock = $('#dock'), all = $('#all');
 const day = text => { const [, m, d] = text.split('-').map(Number); return `${m}월 ${d}일`; };
 const trim = value => String(Math.round(value * 10) / 10);
-let me = null, read = 0, timer = 0, keys = null;             // read: 내 자료를 읽은 때. 그림을 읽는 열쇠가 여섯 시간짜리라 그 전에 다시 읽는다.
+let me = null, read = 0, timer = 0, keys = null;             // read: 내 자료를 읽은 때
 
 const fill = (node, ...children) => node.replaceChildren(...children.flat(9).filter(Boolean));
 function show(...nodes) { clearInterval(timer); keys = null; fill(app, ...nodes); app.classList.remove('fresh'); void app.offsetWidth; app.classList.add('fresh'); scrollTo({top: 0, behavior: 'instant'}); }
@@ -24,7 +27,7 @@ function frame(signed, news = {}, plain = false) {
   tell(news);
   menu(false);
   if (me) $('#me').replaceChildren(...(me.role === 'parent' ? parentName() : studentName()));
-  const here = location.hash.split('/')[0] || '#home', now = {'#notebook': '#wrong', '#result': '#scores', '#growth': '#scores', '#drill': '#weak'}[here] || here;
+  const here = location.hash.split('/')[0] || '#home', now = {'#notebook': '#wrong', '#result': '#scores', '#growth': '#scores', '#drill': '#weak', '#done': '#bank'}[here] || here;
   for (const box of [nav, dock]) box.querySelectorAll('a').forEach(link => link.toggleAttribute('aria-current', link.getAttribute('href') === now && (link.dataset.for || me?.role) === me?.role));
   slide(nav, nav.querySelector('[aria-current]'), true); slide(dock, dock.querySelector('[aria-current]') || all);
 }
@@ -84,14 +87,16 @@ const rightNumbers = text => [...String(text || '')].map(c => '①②③④⑤�
 async function home() {
   const [mine, extra] = await Promise.all([fresh(), work.extra()]);
   if (!mine || !extra) return;
-  const [shelf, growth] = await study.newest();
-  if (!shelf || !growth) return;
+  const [[shelf, growth], tests] = await Promise.all([study.newest(), net.via ? load(() => api('/api/home/student/tests')) : {items: []}]);
+  if (!shelf || !growth || !tests) return;
   frame(true, extra.news);
   const now = me.waiting.filter(one => !one.early), old = me.waiting.filter(one => one.early), last = growth.exams.find(one => one.rate !== null), before = growth.trend.slice(-8);
   const card = exam => work.line('테스트', exam.title, `${exam.count}문항${exam.minutes ? ` · ${exam.minutes}분` : ''}`, h('a', {class: exam.early ? 'btn' : 'btn main', href: `#exam/${exam.id}`}, localStorage.getItem(saveKey(exam.id)) ? '이어서 풀기' : '시험 시작'));
   const rows = [...now.map(card), ...work.todo(extra), ...work.makeups(extra), work.today(extra)];
   if (extra.answered) rows.push(work.line('질문', `선생님이 질문 ${extra.answered}개에 답했습니다`, null, h('a', {class: 'btn', href: '#questions'}, '답 보기')));
   if (extra.news.videos) rows.push(work.line('영상', extra.news.videos > 1 ? `새 강의 영상 ${extra.news.videos}개` : '새 강의 영상', null, h('a', {class: 'btn', href: '#videos'}, '보기')));
+  const making = tests.items.filter(one => !one.done);
+  if (making.length) rows.push(bank.unfinished(making[0]));
   if (me.wrong.left) rows.push(work.line('오답', `다시 풀 문항 ${me.wrong.left}개`, `지금까지 ${me.wrong.done}개를 정복했습니다.`, h('a', {class: 'btn', href: '#wrong'}, '다시 풀기')));
   show(h('div', {class: 'title top-line'}, h('h1', {}, '오늘'), h('p', {class: 'muted'}, new Date().toLocaleDateString('ko-KR', {month: 'long', day: 'numeric', weekday: 'long'}))),
     h('section', {class: 'lines first'}, rows),
@@ -101,6 +106,7 @@ async function home() {
     extra.notices.length ? h('section', {}, h('div', {class: 'title'}, h('h2', {}, '공지'), h('a', {class: 'link', href: '#notices'}, '모두 보기')), extra.notices.slice(0, 2).map(study.notice)) : null,
     shelf.items.length ? h('section', {}, h('div', {class: 'title'}, h('h2', {}, '새 자료'), h('a', {class: 'link', href: '#files'}, '자료실')), h('div', {class: 'files small'}, shelf.items.slice(0, 5).map(one => study.book(one, true)))) : null,
     work.absence(extra));
+  setTimeout(() => ahead(['bank', 'weak', 'stars', 'notes', 'class', 'homework', 'videos'].map(one => `/api/home/student/${one}`)), 900);          // 다음에 누를 메뉴가 바로 열리게
 }
 /** 최근 점수의 흐름만 보이는 작은 선. 마지막 점이 지금이다. */
 function spark(rows) {
@@ -111,9 +117,11 @@ function spark(rows) {
 
 // ───────── 시험 보기 ─────────
 const saveKey = id => `ox-exam-${me?.student.code}-${id}`;
-async function exam(id) {
-  const data = await load(() => api(`/api/home/student/exams/${id}`));
-  if (!data) { location.hash = '#home'; return; }
+/** own 이면 문제은행에서 내가 만든 테스트. */
+async function exam(id, own = false) {
+  const root = `/api/home/student/${own ? 'tests' : 'exams'}/${id}`, data = await load(() => api(root));
+  if (!data) { location.hash = own ? '#bank' : '#home'; return; }
+  if (data.score !== undefined) { location.replace(`#done/${id}`); return; }          // 이미 낸 테스트
   let state;
   try { state = JSON.parse(localStorage.getItem(saveKey(id))); } catch { state = null; }
   state ||= {answers: {}, flags: [], started: Date.now(), now: 0, view: 'one'};
@@ -144,11 +152,12 @@ async function exam(id) {
     if (!forced && !await ask('답안을 낼까요?', blank > 0 ? `아직 답하지 않은 문항이 ${blank}개 있습니다. 내고 나면 고칠 수 없습니다.` : '내고 나면 고칠 수 없습니다. 바로 채점합니다.', '내기')) return;
     sending = true;
     app.classList.add('sending');                           // 느린 인터넷에서도 두 번 누르지 않게 한다
-    toast('답안을 내는 중입니다.');
-    const done = await run(() => api(`/api/home/student/exams/${id}`, {body: {answers: state.answers}}));
+    const note = toast('답안을 내는 중입니다.');
+    const done = await run(() => api(root, {body: {answers: state.answers, seconds: Math.round((Date.now() - state.started) / 1000)}}));
     sending = false;
+    note.remove();
     app.classList.remove('sending');
-    if (done) { clearInterval(timer); localStorage.removeItem(saveKey(id)); me = null; location.hash = `#result/${id}`; }
+    if (done) { clearInterval(timer); localStorage.removeItem(saveKey(id)); me = null; location.hash = `#${own ? 'done' : 'result'}/${id}`; }
   };
   const drawPad = () => {
     count.textContent = `${answered()} / ${need}`;
@@ -167,7 +176,7 @@ async function exam(id) {
     }
     const q = data.questions[state.now], flagged = state.flags.includes(q.no);
     fill(body, 
-      h('div', {class: 'qhead'}, h('span', {class: 'no'}, String(q.no)), h('button', {type: 'button', class: 'btn small quiet', 'aria-pressed': String(flagged),
+      h('div', {class: 'qhead'}, h('span', {class: 'no'}, String(q.no)), q.kind ? h('span', {class: 'muted'}, q.kind) : null, h('button', {type: 'button', class: 'btn small quiet', 'aria-pressed': String(flagged),
         onclick: () => { state.flags = flagged ? state.flags.filter(n => n !== q.no) : [...state.flags, q.no]; save(); draw(); }}, flagged ? '표시 지우기' : '나중에 볼 문항')),
       paper(q, state.answers[q.no], value => put(q.no, value)), box(q, (value, quiet) => put(q.no, value, quiet)),
       h('div', {class: 'steps'}, h('button', {type: 'button', class: 'btn quiet', disabled: state.now === 0, onclick: () => go(state.now - 1)}, '이전'),
@@ -177,7 +186,9 @@ async function exam(id) {
   frame(true, {}, true);
   const sheet = h('div');
   // 드라이브 시험지는 한 번만 띄운다. 답을 누를 때마다 다시 불러오지 않는다.
-  if (data.file) fill(body, h('div', {class: 'filed'}, h('div', {class: 'viewer'}, h('iframe', {src: `https://drive.google.com/file/d/${encodeURIComponent(data.file)}/preview`, title: '시험지', allow: 'fullscreen'}),
+  const shown = `https://drive.google.com/file/d/${encodeURIComponent(data.file)}/preview`, page = h('iframe', {title: '시험지', allow: 'fullscreen'});
+  if (data.file && net.blob && canShowPdf()) net.blob(`/api/home/student/files/drive/${data.file}`).then(got => { page.src = got.url; }, () => { page.src = shown; }); else if (data.file) page.src = shown;
+  if (data.file) fill(body, h('div', {class: 'filed'}, h('div', {class: 'viewer'}, page,
     h('a', {class: 'link', href: `https://drive.google.com/file/d/${encodeURIComponent(data.file)}/view`, target: '_blank', rel: 'noopener'}, '시험지를 새 창으로 열기')), sheet));
   const swap = h('button', {type: 'button', class: 'link', onclick: () => { state.view = state.view === 'one' ? 'sheet' : 'one'; swap.textContent = state.view === 'one' ? '답안만 적기' : '문제 보며 풀기'; save(); draw(); }},
     state.view === 'one' ? '답안만 적기' : '문제 보며 풀기');
@@ -210,7 +221,17 @@ async function result(id, spot) {
   if (!data || !noted) { location.hash = '#scores'; return; }
   const notes = Object.fromEntries(noted.items.map(one => [one.item_id, one]));
   frame(true);
-  const page = analysis(data, {student, spot, review, verdict, why: q => work.why(q.item_id, notes[q.item_id] ||= {}), askNow: work.askNow});
+  const page = analysis(data, {student, spot, review, verdict, why: q => work.why(q.item_id, notes[q.item_id] ||= {}), askNow: work.askNow, gaps: bank.missing(data, 'results', student), study: net.via && !data.locked ? q => bank.study(`/results/${id}/study/${q.no}`) : null});
+  show(page.node); page.go();
+}
+/** 내가 만든 테스트의 결과. 성적분석표와 같은 모양이고 반과 견주는 칸만 없다. */
+async function done(id, spot) {
+  const data = await load(() => api(`/api/home/student/tests/${id}`));
+  if (!data) { location.hash = '#bank'; return; }
+  if (data.score === undefined) { location.replace(`#test/${id}`); return; }
+  frame(true);
+  const right = data.score, sheet = {name: me.student.name, academy: '', group: data.seconds ? `${Math.max(1, Math.round(data.seconds / 60))}분 걸림` : '', rates: {}, remark: '', right, count: data.total, average: null, place: null, trend: [], first: [], checks: []};
+  const page = analysis({...data, sheet}, {student: true, spot, review, verdict, why: q => work.why(q.item_id), askNow: work.askNow, gaps: bank.missing(data, 'tests', true), study: q => bank.study(`/tests/${id}/study/${q.no}`)});
   show(page.node); page.go();
 }
 const kind = q => q.type || (q.options ? 'mc' : 'text');
@@ -247,56 +268,73 @@ async function wrongs() {
 }
 const streak = (count, done, need = 2) => h('span', {class: done ? 'streak done' : 'streak', role: 'img', 'aria-label': done ? '정복' : `이어서 ${count}번 맞힘`}, Array.from({length: need}, (_, i) => h('i', {class: done || i < count ? 'on' : ''})));
 
-async function practice(queue, place = 0) {
-  if (place >= queue.length) { toast('담은 문항을 다 풀었습니다.'); return route(); }
+/** 문항을 차례로 풀고 바로 채점한다. set: 한 벌의 이름과, 다 풀었을 때 더 낼 방법 {title, more} */
+async function practice(queue, place = 0, set = {}) {
+  set.marks ||= new Map();
+  if (place >= queue.length) return set.marks.size ? finished(set) : route();
   const q = await load(() => api(`/api/home/student/practice/${queue[place]}`));
-  if (!q) return practice(queue, place + 1);
+  if (!q) return practice(queue.filter((_, i) => i !== place), place, set);
+  if (queue[place + 1]) ahead([`/api/home/student/practice/${queue[place + 1]}`]);
   let value = null;
-  const body = h('div', {class: 'practice'});
+  const body = h('div', {class: 'practice'}), name = q.range?.name || q.topic || q.unit;
+  const stop = () => set.marks.size > 1 ? finished(set) : route();
   const draw = () => {
-    fill(body, h('div', {class: 'qhead'}, h('span', {class: 'no'}, `${place + 1}`, h('small', {class: 'muted', style: 'font-size:18px;letter-spacing:0;font-weight:500'}, ` / ${queue.length}`)), h('span', {class: 'muted'}, q.topic || q.unit)),
+    fill(body, h('div', {class: 'qhead'}, h('span', {class: 'no'}, `${place + 1}`, h('small', {class: 'muted', style: 'font-size:18px;letter-spacing:0;font-weight:500'}, ` / ${queue.length}`)), h('span', {class: 'muted'}, [name, q.kind, q.level === '난이도 없음' ? '' : q.level].filter(Boolean).join(' · '), net.via ? bank.star(q) : null)),
       paper(q, value, next => { value = next; draw(); }), answerBox(q, value, (next, quiet) => { value = next; if (quiet) check.disabled = value === null; else draw(); }),
-      h('div', {class: 'steps'}, h('button', {type: 'button', class: 'btn quiet', onclick: route}, '그만하기'), check));
+      h('div', {class: 'steps'}, h('button', {type: 'button', class: 'btn quiet', onclick: stop}, '그만하기'), check));
     check.disabled = value === null;
   };
   const check = h('button', {type: 'button', class: 'btn main', onclick: async () => {
-    check.disabled = true;
+    check.disabled = true; check.classList.add('busy');
     const got = await run(() => api(`/api/home/student/practice/${q.item_id}`, {body: {answer: value}}));
+    check.classList.remove('busy');
     if (!got) { check.disabled = false; return; }
-    keys = null;
+    keys = null; set.marks.set(q.item_id, {correct: got.correct, name});
     const more = h('button', {type: 'button', class: 'btn', onclick: async () => {
       more.disabled = true;
       const found = await run(() => api(`/api/home/student/practice/${q.item_id}/similar`, {body: {}}));
-      if (found?.items.length) { queue.splice(place + 1, 0, ...found.items.map(one => one.item_id)); practice(queue, place + 1); }
+      if (found?.items.length) { queue.splice(place + 1, 0, ...found.items.map(one => one.item_id ?? one)); practice(queue, place + 1, set); }
       else if (found) toast('더 낼 비슷한 문항이 없습니다.');
-    }}, '비슷한 문항 풀기');
-    fill(body, h('div', {class: 'qhead'}, h('span', {class: got.correct ? 'no' : 'no bad'}, got.correct ? '맞음' : '틀림'), streak(got.streak, got.done, got.need)),
-      got.done ? h('p', {style: 'font-weight:700'}, '이 문항을 정복했습니다.') : got.correct ? h('p', {}, '한 번 더 이어서 맞히면 정복입니다.') : null,
+    }}, '비슷한 문항'), ask = about => h('button', {type: 'button', class: 'link', onclick: () => work.askNow({item_id: q.item_id, about})}, about.startsWith('문항 오류') ? '문항이 이상해요' : '이 문항 질문하기');
+    fill(body, h('div', {class: 'qhead'}, h('span', {class: got.correct ? 'no' : 'no bad'}, got.correct ? '맞음' : '틀림'), got.correct && !got.streak ? null : streak(got.streak, got.done, got.need)),
+      got.done ? h('p', {style: 'font-weight:700'}, '이 문항을 정복했습니다.') : got.correct && got.streak ? h('p', {}, '한 번 더 이어서 맞히면 정복입니다.') : null,
       review({...q, ...got, type: q.type}, value), verdict({...got, given: value}), got.explanation ? h('div', {class: 'explain scroll', html: got.explanation}) : null,
-      got.correct ? null : work.why(q.item_id, bag.find(one => one.item_id === q.item_id)), h('p', {class: 'askline'}, h('button', {type: 'button', class: 'link', onclick: () => work.askNow({item_id: q.item_id, about: q.topic || q.unit})}, '이 문항 질문하기')),
-      h('div', {class: 'steps'}, h('button', {type: 'button', class: 'btn quiet', onclick: route}, '그만하기'), more,
-        h('button', {type: 'button', class: 'btn main', onclick: () => practice(queue, place + 1)}, place + 1 < queue.length ? '다음 문항' : '끝내기')));
+      got.correct ? null : work.why(q.item_id, bag.find(one => one.item_id === q.item_id)), h('p', {class: 'askline'}, net.via ? h('button', {type: 'button', class: 'link', onclick: () => bank.study(`/practice/${q.item_id}/study`)}, '개념 보기') : null, ask(name), net.via ? ask(`문항 오류 · ${name}`) : null),
+      h('div', {class: 'steps'}, h('button', {type: 'button', class: 'btn quiet', onclick: stop}, '그만하기'), more,
+        h('button', {type: 'button', class: 'btn main', onclick: () => practice(queue, place + 1, set)}, place + 1 < queue.length ? '다음 문항' : '끝내기')));
     scrollTo({top: 0, behavior: 'instant'});
   }}, '채점하기');
   show(body); draw();
   keys = event => {
-    if (event.target.matches('input, textarea') || event.ctrlKey || event.metaKey) return;
+    if (event.target.matches('input, textarea') || event.ctrlKey || event.metaKey || document.querySelector('dialog[open]')) return;
     if (q.type === 'mc' && Number(event.key) >= 1 && Number(event.key) <= (q.options || 5)) { value = Number(event.key); draw(); }
   };
+}
+/** 한 벌을 다 풀었을 때: 몇 개 맞았고 무엇을 더 볼지. */
+function finished(set) {
+  const marks = [...set.marks], right = marks.filter(([, one]) => one.correct).length, missed = marks.filter(([, one]) => !one.correct).map(([id]) => id), names = [...new Set(marks.filter(([, one]) => !one.correct).map(([, one]) => one.name))];
+  me = null;
+  show(h('div', {class: 'practice finished'}, set.title ? h('p', {class: 'muted'}, set.title) : null, h('h1', {}, `${marks.length}문항 가운데 ${right}문항 맞힘`),
+    h('p', {class: 'tally', role: 'img', 'aria-label': `맞음 ${right}, 틀림 ${missed.length}`}, marks.map(([, one], i) => h('i', {class: one.correct ? 'on' : 'off', style: `--d:${i * 60}ms`}))),
+    names.length ? h('p', {class: 'lead'}, `더 볼 곳: ${names.slice(0, 4).join(', ')}`) : h('p', {class: 'lead'}, '모두 맞혔습니다. 이 범위는 됐습니다.'),
+    h('div', {class: 'ways'}, missed.length ? h('button', {type: 'button', class: 'btn main', onclick: () => practice(missed, 0, {title: '틀린 문항 다시'})}, `틀린 ${missed.length}문항 다시 풀기`) : null,
+      set.more ? h('button', {type: 'button', class: missed.length ? 'btn' : 'btn main', onclick: async () => { const got = await set.more(); if (got) practice(got.items, 0, {title: set.title, more: set.more}); }}, '새 문항 더 풀기') : null, h('button', {type: 'button', class: 'btn quiet', onclick: route}, '끝내기'))));
 }
 
 // ───────── 주소 ─────────
 const work = workPages({show, frame, fill, practice, parent: () => me?.role === 'parent'});
 const study = studyPages({show, frame, fill, practice, parent: () => me?.role === 'parent'});
+const bank = bankPages({show, frame, fill, practice});
 const mine = minePages({show, frame, shape: name => art?.to(name), again: () => { me = null; location.hash.length > 1 && location.hash !== '#mine' ? location.hash = '' : route(); }, study, work, who: () => me});
 const SHARED = {scores: study.scores, growth: study.scores, notices: study.notices, files: study.files, homework: id => id ? work.homework(id) : work.homeworks(), result, mine: mine.mine};
-const PAGES = {student: {...SHARED, home, class: study.classroom, weak: study.weak, drill: study.weak, videos: study.videos, questions: work.questions, notebook: work.notebook, exam, wrong: wrongs},
+const weak = () => net.via ? bank.weak() : study.weak();
+const PAGES = {student: {...SHARED, home, class: study.classroom, bank: () => net.via ? bank.bank() : home(), test: id => exam(id, true), done, weak, drill: weak, videos: study.videos, questions: work.questions, notebook: work.notebook, exam: id => exam(id), wrong: wrongs},
   parent: {...SHARED, home: mine.glance, report: mine.report}};
 
-/** 내 자료를 다시 읽는다: 이름과 반, 볼 시험, 그림을 읽는 열쇠. */
+/** 내 자료를 다시 읽는다: 이름과 반, 볼 시험. */
 async function fresh() { const got = await load(() => api('/api/home/student/me')); return got && take(store(got)); }
 function take(got) {
-  me = got; read = Date.now(); net.key = got.key || ''; net.child = got.child || null;
+  me = got; read = Date.now(); net.child = got.child || null;
   document.body.dataset.role = got.role;
   return got;
 }
@@ -313,9 +351,10 @@ async function route() {
 function closed() { location.replace('/test/'); }
 /** 로그인하지 않았으면 첫 화면의 로그인 창으로 보내고, 로그인하면 보려던 화면으로 돌아온다. */
 function toLogin() { remember(location.hash); location.replace('../#login'); }
-async function start(event) {
+async function start() {
   if (!who()) return toLogin();
-  const at = await connect(Boolean(event));
+  const at = await connect();
+  document.body.classList.toggle('cloud', Boolean(net.via));
   at.open ? route() : closed();
 }
 onSignedOut(() => { forget(); toLogin(); });

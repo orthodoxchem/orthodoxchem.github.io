@@ -1,8 +1,8 @@
 // 사진 올리기·보기. 학생 화면(과제·질문)과 학생관리(답·첨삭)가 함께 쓴다.
-import {call, h, link, toast} from '/static/studio/lib.js';
+import {call, h, paint, toast} from '/static/studio/lib.js';
 
 const LONG = 2200;
-export const photoUrl = name => link(`/api/home/photo/${name}`);
+export const photoUrl = name => `/api/home/photo/${name}`;
 
 /** 휴대폰 사진을 올리기 좋은 크기의 JPEG로 줄인다. 줄이지 못하면 원래 파일을 보낸다. */
 async function shrink(file) {
@@ -63,7 +63,7 @@ export function lookAt(photos, at = 0) {
   let raw = false;
   const picture = h('img', {alt: ''}), note = h('span'), swap = h('button', {type: 'button', class: 'btn small', onclick: () => { raw = !raw; draw(); }});
   const move = step => { at = (at + step + photos.length) % photos.length; raw = false; draw(); };
-  const draw = () => { const one = photos[at]; picture.src = photoUrl(one.marked && !raw ? one.marked : one.name); picture.alt = `사진 ${at + 1}`; note.textContent = `${at + 1} / ${photos.length}`;
+  const draw = () => { const one = photos[at]; paint(picture, photoUrl(one.marked && !raw ? one.marked : one.name)); picture.alt = `사진 ${at + 1}`; note.textContent = `${at + 1} / ${photos.length}`;
     swap.hidden = !one.marked; swap.textContent = raw ? '첨삭한 사진' : '내가 올린 사진'; };
   const box = h('dialog', {class: 'look', onclick: event => { if (event.target === box) box.close(); }, onkeydown: event => { if (event.key === 'ArrowRight') move(1); if (event.key === 'ArrowLeft') move(-1); }},
     h('header', {}, note, swap, photos.length > 1 ? [h('button', {type: 'button', class: 'btn small', onclick: () => move(-1)}, '이전'), h('button', {type: 'button', class: 'btn small', onclick: () => move(1)}, '다음')] : null,

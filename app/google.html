@@ -3,9 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ORTHODOX SCIENCE</title>
-<script>location.replace('../#login');</script>
-<noscript><meta http-equiv="refresh" content="0;url=../#login"></noscript>
+<script>
+// 구글 창에서 돌아온 작은 창. 로그인 표를 처음 창에 건네고 스스로 닫힌다.
+const ticket = location.hash.slice(1);
+history.replaceState(null, '', location.pathname);
+if (ticket) { new BroadcastChannel('ox-google').postMessage(ticket); setTimeout(() => { close(); location.replace('../#login'); }, 400); } else location.replace('../#login');
+</script>
 </head>
 <body></body>
 </html>

@@ -1,5 +1,5 @@
 // 성적, 반 분석, 취약단원, 공지, 강의 영상, 자료실. 모두 점과 선으로만 그린다: 빨강은 나, 회색은 반.
-import {api, h, link, load, run, select, toast} from '/static/studio/lib.js';
+import {api, h, load, net, run, select, toast} from '/static/studio/lib.js';
 import {trendChart} from '../chart.js';
 import {fileCover, KINDS} from '../covers.js';
 import {countUp, onView} from '../motion.js';
@@ -120,12 +120,23 @@ export default function pages({show, frame, fill, practice, parent}) {
   }
 
   // ───────── 자료실 ─────────
-  const address = (one, view) => one.url || link(`/api/home/student/files/${one.id}${view ? '?view=1' : ''}`), picture = one => ['png', 'jpg'].includes(one.type), shows = one => one.url || one.type === 'pdf' || picture(one);
+  const picture = one => ['png', 'jpg'].includes(one.type), shows = one => one.url || one.type === 'pdf' || picture(one);
+  /** 구글 서버가 직접 내주는 파일의 주소. 구글폼은 파일이 아니다. */
+  const source = one => one.type === 'form' ? null : `/api/home/student/files/${one.url ? `drive/${one.ref}` : one.id}`;
+  const address = (one, view) => one.url || `/api/home/student/files/${one.id}${view ? '?view=1' : ''}`;
   /** 표지를 누르면 이 화면 위에서 바로 본다. 창 안에서 못 여는 파일과 휴대폰의 PDF는 새 창으로 연다. */
   function look(one, event) {
-    const known = one.url ? drive(one.url) : picture(one) || one.type === 'pdf' && canShowPdf() ? {src: address(one, true), download: address(one), image: picture(one)} : null;
-    if (!known) return;
-    event.preventDefault(); view({title: one.title, open: address(one, true), ...known});
+    const known = one.url ? drive(one.url) : null, path = net.blob && source(one);
+    if (path && !(known && one.type === 'pdf' && !canShowPdf())) { event.preventDefault(); return view({title: one.title, file: net.blob(path), other: known?.src}); }          // 휴대폰에서 드라이브 PDF는 드라이브 화면이 가장 잘 보인다
+    const shown = known || (picture(one) || one.type === 'pdf' && canShowPdf() ? {src: address(one, true), download: address(one), image: picture(one)} : null);
+    if (!shown) return;
+    event.preventDefault(); view({title: one.title, open: address(one, true), ...shown});
+  }
+  async function take(one, event) {
+    if (!net.blob || !source(one)) return;
+    event.preventDefault(); toast('내려받는 중입니다.');
+    const got = await run(() => net.blob(source(one)));
+    if (got) h('a', {href: got.url, download: got.name}).click();
   }
   /** 표지 한 장과 이름. 표지를 누르면 열고, 아래 글자로 내려받는다. */
   function book(one, small = false) {
@@ -135,7 +146,7 @@ export default function pages({show, frame, fill, practice, parent}) {
       node.classList.remove('new');
     }, node = h('article', {class: one.new ? 'file new' : 'file'},
       h('a', {class: 'open', href: address(one, true), target: shows(one) ? '_blank' : null, rel: 'noopener', onclick: event => { read(); look(one, event); }, 'aria-label': `${one.title} 열기`}, fileCover(one)),
-      h('b', {}, one.title), h('small', {}, [short(one.date), megabytes(one.size)].filter(Boolean).join(' · ')), small || one.url && !drive(one.url)?.download ? null : h('a', {class: 'link', href: one.url ? drive(one.url).download : address(one), download: '', onclick: read}, '내려받기'));
+      h('b', {}, one.title), h('small', {}, [short(one.date), megabytes(one.size)].filter(Boolean).join(' · ')), small || one.url && !drive(one.url)?.download ? null : h('a', {class: 'link', href: one.url ? drive(one.url).download : address(one), download: '', onclick: event => { read(); take(one, event); }}, '내려받기'));
     return node;
   }
   async function files() {
