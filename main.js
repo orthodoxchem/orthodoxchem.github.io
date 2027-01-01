@@ -36,6 +36,7 @@ function door() {
   goIn.textContent = !mine ? '로그인' : mine.role === 'parent' ? '자녀 성적 보기' : `${mine.name || '내'} 화면으로`;
   goIn.href = mine ? 'my/' : '#login';
   under.textContent = mine ? '로그아웃' : '처음이면 가입하기';
+  if (mine) under.classList.remove('wait');
 }
 const login = signup => openLogin({track, signup});
 goIn.onclick = $('#take').onclick = event => { if (mine) return; event.preventDefault(); login(false); };
@@ -48,6 +49,7 @@ door();
 addEventListener('hashchange', asked); asked();
 // 로그인해 있으면 표가 아직 살아 있는지 보고, 내 화면의 첫 자료를 미리 받아 둔다.
 connect().then(async at => {
+  under.classList.remove('wait');                                // 가입할 수 있는지 알고 나서 보인다. 먼저 보였다가 사라지지 않게
   if (!at.open) { goIn.href = $('#take').href = '/test/'; goIn.onclick = $('#take').onclick = null; under.hidden = !mine; if (!mine) return; goIn.textContent = '로그인'; return; }          // 새 로그인을 열기 전에는 지금 쓰는 성적분석으로 바로 간다
   ['my/', 'my/my.js', 'my/my.css', 'my/study.js', 'my/work.js', 'my/sheet.js', 'my/mine.js', 'my/bank.js', 'photos.js', 'chart.js'].forEach(href => document.head.append(add('link', {rel: 'prefetch', href})));
   if (!mine) return;

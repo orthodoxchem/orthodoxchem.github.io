@@ -14,7 +14,8 @@
 .tabs button[aria-pressed=true] { color: #0c0c0d; }
 .go-in { display: grid; place-items: center; height: 54px; margin: 10px 0 16px; border-radius: 4px; background: #fff; color: #0c0c0d; font-weight: 700; transition: background .2s, color .2s; }
 .go-in:hover { background: #ff4a64; color: #fff; }
-.under { font-size: 14.5px; color: #c9cacf; }
+.under { font-size: 14.5px; color: #c9cacf; min-height: 1.7em; }
+.under .wait { visibility: hidden; }
 .under button { border: 0; background: none; padding: 0; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 .under button:hover { color: #fff; }
 .tel { flex: 1 1 0; display: flex; flex-direction: column; justify-content: end; min-height: 84px; font-size: 15px; color: #c9cacf; }
