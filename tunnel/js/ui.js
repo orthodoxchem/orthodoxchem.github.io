@@ -104,7 +104,7 @@ const TEMPLATE = `
     <p class="title-kick"><i></i> 해솔행 &nbsp; / &nbsp; 03호차 &nbsp; / &nbsp; 07:42</p>
     <h1 class="logo"><span class="logo-a">터널</span><span class="logo-b">30</span><svg class="logo-scarf" viewBox="0 0 220 18" aria-hidden="true"><path d="M3 9c22-8 38 8 60 1s40-8 62 0 44 6 92-3"/></svg></h1>
     <p class="title-sub"><span>T U N N E L &nbsp; / &nbsp; 3 0</span></p>
-    <p class="title-hook">수학여행 첫날, 열차가 터널 안에서 멈췄다.<br>불 꺼진 옆 칸에서 누군가 세 번 두드렸다.</p>
+    <p class="title-hook">수학여행 첫날, 열차가 터널 안에서 멈췄다.<br>물에 잠기기 전에 친구들을 데리고 탈출하라.</p>
     <div class="title-go"><button class="btn-start" type="button"><b>스토리 시작</b><span>1인</span></button><button class="btn-cont" type="button" hidden><b>이어서 하기</b><span></span></button><button class="btn-battle" type="button"><b>배틀로얄</b><span>온라인 · 2~30인</span></button></div>
     <div class="title-row"><button class="pill view-pref" type="button">시점 · 1인칭</button><button class="pill" type="button" data-act="notes">${IC.note}<span>과학 노트</span><b class="notes-count">0/0</b></button><button class="pill" type="button" data-act="help"><span>조작법</span></button></div>
     <div class="title-row set-slot"></div>
@@ -142,6 +142,62 @@ const escapeTouch=[
   ['왼쪽 화면','이동 · 장비 좌우 조절'],['오른쪽 화면','둘러보기'],['동작','자세와 시점 바꾸기'],
   ['대사창','누르면 다음 대사'],['지도','전체 지도 보기 · 꺾쇠로 접기']
 ];
+
+// 한 줄을 세 동작이 공유한다. 자동으로 재생되는 노크 자막은 이 입력 안내와 별개다.
+function createActionCue(root){
+  const row=el('div','action-cue'),marks=el('span','cue-beats'),dots=[el('i'),el('i'),el('i')];
+  const label=el('b'),quantity=el('span','cue-quantity'),track=el('i','cue-track'),fill=el('i'),key=el('span','cue-key');
+  row.hidden=true;
+  marks.setAttribute('aria-hidden','true');marks.append(...dots);
+  label.setAttribute('role','status');
+  track.setAttribute('aria-hidden','true');track.append(fill);
+  row.append(marks,quantity,label,key,track);root.append(row);
+  let previousRatio=-1,previousCount=-1;
+  const write=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
+  return (state,touch)=>{
+    const near=state?.nav?.near!==false;
+    const kind=state?.lift?'lift':near&&state?.beats?'beats':near&&state?.tug?'tug':'';
+    if(!kind){
+      if(!row.hidden){row.hidden=true;row.dataset.tone='';root.classList.remove('cue-active','cue-wait');}
+      return;
+    }
+    if(row.hidden){row.hidden=false;root.classList.add('cue-active');}
+    if(row.dataset.kind!==kind){
+      row.dataset.kind=kind;marks.hidden=kind!=='beats';track.hidden=kind!=='lift';quantity.hidden=kind==='beats';
+    }
+    let message='',value='',tone='',action='';
+    if(kind==='beats'){
+      const {count,rest}=state.beats;
+      if(count!==previousCount){
+        previousCount=count;
+        for(let i=0;i<3;i++)dots[i].classList.toggle('filled',i<count);
+      }
+      message=count>=3?'대답을 기다려':rest?'잠깐, 한 박자 쉬어':count===2?'이제 마지막 한 번':count===1?'한 번 더':'두 번 두드려';
+      if(rest||count>=3)tone='wait';
+      else{tone='ready';action=touch?'사용':'E';}
+    }else if(kind==='lift'){
+      const {remaining,duration,helped}=state.lift;
+      const time=Math.max(0,remaining),ratio=Math.round(clamp(time/Math.max(.01,duration),0,1)*200);
+      if(previousRatio!==ratio){fill.style.transform='scaleX('+(ratio/200)+')';previousRatio=ratio;}
+      message=!near?'짐 가까이 붙어!':helped?'리안이 받치는 중':'짐을 버티는 중';
+      value=(Math.ceil(time*10)/10).toFixed(1)+'초';
+      if(time<=2||!near)tone='urgent';
+    }else{
+      const {left,ready,miss}=state.tug;
+      // 실패한 회차는 끝까지 기다려야 해도 이미 쓸 수 없는 기회다.
+      const available=left-(miss?1:0);
+      value=left===0?'리안이 받치는 중':available>0?available+'번 남음':'리안이 도우러 온다';
+      message=ready?'지금 밀어 넣어!':miss?(available?'다음 기회에':'잠깐만!'):'바퀴가 뜰 때까지';
+      tone=ready?'ready':'wait';
+      if(ready)action=touch?'사용':'E';
+    }
+    if(row.dataset.tone!==tone){
+      row.dataset.tone=tone;root.classList.toggle('cue-wait',tone==='wait');
+    }
+    write(quantity,value);write(label,message);write(key,action);
+  };
+}
+
 export async function createUI(root, api) {
   root.classList.add('t30');
   root.innerHTML = TEMPLATE;
@@ -170,6 +226,7 @@ export async function createUI(root, api) {
   // ── 제목 ──
   const titleEl = $('.title');
   const shortStory=()=>api.short&&api.mode!=='battle';
+  const actionCue=api.short?createActionCue(root):null;
   const signal=el('div','knock-caption'),source=el('span'),beat=el('b');
   signal.hidden=true;
   if(api.short){
@@ -193,6 +250,34 @@ export async function createUI(root, api) {
         padding:.45em 1.4em;background:linear-gradient(90deg,transparent,#071826de 14%,#071826de 86%,transparent)}
       #ui .knock-caption b{display:inline-block;min-width:5.4em;letter-spacing:.14em;color:#fff5d8;font-size:1.22em}
       #ui:not([data-mode=play]) .knock-caption,#ui.is-paused .knock-caption{display:none}
+      #ui .action-cue{--cue:#9ff5dd;position:absolute;z-index:5;left:50%;top:62%;transform:translateX(-50%);
+        display:flex;align-items:center;justify-content:center;gap:.75em;padding:.56em 1em;max-width:94vw;
+        overflow:hidden;white-space:nowrap;font-size:clamp(14px,1.35vw,19px);line-height:1.3;pointer-events:none;
+        border-radius:12px;color:#fff9ed;background:#091a29f5;border:1px solid #bbddeb69;box-shadow:0 4px 15px #030e1c77}
+      #ui:not([data-mode=play]) .action-cue,#ui:is(.is-paused,.is-vn,.is-ride,.is-battle) .action-cue,
+      #ui:has(.modal:not([hidden])) .action-cue{display:none}
+      #ui .action-cue[data-tone=ready]{background:#0c3834f5;border-color:#8df4db}
+      #ui .action-cue[data-tone=wait]{--cue:#ffda8b}
+      #ui .action-cue[data-tone=urgent]{--cue:#ffad91;background:#431e1af5;border-color:#ff997d}
+      #ui .cue-quantity{min-width:3.2em;text-align:center;font-weight:800;font-variant-numeric:tabular-nums;color:var(--cue)}
+      #ui .cue-key{display:grid;place-items:center;min-width:1.6em;background:var(--cue);border-radius:5px;
+        color:#102938;font-size:.89em;font-weight:850;padding:.16em .34em}
+      #ui .cue-key:empty{display:none}
+      #ui .cue-beats{display:flex;align-items:center;gap:.25em}
+      #ui .cue-beats i{width:.85em;height:.85em;border-radius:50%;border:2px solid #c6d4d8a1}
+      #ui .cue-beats i:nth-child(2)::after{content:"";display:block;width:.87em;margin:.25em 0 0 1.03em;border-top:1px dashed #c6d4d8bf}
+      #ui .cue-beats i:last-child{margin-left:1.25em}
+      #ui .cue-beats .filled{background:#95f5dc;border-color:#95f5dc;box-shadow:0 0 8px #91f9dd66}
+      #ui .cue-track{position:absolute;inset:auto 0 0;height:4px;background:#8095a34d}
+      #ui .cue-track i{display:block;height:100%;background:var(--cue);transform-origin:left}
+      #ui.cue-wait:not(.is-battle) .walk-to.arrived{color:#ffdf99;background:#292319f2;border-color:#f6cf8677}
+      #ui.cue-wait:not(.is-battle) .walk-to.arrived kbd{display:none}
+      @media(max-width:600px),(max-height:530px){
+        #ui .action-cue{top:60%;gap:.6em;font-size:13px;padding:.48em .8em;border-radius:9px}
+      }
+      @media(orientation:landscape) and (max-height:450px){
+        #ui.cue-active:not(.is-battle) .walk-to{bottom:calc(28px + var(--sb));max-width:48vw}
+      }
       #ui .quest.focused.four {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:center}
       #ui .quest.focused.four .q-head{display:contents}
       #ui .quest.focused.four .q-chip{grid-area:1 / 1 / 2 / -1;display:block;line-height:1.4;text-wrap:pretty}
@@ -211,11 +296,21 @@ export async function createUI(root, api) {
   }
   $('.btn-start').addEventListener('click', () => { blur(); api.start(); }); const contEl = $('.btn-cont'); contEl.addEventListener('click', () => { blur(); api.start({ cont: true }); });
   $('.btn-battle').addEventListener('click',()=>{blur();api.startBattle();});
+  let fieldButton,continueField;
+  if(api.short&&api.startFields){
+    fieldButton=el('button','btn-field');fieldButton.type='button';
+    fieldButton.append(el('b',null,'2부 · 지상 생존'),el('span',null,'14일 생존'));
+    $('.btn-battle').before(fieldButton);
+    continueField=el('button','btn-main','2부로 이어서 · 지상 생존');continueField.type='button';continueField.hidden=true;
+    $('.res-btns').prepend(continueField);
+    for(const button of [fieldButton,continueField])button.addEventListener('click',()=>{blur();api.startFields();});
+  }
   function showTitle(o) {
     o = o || {}; closeAll(); setMode('title'); show(titleEl, true); show(resEl, false); show(pauseEl, false); fade(0, 0);
     const total = o.total != null ? o.total : allNotes().length, found = o.found != null ? o.found : (api.found ? api.found.size : 0);
     for (const c of $$('.notes-count')) c.textContent = `${found}/${total}`;
     refreshSettings(); const sv = api.saved; show(contEl, !!sv); if (sv) contEl.querySelector('span').textContent = sv.title;
+    if(fieldButton)fieldButton.querySelector('span').textContent=api.fieldLabel;
     show(edition,api.short?!!api.legacySaved:!!api.switchEdition);
     if(api.short&&api.legacySaved)edition.title=api.legacySaved.title||'이전 장편 이어하기';
     try { (sv?contEl:$('.btn-start')).focus({ preventScroll: true }); } catch { }
@@ -437,7 +532,8 @@ export async function createUI(root, api) {
     const st = $('.res-stats'); st.replaceChildren(); let k = lines.length;
     show(st,!d.four);show(resEl.querySelector('[data-act=restart]'),!d.four);
     const home=resEl.querySelector('[data-act=title]');
-    home.className=d.four?'btn-main':'btn-sub';
+    if(continueField)show(continueField,!!d.four);
+    home.className=d.four&&!continueField?'btn-main':'btn-sub';
     home.textContent=d.four?'처음 화면으로':'처음으로';
     if(d.four){
       api.store.set('four',null);
@@ -493,7 +589,8 @@ export async function createUI(root, api) {
       setTxt(qChip,'questRole',st.four?(nav.reason||st.quest?.title||nav.place):support?'리안의 지원':'지금 할 일');
       setTxt(qProg,'destination',nav.place+'  ·  '+nav.range);
       setTxt(qTitle,'objective',nav.title);
-      setTxt(qText,'nextAction',support&&!st.four?(nav.near?request:touchOn?'목표에 도착하면 지원 누르기':'목표에 도착하면 R로 리안에게 부탁'):nav.help);
+      const waitHint=st.four&&nav.near&&(st.beats?.rest?(st.beats.assist?'조금 빨랐어. ‘마지막’이 뜨면 한 번 더!':'한 박자 쉬어'):st.tug&&!st.tug.ready?'바퀴를 봐':'');
+      setTxt(qText,'nextAction',waitHint||(support&&!st.four?(nav.near?request:touchOn?'목표에 도착하면 지원 누르기':'목표에 도착하면 R로 리안에게 부탁'):nav.help));
       cls(qEl,'arrived',!!nav.near);
       const available=st.hintMax|0;
       show(qHint,available>0);
@@ -584,7 +681,8 @@ export async function createUI(root, api) {
     if (ring) { setTxt(hotLabel, 'hl', hot.label || ''); const nr = !!hot.near; if (C.hn2 !== nr) { C.hn2 = nr; cls(hotEl, 'near', nr); } }
     const near = !talk && ((hot && hot.near && !hot.guided) || pr), label = near ? (hot && hot.near ? hot.label : pr.text) || '' : '', key = near ? (hot && hot.near ? hot.key : pr.key) || 'F' : 'F';
     if (C.pn !== !!near) { C.pn = !!near; show(promptEl, !!near); }
-    const action=!talk&&st?.nav?.near?st.nav.key:'';
+    const waiting=st?.four&&(st.beats?.rest||st.tug&&!st.tug.ready);
+    const action=!talk&&!waiting&&st?.nav?.near?st.nav.key:'';
     cls(tbAct,'hot',!!near||action==='E');
     cls(tbPow,'hot',action==='Space');
     cls(tbPal,'hot',action==='R');
@@ -665,6 +763,7 @@ export async function createUI(root, api) {
     cls(root,'is-ride',riding);
     cls(root,'is-waking',sim.story&&!!ctx.glassesOffer);
     const knock=st?.knock;
+    actionCue?.(shortStory()&&st?.four&&!riding&&!knock&&!talk&&!ctx.paused?st:null,touchOn);
     if(knock){
       setTxt(source,'knockSource',knock.source);
       setTxt(beat,'knockBeat',['','똑','똑똑','똑똑 … 똑'][knock.beat]);
@@ -684,6 +783,7 @@ export async function createUI(root, api) {
   }
   function startMatch(sm) {
     const bat = sm && !sm.story;
+    actionCue?.(null);
     root.classList.remove('is-ride','is-waking');
     cls(root,'is-battle',bat);
     show($('.tb-pow'),!shortStory());
@@ -730,7 +830,7 @@ export async function createUI(root, api) {
     showTitle, startMatch, update, onEvent, line, skipLine: finishLine, choice, closeChoice, pick, quiz: (q, o, cb) => choice(q, o, cb, { kind: 'science' }), closeQuiz: closeChoice,
     feed, toast, narr: toast, hint, affection, chapter, fade, setPaused, result, notes, help,
     loading() { }, prompt() { }, hurt() { }, flashWhite() { },
-    dispose() { disposed = true; removeEventListener('keydown', onKey, true); removeEventListener('touchstart', firstTouch); document.removeEventListener('gesturestart', noZoom); if (ln.raf) cancelAnimationFrame(ln.raf); for (const id of timers) clearTimeout(id); timers.clear(); root.replaceChildren(); root.classList.remove('t30', 'is-touch', 'is-vn', 'is-line', 'is-bark', 'is-paused', 'is-waking', 'is-ride'); delete root.dataset.mode; },
+    dispose() { disposed = true; actionCue?.(null); removeEventListener('keydown', onKey, true); removeEventListener('touchstart', firstTouch); document.removeEventListener('gesturestart', noZoom); if (ln.raf) cancelAnimationFrame(ln.raf); for (const id of timers) clearTimeout(id); timers.clear(); root.replaceChildren(); root.classList.remove('t30', 'is-touch', 'is-vn', 'is-line', 'is-bark', 'is-paused', 'is-waking', 'is-ride'); delete root.dataset.mode; },
   });
   setMode('boot'); refreshSettings();
   return ui;

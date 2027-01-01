@@ -1,0 +1,108 @@
+#field{--ink:#f2f5ee;--dim:#b9ccd2;--card:#0c202df8;--edge:#7b9ca447;--mint:#91eed7;--amber:#ffbc71;
+ position:fixed;inset:0;z-index:8;overflow:hidden;color:var(--ink);font:550 16px/1.52 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere;text-align:left;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+#field[hidden],#field [hidden]{display:none!important}
+#field *{box-sizing:border-box}
+#field button{appearance:none;font:inherit;font-size:14px;font-weight:750;color:var(--ink);cursor:pointer;touch-action:manipulation;min-height:40px;
+ padding:.52em .9em;background:#1d3849;border:1px solid #55758288;border-radius:9px;letter-spacing:inherit}
+#field button:focus-visible,#field button:hover{outline:2px solid var(--mint);outline-offset:2px}
+#field button:active{filter:brightness(.82)}
+#field button:disabled{opacity:.5;cursor:default}
+#field .primary{background:var(--mint);color:#0b2730;border-color:var(--mint);font-weight:850}
+#field .warm{color:#281a10;background:var(--amber);border-color:var(--amber)}
+#field b{color:var(--ink)}#field small,#field .dim{color:var(--dim);font-size:13px}
+#field h1,#field h2,#field h3,#field p{margin:0}
+#field h1{font-size:clamp(28px,4vw,48px);line-height:1.18;font-weight:950;letter-spacing:-.055em}
+#field h2{font-size:clamp(19px,2.1vw,27px);line-height:1.25;letter-spacing:-.045em}
+#field h3{font-size:16px;line-height:1.4}
+#field .kicker,#field .accent{color:var(--mint)}
+#field .kicker{font-size:12px;font-weight:850;letter-spacing:.08em}
+#field .amber{color:var(--amber)}
+#field .flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#field .split{justify-content:space-between}
+#field .modal{position:absolute;inset:0;background:linear-gradient(120deg,#04121cee,#081827b3);overflow-y:auto;display:flex;
+ align-items:safe center;justify-content:center;overscroll-behavior:contain;padding:max(16px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-bottom));touch-action:pan-y}
+body:has(#field:not([hidden])){touch-action:pan-y}
+#field .panel{position:relative;width:min(100%,540px);display:grid;gap:15px;min-width:0;border:1px solid var(--edge);border-top:3px solid var(--mint);
+ border-radius:15px;box-shadow:0 24px 70px #01090b59;padding:clamp(17px,3vw,30px);background:linear-gradient(120deg,#132d3c 0%,#0b1e2c 75%);margin:auto}
+#field .panel.home{width:min(100%,890px);background:linear-gradient(125deg,#0c2334fb 0%,#102532ec 60%,#091e28f2)}
+#field .modal.landing{background:linear-gradient(90deg,#041321cd,#0816228c),url('./tunnel-cover.png') center/cover}
+#field .panel p{line-height:1.65;white-space:pre-line}
+#field .rule{border-top:1px solid var(--edge);padding-top:13px}
+#field .agenda{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+#field .agenda button{display:grid;align-content:space-between;min-width:0;gap:7px;font-size:13px;padding:10px 6px;text-align:left}
+#field .agenda button b{font-size:18px;color:inherit}#field .agenda .cleared{border-color:#91eed77d;color:var(--mint)}
+#field .option{display:flex;flex-direction:column;text-align:left;gap:3px;padding:12px 15px;font-size:16px}
+#field .option small{color:var(--amber);font-weight:600}
+#field .clue{padding:12px 14px;border-left:3px solid var(--amber);background:#ffbf7710}
+#field .cap,#field .bar,#field .manual,#field .map-toggle{position:absolute;display:flex;gap:9px;align-items:center;background:#081a26f2;border:1px solid var(--edge);border-radius:12px;box-shadow:0 6px 15px #0a172526}
+#field .cap{left:12px;right:12px;top:max(10px,env(safe-area-inset-top));padding:9px 13px}
+#field .cap section{flex:1;min-width:0}#field .cap h2{font-size:clamp(16px,2.2vw,22px);line-height:1.35}
+#field .meter{width:min(22vw,150px);flex-shrink:0;text-align:right;color:var(--amber);font-size:14px}
+#field .meter b{font-size:19px;color:inherit}#field .meter.low{color:#ff8a78}
+#field .meter i{margin-top:4px;width:100%;height:4px;display:block;background:#49606a;border-radius:4px;overflow:hidden}
+#field .meter i::after{content:'';width:var(--left);height:100%;background:currentColor;display:block}
+#field .bar{left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(760px,calc(100% - 24px));justify-content:space-between;padding:10px 12px}
+#field .bar .lead{flex:1;min-width:0;display:grid;gap:2px;font-size:14px;line-height:1.38}
+#field .bar .lead b{font-size:15px}#field .bar button{white-space:nowrap}
+#field .manual{display:none;gap:3px;grid-template-columns:repeat(3,40px);padding:4px;left:9px;bottom:max(10px,env(safe-area-inset-bottom))}
+#field .manual button{padding:0;font-size:21px;touch-action:none}
+#field .manual button:first-of-type{grid-column:2}#field .manual button:nth-of-type(2){grid-column:1}
+#field .map-toggle{top:90px;right:12px;padding:4px}
+#field .mini{display:grid;gap:5px;width:min(100%,495px);justify-self:center;place-items:center}
+#field .mini svg{width:100%;max-height:48vh;border-radius:8px;background:#06131d}
+#field .legend{display:flex;gap:5px 15px;flex-wrap:wrap;font-size:13px}
+@media(min-width:560px) and (max-height:620px){
+ #field .panel.route-panel{width:min(100%,870px);padding:14px;grid-template-columns:minmax(230px,1.4fr) minmax(202px,1fr);gap:10px 17px;align-items:center}
+ #field .route-panel .mini{grid-area:1/1/6/2;align-self:center}
+ #field .route-panel .mini svg{max-height:calc(100dvh - 155px)}
+ #field .route-panel .legend{font-size:12px;gap:3px 10px}
+ #field .route-panel .flex{gap:5px}
+ #field .route-panel .flex button{padding:5px 8px;font-size:13px}
+ #field .route-panel>:not(.mini){grid-column:2}
+}
+@media(max-width:559px) and (max-height:665px){
+ #field .route-panel .mini svg{max-height:min(40dvh,calc(100dvh - 333px));min-height:114px}
+ #field .route-panel .legend{font-size:11px;gap:2px 8px}
+}
+#field .notes{display:grid;gap:7px}
+#field .lab{gap:9px;padding:18px 22px;background:#101f2c;width:min(100%,494px)}
+#field .lab p{font-size:14px;line-height:1.45}
+#field .lab .lab-reply{color:var(--amber);min-height:1.5em}
+#field .lab .flex button{font-size:13px}
+#field .tick{display:flex;gap:5px}#field .tick i{height:4px;flex:1;background:#405563}#field .tick i.on{background:var(--mint)}
+#field .lab button{touch-action:pan-y}
+#field .help{font-size:14px}
+#field .panel button.main-action{padding:11px 18px;font-size:16px}
+#field .panel:focus{outline:none}
+#field .legend span{white-space:nowrap}
+@media (pointer:coarse),(max-width:680px){
+ #field .manual{display:grid}
+ #field .bar{transform:none;left:151px;right:8px;width:auto;display:grid;gap:4px;padding:7px;justify-content:stretch}
+ #field .bar .lead{font-size:12px}#field .bar .lead b{font-size:13px}#field .bar .lead small{font-size:11px}
+ #field .bar .flex{gap:4px}#field .bar button{font-size:12px;min-height:35px;padding:5px 8px;flex:auto}
+ #field .cap{padding:7px 8px;left:6px;right:6px;gap:6px}
+ #field .cap .kicker{font-size:10px;letter-spacing:0}
+ #field .cap button{padding:6px 8px;font-size:12px;min-height:36px}
+ #field .meter{width:65px;font-size:11px}#field .meter b{font-size:16px}
+ #field .map-toggle{right:7px;top:86px;gap:3px}
+ #field .map-toggle button{font-size:12px;min-height:33px;padding:4px 8px}
+ #field .agenda{grid-template-columns:repeat(4,1fr)}
+ #field .agenda button{gap:2px;padding:5px 7px;font-size:12px}
+ #field .agenda button b{font-size:15px}
+ #field .panel{gap:10px}#field .lab{padding:13px}
+}
+@media(max-height:505px){
+ #field .cap{top:3px;left:6px;right:6px;padding:5px 10px}
+ #field .map-toggle{top:72px}
+ #field .bar,#field .manual{bottom:4px}
+ #field .bar{padding:6px 10px}
+ #field .lab{width: min(100%,860px); grid-template-columns:minmax(270px,1.5fr) minmax(180px,1fr);align-content:center;align-items:center}
+ #field .lab .field-lab{grid-area:1/1/8/2}
+ #field .lab>*:not(.field-lab){grid-column:2}
+ #field .lab .flex{gap:5px}
+ #field .lab .flex button{font-size:12px;min-height:36px;padding:.3em .65em}
+ #field .lab .fl-work .fl-panel{max-width:64vh;margin:0 auto}
+ #field .lab h2{font-size:17px}
+ #ui .title .title-go:has(.btn-field) button:not([hidden]){min-height:34px}
+}
+@media(max-height:505px) and (max-width:530px){#field .lab{display:grid;grid-template-columns:1fr}#field .lab>*{grid-area:auto!important}}

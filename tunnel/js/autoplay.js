@@ -27,7 +27,7 @@ export function createAuto(){
       if(g.low){inp.stance='sit';if(me.stance!=='sit')return;}
       if(g.act==='float'&&!sim.floating(me)){
         if(me.scd<=0){inp.pow=true;inp.mx=.32;}
-      }else if(cd<=0){
+      }else if(cd<=0&&!g.pass&&!g.rhythm?.rest&&(!story.hud?.tug||story.hud.tug.ready)){
         if(g.act==='pal')story.pal();else story.interact();
         cd=.18;
       }

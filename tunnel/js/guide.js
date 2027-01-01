@@ -10,6 +10,9 @@ export function makeGuide({tale,ui,root,onReach}){
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
   function cancel(){target=null;stall=settle=0;}
   function toggle(){
+    if(tale.S?.allowWalkAhead&&!tale.hud.talk&&!tale.goal){
+      tale.S.walkAhead=!tale.S.walkAhead;return;
+    }
     if(!eligible()||target){cancel();return;}
     target=tale.goal;ttl=0;
   }
@@ -17,6 +20,7 @@ export function makeGuide({tale,ui,root,onReach}){
     el.blur();
     if(!near()){toggle();return;}
     cancel();
+    if(tale.goal.pass||tale.goal.rhythm?.rest)return;
     if(low(tale.goal)){
       // '앉기'를 직접 눌렀을 때만 동작 메뉴와 같은 자세로 전환한다.
       const sit=Array.from(root.querySelectorAll('.mv-keys kbd')).find(k=>k.textContent==='C');
@@ -62,9 +66,21 @@ export function makeGuide({tale,ui,root,onReach}){
     if(Math.hypot(path[0][0]-x,path[0][1]-y)>.12)return path[0];
     return path[1];
   }
-  function direction(p){
+  function direction(p,short){
     if(!p)return '지도를 열어 통로 확인';
     const a=wrap(Math.atan2(p[1]-sim.me.y,p[0]-sim.me.x)-view.yaw);
+    if(short){
+      if(Math.abs(a)>2.56)return '뒤돌기';
+      if(Math.abs(a)>.75)return a>0?'오른쪽으로':'왼쪽으로';
+      // 첫 옆문은 등받이 뒤에서 꺾인다. 좌석을 지나치기 전에 다음 모퉁이를 알려 준다.
+      // 한 칸 대각선으로 비켜 가는 움직임은 회전으로 읽지 않는다.
+      for(let i=2;i<Math.min(path.length,7);i++){
+        const [x,y]=path[i-1],[nx,ny]=path[i];
+        const turn=wrap(Math.atan2(ny-y,nx-x)-view.yaw);
+        if(Math.abs(turn)>1.13&&Math.abs(turn)<2.35)return turn>0?'직진 후 오른쪽':'직진 후 왼쪽';
+      }
+      return '직진';
+    }
     if(Math.abs(a)>2.56)return '뒤로 돌아서기';
     if(Math.abs(a)>.75)return a>0?'오른쪽으로 돌기':'왼쪽으로 돌기';
     return '물빛 고리를 따라 이동';
@@ -78,17 +94,21 @@ export function makeGuide({tale,ui,root,onReach}){
     const touch=root.classList.contains('is-touch'),four=h.four;
     if(g.act==='dial'){
       el.hidden=true;cancel();
-      const d=tale.S.dial, range=d?.kind==='hatch'?'지레':d?.care?'응급처치':'장비 조절';
-      const help=four?(touch?'좌우로 끌고 확인':'A·D / ← → 조절 · E 확정'):
+      const d=tale.S.dial,tow=four&&d?.kind==='tow';
+      const range=tow?'카트 기울기':d?.kind==='hatch'?'지레':d?.care?'응급처치':'장비 조절';
+      const help=tow?(touch?'좌우로 끌고 확인해 신호 보내기':'A·D로 조절 · E로 신호'):
+        four?(touch?'좌우로 끌고 확인':'A·D / ← → 조절 · E 확정'):
         touch?'좌우로 끌어 맞춘 뒤 조사로 고정':h.quest?.text||'A·D 조절  ·  R 미세 조절  ·  E 고정';
       h.nav={title:g.label,reason:g.reason||range,place:place(g),range,help};
       return;
     }
     const here=near(),walking=!!target&&!here,sit=here&&low(g);
-    const k=!here?'G':sit?'C':g.act==='pal'?'R':h.hot?.key||'E';
+    const pass=four&&here&&g.pass,rest=four&&here&&g.rhythm?.rest;
+    const tug=four&&here&&h.tug;
+    const k=!here?'G':sit?'C':pass||rest||(tug&&!tug.ready)?'':g.act==='pal'?'R':h.hot?.key||'E';
     if(!here)plan(g);
     const point=here?g.face||[g.x,g.y]:waypoint();
-    const pathHint=here?'':direction(point);
+    const pathHint=here?'':direction(point,four);
     let arrow='';
     if(point&&Math.hypot(point[0]-sim.me.x,point[1]-sim.me.y)>.18){
       const a=wrap(Math.atan2(point[1]-sim.me.y,point[0]-sim.me.x)-view.yaw);
@@ -111,24 +131,60 @@ export function makeGuide({tale,ui,root,onReach}){
     else if(g.low)help=touch?'도착하면 동작 → 앉기':'도착하면 C로 앉아 조사';
     else if(g.act==='float')help=touch?'도착하면 부양하기':'도착하면 Space로 부양';
     else if(g.act==='pal')help=touch?'도착하면 리안에게 부탁':'도착하면 R로 리안에게 부탁';
+    const arrival=four&&here&&typeof g.arrival==='string'?g.arrival:'';
     if(four){
       if(walking)help=touch?'다시 눌러 멈추기':'G로 멈추기';
-      else if(!here)help=path?(touch?'목표 버튼으로 이동':'G로 이동'):pathHint;
+      else if(!here)help=path?pathHint+(touch?' · 자동 이동 버튼':' · G 자동 이동'):pathHint;
       else if(sit)help=touch?'앉기 누르기':'C로 앉기';
+      else if(pass)help='그대로 통과하기';
+      else if(rest)help='잠깐 기다리기';
+        else if(tug){
+          action=tug.ready?'지금 가방 넣기':'바퀴 기다리기';
+          help=tug.ready?(touch?'지금 가방 넣기 누르기':'지금 E로 가방 넣기'):'바퀴가 들릴 때까지 기다리기';
+        }
+      else if(g.rhythm){action='두드리기';help=touch?'아래 버튼으로 두드리기':'E로 두드리기';}
       else if(k==='R'){action='리안에게 부탁하기';help=touch?'지원 누르기':'R 한 번 · 리안에게 부탁';}
       else if(k==='E')help=touch?'사용 누르기':'E 누르기';
+      if(arrival&&!sit)action=arrival;
     }
     const range=here?'도착':distance()||'경로 확인';
-    h.nav={id:g.id,title:g.label,reason:g.reason,place:place(g),range,help,near:here,key:k,walking,arrow,path:here?null:path};
-    el.hidden=false;
+    h.nav={id:g.id,title:arrival||g.label,reason:g.reason,place:place(g),range,help,near:here,key:k,walking,arrow,path:here?null:path};
+    el.hidden=!!pass;
+    el.disabled=!!rest;
+    key.hidden=!k;
+    if(rest)action=help;
     if(key.textContent!==k)key.textContent=k;
     if(text.textContent!==action)text.textContent=action;
     el.classList.toggle('following',walking);el.classList.toggle('arrived',here);
   }
+  // 몸 중심은 문 안을 향하는데 어깨만 걸린 경우에 한해 입력을 살짝 기울인다.
+  // 경로나 목표를 따라가지 않는다. 실제 이동과 충돌 처리는 그대로 물리 엔진에 맡긴다.
+  function clearShoulder(inp,dt){
+    const me=sim.me,horizontal=Math.abs(inp.mx)>Math.abs(inp.my);
+    const dir=horizontal?inp.mx:inp.my,side=horizontal?inp.my:inp.mx;
+    if(!dir||Math.abs(side)>.2*Math.abs(dir)||Math.abs(horizontal?me.vx:me.vy)>.1)return;
+    const along=horizontal?me.x:me.y,across=horizontal?me.y:me.x;
+    const sign=Math.sign(dir),next=along+sign*Math.min(.16,4.1*dt);
+    if(horizontal?!sim.block(next,across):!sim.block(across,next))return;
+    const mid=Math.floor(across)+.5,front=along+sign*.4;
+    if(horizontal?sim.block(front,mid):sim.block(mid,front))return;
+    const nudge=Math.sign(mid-across)*Math.abs(dir)*.32;
+    if(horizontal)inp.my=nudge;else inp.mx=nudge;
+  }
   function steer(dt,inp,camera,world){
     sim=world;view=camera;ttl-=dt;
     const g=tale.goal;
-    if(!target||target!==g||!eligible()||inp.mx||inp.my){cancel();return;}
+    if(tale.S?.walkAhead&&eligible()){
+      tale.S.walkAhead=false;
+      if(!target&&!near()){target=g;ttl=0;}
+    }
+    if(inp.mx||inp.my){
+      if(tale.S)tale.S.walkAhead=false;
+      cancel();
+      if(tale.hud.four&&eligible())clearShoulder(inp,dt);
+      return;
+    }
+    if(!target||target!==g||!eligible()){cancel();return;}
     const me=sim.me;
     function face(x,y,pitch){
       const d=Math.hypot(x-me.x,y-me.y);

@@ -42,6 +42,7 @@ export function createStory(env) {
     S.speaker=id;
     if (actor) { actor.talk = clamp(text.length*.07, .65, 3.8); if (mood !== undefined) actor.mood = mood; }
     U('line',name,text,{mood,wait:true}); ev('line',{who:name,text});
+    if(S.afterBeats){S.afterBeats=false;S.beatGuard=.72;}
     let elapsed = 0;
     do {
       yield; elapsed += S.dt;
@@ -52,7 +53,7 @@ export function createStory(env) {
         else if (elapsed > .08) break;
       }
     } while (true);
-    U('line',null); S.speaker=-1; S.focus = null; S.lock = false; hud.talk = false;
+    U('line',null); S.speaker=-1; S.focus = null; S.lock = false; hud.talk = false;S.beatGuard=0;
   }
   function* lines(...rows) {
     for (const row of rows) {
@@ -82,6 +83,12 @@ export function createStory(env) {
   function hints(...tips) { S.tips = tips; hud.hintN = 0; hud.hintMax = tips.length; }
   function hint() {
     if (!S.tips?.length || hud.talk) return;
+    const g=S.goal;
+    if(short&&g?.atHint&&nearGoal(g)){
+      U('hint',1,1,g.atHint);snd('ui');
+      if(!g.askedHere){g.askedHere=true;F.hints++;}
+      return;
+    }
     const n = Math.min(hud.hintN,S.tips.length-1);
     U('hint',n+1,S.tips.length,S.tips[n]); snd('ui');
     if(hud.hintN < S.tips.length) { hud.hintN++; F.hints++; }
@@ -199,7 +206,8 @@ export function createStory(env) {
   }
   function* visit(p,label,options={}) {
     const g={...target(p),id:++visitId,label,act:options.act||'interact',r:options.r??1.7,low:!!options.low,face:options.face,accept:options.accept};
-    if(short){g.reason=options.reason;g.place=options.place;}
+    if(short)Object.assign(g,{reason:options.reason,place:options.place,arrival:options.arrival,
+      pass:!!options.pass,rhythm:options.rhythm,atHint:options.atHint,away:options.away});
     if(sim.block(g.x,g.y)&&!g.ent) {
       const q=sim.near(g.x|0,g.y|0); g.x=q.x; g.y=q.y;
     }
@@ -208,7 +216,9 @@ export function createStory(env) {
     const old=hud.quest?.text;
     while(!S.used) {
       if(g.ent){g.x=g.ent.x;g.y=g.ent.y;}
-      options.tick?.(g,S.dt);
+      const active=options.tick?.(g,S.dt);
+      if(short&&active===false){S.goal=null;hud.hot=null;return false;}
+      if(g.pass&&nearGoal(g))break;
       if(g.act==='float' && sim.floating(me) && dist(me,g)<=g.r) {
         if(options.autoRise) break;
         g.label=options.raised||'떠 있는 동안 기록하기';
@@ -219,6 +229,7 @@ export function createStory(env) {
     if(hud.quest&&old) hud.quest.text=old;
     S.goal=null; hud.hot=null; S.used=false;
     ev('inspect',{id:S.id,label}); if(!short)snd('pick');
+    return true;
   }
   // 실제 시점과 이동으로 계기를 돌린다. E로 고정, R로 측정 간격을 좁힌다.
   function* dial(kind, label, from, target, tolerance, onMove, fail, extra={}) {
@@ -234,7 +245,7 @@ export function createStory(env) {
       const dir=-Math.sin(home)*dx+Math.cos(home)*dy;
       idle=Math.abs(dir)+Math.abs(view.yaw-home)>.01?0:idle+S.dt;
       if(idle>12){
-        U('toast',care?'위치 맞추기':'장비 조절','A·D 또는 왼쪽 스틱으로 움직여. R로 미세 조절, E로 확정.',4);
+        U('toast',short?label:care?'위치 맞추기':'장비 조절',short?extra.guide:'A·D 또는 왼쪽 스틱으로 움직여. R로 미세 조절, E로 확정.',4);
         idle=0;
       }
       value=clamp(value+S.nudge+(fine?.22:.68)*(dir*S.dt+(view.yaw-home)*1.4),0,1);
@@ -242,16 +253,16 @@ export function createStory(env) {
       if(S.toggle){ fine=!fine; S.toggle=false; }
       S.dial.value=value; S.dial.fine=fine;
       onMove(value,attempts);
-      g.label=label+(fine?' · 미세':'')+(care||kind==='hatch'?'':' 고정');
+      g.label=label+(fine?' · 미세':'')+(short||care?'':' 고정');
       hud.quest.text=extra.guide || 'A·D 또는 드래그로 조절 · ← → 한 칸씩 · R 미세 조절 · E 고정';
       if(S.used){
         S.used=false;
-        const aligned=extra.accept?extra.accept(value):kind==='surface'?Math.round(value*15)>=12:kind==='pumpA'||kind==='pumpB'?Math.round(value*25)===Math.round(target*25):Math.abs(value-target)<=tolerance;
+        const aligned=extra.accept?extra.accept(value):kind==='surface'?Math.round(value*15)>=12:kind==='pumpA'||kind==='pumpB'?Math.round(value*25)===Math.round(target*25):Math.abs(value-target)<=tolerance+1e-8;
         if(aligned){
           value=target; onMove(value,attempts); break;
         }
         attempts++; S.dial.attempts=attempts;
-        U('toast',care?'위치 조절':kind==='hatch'?'손 위치 바꾸기':'다시 측정',fail(value),3.5);
+        U('toast',care?'위치 조절':kind==='hatch'?'손 위치 바꾸기':kind==='tow'?'민서가 손을 뺐다':'다시 측정',fail(value),3.5);
         if(attempts>=2) hint();
       }
       yield;
@@ -308,7 +319,7 @@ export function createStory(env) {
     sim.downed=null; sim.haz.fill(0); sim.zone.L=0; sim.zone.R=G.W; sim.zone.phase='story';
     sim.picks.length=0; me.inv=Array.from({length:4},(_,i)=>save?.inv?.[i]?{...save.inv[i]}:null);
     startStage(stageOnly?'intro':from);
-    if(short){hud.chapter='터널 탈출';hud.four=true;hud.total=3;hud.knock=null;}
+    if(short){hud.chapter='터널 탈출';hud.four=true;hud.total=3;hud.knock=hud.beats=hud.tug=hud.lift=null;}
     safe(mods().world,'setBreaker',true); safe(mods().world,'setHatch',false);
     if(stageOnly) return;
     clearDialog(); U('fade',0,.4);
@@ -348,6 +359,7 @@ export function createStory(env) {
   function update(dt,ctx) {
     if(!live) return;
     S.dt=dt; S.cineDt=ctx?.cineDt||dt; F.time+=dt;
+    if(S.beatGuard>0)S.beatGuard=Math.max(0,S.beatGuard-dt);
     if(short&&S.blur){
       // 쓰러진 위치에서 리안의 손을 찾는 동안에는 시선만 움직인다.
       const [,x,y]=chapters.intro;
@@ -359,10 +371,14 @@ export function createStory(env) {
     if(sim.downed){flow.retry(); return;}
     if(short&&flowWater(S,dt,api,snd,U)){
       const at=S.id,failures=(F.failedAt===at?F.failures||0:0)+1;
-      flow.retry(); F.failures=failures;F.failedAt=at; S.retrying=true;
-      U('toast','물이 길을 덮었다',failures>3?'바로 전 지점에서 다시 시작해. 여유 시간 30초.':'바로 전 지점부터 다시 시작해. 이번엔 10초 더 있어.',3);
+      const resumeCart=S.cartReady?{strap:F.strap}:null;
+      const resumeHatch=S.dial?.kind==='hatch'?S.resumeHatch||S.hatchStart:null;
+      flow.retry(); F.failures=failures;F.failedAt=at; S.retrying=true;S.resumeCart=resumeCart;
+      S.resumeHatch=resumeHatch;
+      U('toast','물이 길을 덮었다',(resumeHatch?'사다리 맨 위':resumeCart?'카트 앞':'직전 지점')+'에서 다시 시작해. 여유 시간 '+Math.min(failures*10,30)+'초.',3);
       return;
     }
+    if(short&&S.flood?.lost){hud.hot=null;art.hideRoute();return;}
     if(seq?.next().done) seq=null;
     if(!live) return;
     const g=S.goal;
@@ -371,7 +387,7 @@ export function createStory(env) {
       const visible=art.route(g,dt,near,S.flood);
       hud.hot={x:visible.x,z:visible.y,y:engine.heightAt(visible.x,visible.y)+m(visible.h??.4),
         near,guided:g.act!=='dial',key:g.act==='pal'?'R':g.act==='float'&&!sim.floating(me)?'Space':'E',
-        label:near?g.label:(visible.turn||'')+g.label+' · '+Math.ceil(d*.75)+'m',id:g.id};
+        label:near?g.arrival||g.label:(visible.turn||'')+g.label+' · '+Math.ceil(d*.75)+'m',id:g.id};
     } else { hud.hot=null; art.hideRoute(); }
     if(!short)greeting(dt);
     art.update(dt);
@@ -384,10 +400,12 @@ export function createStory(env) {
     ctx.story=hud;
   }
   function interact() {
+    if(hud.talk&&S.beatGuard>0){S.beatGuard=Math.max(S.beatGuard,.24);return;}
     if(hud.talk){ S.advance=true; return; }
     const g=S.goal;
     if(!g||S.lock) return;
-    if(!nearGoal(g)){ U('toast',g.label,'바닥의 표시를 따라 조금 더 가까이 와.',1.5); return; }
+    if(!nearGoal(g)){if(!g.away?.())U('toast',g.label,'바닥의 표시를 따라 조금 더 가까이 와.',1.5);return;}
+    if(g.pass||S.used)return;
     if(g.low&&me.stance!=='sit'&&me.stance!=='crawl'){
       U('toast','아래 틈을 봐야 해','C로 앉거나 Z로 엎드린 뒤 E를 눌러.',2.6);return;
     }
@@ -397,7 +415,7 @@ export function createStory(env) {
       else U('toast','다시 뜨기까지',Math.ceil(me.scd)+'초',1);
       return;
     }
-    if(g.accept&&!g.accept())return;
+    if(g.accept&&!g.accept(g))return;
     S.used=true;
   }
   function cleanup(){

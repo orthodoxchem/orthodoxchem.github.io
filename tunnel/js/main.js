@@ -8,6 +8,8 @@ import {makeGuide} from './guide.js';
 import { createMatch } from './match.js';
 import { createLobby } from './lobby.js';
 import { createSurface } from './surface.js';
+import { createFields } from './fieldUI.js';
+import { fieldTitle } from './fieldGame.js';
 import { connectIncidents, afterChapter, registerIncidents } from './incidents.js';
 import { THREE } from './lib.js';
 import { G, M, m, EYE, MAP_SEED, clamp, lerp, store } from './const.js';
@@ -38,7 +40,7 @@ const inp = { mx: 0, my: 0, ax: 0, ay: 0, atk: false, use: -1, pow: false, aimed
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 // story = 지금 판을 이끄는 쪽. 이야기(tale) 또는 배틀로얄(battle). 둘은 같은 모양의 객체다.
 let coach,guide,moves,minimap,flood;
-let tale = null, battle = null, mode = 'story', lobby, surface, match, netAt=0, pumpTimer;
+let tale = null, battle = null, mode = 'story', lobby, surface, fields, match, netAt=0, pumpTimer;
 const newSim = () => new G.Sim({ seed: qs.has('seed') ? +qs.get('seed') : 7, mapSeed: MAP_SEED, club: 'chem', duo: true, cast: true, story: true });
 
 // ── UI 와 이야기가 부르는 것 ──
@@ -48,6 +50,17 @@ const api = {
   setQuality(q) { quality = q; store.set('q', q); engine.setQuality(q); safe(chars, 'setQuality', q); },
   setMute(v) { mute = !!v; store.set('mute', mute); safe(audio, 'setMute', mute); },
   startBattle(code) { if(state==='title')lobby.open(typeof code==='string'?code:''); },
+  get fieldLabel(){return fieldTitle(store);},
+  fieldSound(name){safe(audio,'play',name);},
+  startFields(){
+    if(!short||!['title','result'].includes(state)||mode==='battle'||!fields)return;
+    moves.reset();coach.exit();guide.draw(false);minimap.hide();flood.update(null,0);
+    state='field';mode='story';paused=false;ending3d=false;unlock();
+    safe(ending,'hide');tale.cleanup();safe(chars,'reset',sim);
+    safe(audio,'unlock');safe(audio,'stopScene');safe(audio,'setMute',mute);
+    canvas.classList.remove('lost-focus');$('#ui').hidden=true;
+    fields.start();
+  },
   start(o) {
     if(state!=='title')return;
     if(!o?.cont && api.saved && !confirm('이야기를 처음부터 시작하면 현재 장면의 저장 기록이 바뀌어. 시작할까?'))return;
@@ -57,7 +70,10 @@ const api = {
     mode='story';story=tale;begin(s?.name,s);
   },
   get legacySaved() { return store.get('surface',null)||store.get('cp',null); },
-  get saved() { return short?store.get('four',null):api.legacySaved; },
+  get saved() {
+    const cp=short?store.get('four',null):api.legacySaved;
+    return short&&cp?.name==='signal'?{...cp,title:'민서가 간 카페칸'}:cp;
+  },
   switchEdition() {
     if(state!=='title')return;
     const url=new URL(location.href);url.search='';url.hash='';
@@ -122,6 +138,7 @@ function begin(startAt, save) {
   if (mode==='story' && qs.has('pos')) { const [x, y, a, p] = qs.get('pos').split(',').map(Number); if (sim.walk(x, y)) { sim.me.x = x; sim.me.y = y; } view.yaw = a || 0; view.pitch = p || 0; }
 }
 function toTitle() {
+  if(state==='field'){fields.stop();$('#ui').hidden=false;}
   moves?.reset();coach?.exit();guide?.draw(false);
   clearInterval(pumpTimer);match=null;lobby?.shutdown();tale?.cleanup?.();
   if(state==='surface'){surface.stop(); $('#surface').hidden=true;$('#ui').hidden=false;safe(audio,'setMute',mute);}
@@ -136,7 +153,7 @@ const titleView = () => { const c = sim.cars[3]; sim.me.x = c.x0 - 7.5; sim.me.y
 
 // ── 조작 ──
 addEventListener('keydown', e => {
-  if (state==='surface'||$('#lobby').open||e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code;
+  if (state==='field'||state==='surface'||$('#lobby').open||e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code;
   if(k==='Escape' && moves?.expanded){moves.close();return;}
   if (k === 'Escape' || k === 'KeyP') { if (state === 'play') { if (paused) api.resume(); else setPaused(true); } return; }
   if (k === 'KeyN' && state !== 'boot') { safe(ui, 'notes'); if(ui.notesOpen)unlock();return; }
@@ -214,7 +231,7 @@ const V = new THREE.Vector3(), ctx = { sim: null, me: null, view, time: 0, dt: 0
 let last = performance.now(), frames = 0, auto = null, pw = 1;
 function frame(now) {
   requestAnimationFrame(frame); const elapsed=Math.max(0,(now-last)/1000); let dt = Math.min(.05,elapsed); last = now; if (!(dt > 0)) dt = 0.016; tm += dt;
-  if (!sim || state==='surface') return;
+  if (!sim || state==='surface'||state==='field') return;
   if(state==='title'){
     // 표지가 메뉴를 완전히 덮는다. 30명과 열차를 뒤에서 계속 그리지 않는다.
     if(frames<3&&++frames===3){window.READY=true;bootEl.classList.add('done');}
@@ -230,7 +247,7 @@ function frame(now) {
     if (!me.alive) { inp.mx = inp.my = 0; inp.atk = false; inp.use = -1; } else if (auto && mode === 'story') auto.input(dt, inp, view, story, sim); else if (!auto) {readInput(dt);guide.steer(dt,inp,view,sim);}
     const waking=tale.S.four&&tale.S.blur;
     if(waking){inp.mx=inp.my=0;inp.pow=false;}
-    moves.input(me.alive&&!waking&&!ending3d&&!story.lock&&!tale.S.dial&&!tale.S.ride,false,me);
+    moves.input(me.alive&&!waking&&!ending3d&&!story.lock&&!tale.S.dial&&!tale.S.ride,false,me,!!tale.S.keepLow);
     if (!ending3d) sim.step(dt, inp); inp.jump=false;inp.gesture=''; inp.use = -1; inp.pow = false; story.update(dt, ctx); if(state==='surface')return; events(ctx);
   }
   if(story.choice && mouse.locked)unlock();
@@ -305,6 +322,7 @@ const T30 = window.T30 = { engine, G, view, api, ctx, sim: null, get world() { r
     guide=makeGuide({tale,ui,root:$('#ui'),onReach:()=>moves.reach()});
     moves=makeMovement({root:$('#ui'),engine,inp,keys,view,ui,guide,calm});
     surface=createSurface({root:$('#surface'),store,onTitle:toTitle,engine,api,chars});
+    fields=createFields({root:$('#field'),store,onTitle:toTitle,engine,api,chars});
     lobby=createLobby({root:$('#lobby'),G,store,start:startNetwork,unlock:()=>safe(audio,'unlock'),
       packet:(seat,msg)=>match?.receive(seat,msg), drop:seat=>match?.drop(seat),
       disconnect:reason=>{if(state==='play' && mode==='battle' && !sim.over){toTitle();lobby.open('',reason);}}

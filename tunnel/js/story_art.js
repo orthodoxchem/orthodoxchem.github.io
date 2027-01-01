@@ -1,6 +1,14 @@
 // 이야기 모드에서만 만드는 소품과 측정창. 카메라, 조명, 길찾기는 원래 월드를 공유한다.
 import { m, clamp } from './const.js';
+import { waterDepth } from './flood.js';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
+
+// 앞뒤 축 간격 1.1, 바닥에서 앞바퀴 밑까지 .005, 누운 가방의 윗면 .234.
+// v=.62일 때 앞바퀴 밑이 가방을 통과한다. 손잡이는 뒷축 바로 위에 있다.
+export function cartTilt(v=0){
+  const sin=.336*clamp(v,0,1),cos=Math.sqrt(1-sin*sin);
+  return {sin,cos,angle:Math.asin(sin),dx:1.015*sin,dy:1.015*(cos-1)};
+}
 
 export function createFieldArt(engine,sim,view) {
   const T=engine.THREE;
@@ -31,7 +39,7 @@ export function createFieldArt(engine,sim,view) {
     parent.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
     parent.clear();
   }
-  let gateState=null,released=0,seat=null,levitation=0;
+  let gateState=null,released=0,seat=null,levitation=0,ping=null;
   // 좌판 중심이 (x,z)다. 차체는 +X 방향이고 손잡이는 뒤에서 미는 학생 쪽을 향한다.
   // 접힌 천, 프레임, 앞뒤 차축을 각각 한 메시로 묶어 이동 중에는 변환만 갱신한다.
   function buildChair(){
@@ -129,9 +137,9 @@ export function createFieldArt(engine,sim,view) {
     for(const {wheel,r} of wheels)wheel.rotation.z=-root.position.x/r;
   }
 
-  function clear() { empty(props); seat=null; updateProp=nil; graphic=null;gateState=null;card.hidden=true; }
+  function clear() { empty(props); seat=null; updateProp=nil; graphic=null;gateState=ping=null;card.hidden=true; }
   function set(kind,x,z) {
-    empty(props); seat=null; updateProp=nil;gateState=null;
+    empty(props); seat=null; updateProp=nil;gateState=ping=null;
     props.position.set(x,floor(x,z)+.018,z);
     if(kind==='daylight'){
       // 카메라가 덮개 바로 밑까지 올라온다. 뚫린 환기구로 엔딩과 같은 새벽 하늘을 보여 준다.
@@ -152,6 +160,18 @@ export function createFieldArt(engine,sim,view) {
         const a=i*Math.PI/6;
         orb(.042,0x424d57,1.185*Math.cos(a),m(9.03),1.185*Math.sin(a));
       }
+    } else if(kind==='aidStep'){
+      // 카운터 발판 윗면과 민서 신발의 높이를 맞춘다. 최대 수위 24cm보다 높다.
+      box(1.48,.38,1.52,0x244350,.04,.19,0);
+      box(1.52,.052,1.56,0x74878c,.04,.399,0);
+      for(let i=-6;i<=6;i++)box(1.3,.012,.016,0x324449,.01,.431,i*.107);
+      for(const d of [-1,1])box(1.52,.019,.045,0xe7ba52,.04,.43,d*.73);
+      box(.053,.065,1.54,0xf8bd41,.797,.394,0);
+      const kit=new T.Group();props.add(kit);kit.position.set(.49,.44,.47);kit.rotation.y=.42;
+      mesh(kit,new T.BoxGeometry(.43,.197,.287),0xb23b35,0,.1,0);
+      mesh(kit,new T.BoxGeometry(.444,.03,.295),0x751e23,0,.184,0);
+      for(const side of [false,true])mesh(kit,new T.BoxGeometry(side?.162:.046,.009,side?.046:.162),0xfff9e9,0,.205,0,true);
+      for(const i of [-1,1])mesh(kit,new T.BoxGeometry(.05,.066,.012),0xd9dee1,i*.158,.157,-.145);
     } else if(kind==='glass'){
       released=levitation=0;
       box(.035,1.52,2.35,0x9cdadd,0,.76,0,true,.17);
@@ -170,17 +190,49 @@ export function createFieldArt(engine,sim,view) {
         for(const o of props.children.slice(i))bags.push([o,o.position.y,o.position.z,o.rotation.x]);
       }
       caseAt(.968,.23,-.3,.47,.44,.78,0x173849,.058);
-      caseAt(.955,.35,.396,.43,.7,.57,0x593638,-.085);
-      caseAt(.89,.832,.024,.445,.4,.94,0xb06936,.195);
+      caseAt(.955,.35,sim.fourGate?.22:.396,.43,.7,sim.fourGate?.3:.57,0x593638,-.085);
+      caseAt(.89,.832,sim.fourGate?-.12:.024,.445,.4,.94,0xb06936,.195);
       const loop=mesh(props,new T.TorusGeometry(.076,.019,7,24),0xffc43c,1.245,.34,-.13,true);
       loop.rotation.y=Math.PI/2;
       const light=orb(.065,0xffca4e,1.253,.19,-.14,true);
+      // 카페칸의 같은 짐받이 양 끝. 3호차에서는 보이지도, 들리지도 않는다.
+      let rail=null;
+      if(sim.fourGate){
+        rail=new T.Group();props.add(rail);rail.name='카페칸 · 짐받이 난간';
+        rail.position.z=.85;
+        const tube=(x,y,h,rot=false)=>{
+          const p=mesh(rail,new T.CylinderGeometry(.038,.038,h,10),0xffb72b,x,y,-.41);
+          if(rot)p.rotation.z=Math.PI/2;
+        };
+        tube(.89,1.04,1.14,true);
+        for(const x of [.35,1.43]){
+          tube(x,.52,1.04);
+          mesh(rail,new T.CylinderGeometry(.087,.087,.095,10),0x374552,x,.05,-.41);
+          for(const dx of [-.048,.048]){
+            const stripe=mesh(rail,new T.CylinderGeometry(.043,.043,.028,10),0x233340,x+.26*(x<1?1:-1)+dx,1.04,-.41);
+            stripe.rotation.z=Math.PI/2;
+          }
+        }
+        const waves=Array.from({length:3},()=>mesh(rail,new T.TorusGeometry(.14,.011,5,30),0xffe69e,0,1.04,-.41,true,.8));
+        for(const wave of waves)wave.rotation.y=Math.PI/2;
+        let hit=-10,from=0;
+        ping={start(who){hit=clock;from=who==='min'?.39:1.37;},animate(){
+          const t=clock-hit;
+          rail.position.y=-.018*Math.sin(t*49)*Math.exp(-t*9);
+          waves.forEach((wave,i)=>{
+            const u=(t-i*.052)/.39;
+            wave.visible=u>=0&&u<1;
+            if(wave.visible){wave.position.x=from+(1.76-2*from)*u;wave.scale.setScalar(.32+1.5*u);wave.material.opacity=1-u;}
+          });
+        }};
+      }
       const field=[];
       for(let i=0;i<3;i++){
         const rim=mesh(props,new T.TorusGeometry(.55,.011,6,40),0xffb6c7,.91,.3,0,true,.76);
         rim.rotation.x=Math.PI/2;field.push(rim);
       }
       updateProp=()=>{
+        ping?.animate();
         field.forEach((o,i)=>{
           const u=(clock*.8+i/3)%1;
           o.visible=levitation>.02;o.position.y=.1+u*1.22;
@@ -282,13 +334,17 @@ export function createFieldArt(engine,sim,view) {
       updateProp=()=>{
         const v=graphic?.kind==='slope'?graphic.value:0;
         const {open,slot,aside,roll}=state;
+        const {sin,cos,angle}=cartTilt(state.tilt);
         pack.visible=!!state.jammed;
         pack.position.x=1.058-roll*(1-open)*1.13;
         pack.position.z=-.82*aside;
         for(const [o,ox,oz,oy] of trolley){
-          o.position.x=ox+1.92-roll*(1-open)*1.13;
+          // X가 큰 쪽이 뒷바퀴다. 1번은 통째로 들고 2번은 뒷축에서만 회전한다.
+          const x=ox-.55,y=oy-.115;
+          o.position.x=2.47-roll*(1-open)*1.13+x*cos+y*sin;
           o.position.z=oz-aside*.82;
-          o.position.y=oy+(state.lift||0)*.15;
+          o.position.y=.115-x*sin+y*cos+(state.lift||0)*.15;
+          o.rotation.set(o.rotation.x,0,-angle,'ZXY');
         }
         if(state.strap&&!strap)strap=tieStrap();
         strap?.(!!state.strap);
@@ -345,13 +401,13 @@ export function createFieldArt(engine,sim,view) {
     }
   }
   function guide(g,dt,near,flood){
-    const routeHeight=(x,y)=>Math.max(floor(x,y),flood?m(.375+.31*flood.level):0);
+    const routeHeight=(x,y)=>Math.max(floor(x,y),flood?m(.35+waterDepth(flood.visibleLevel??flood.level)):0);
     const me=sim.me, eye=engine.heightAt(me.x,me.y);
     if(lastGoal!==g.id || clock>=stepAt){
       lastGoal=g.id; stepAt=clock+.29;
       path=near?[]:sim.findPath(me.x,me.y,g.x,g.y,me,6000)||[];
     }
-    route.visible=g.act!=='dial';
+    route.visible=g.act!=='dial'&&!(near&&g.rhythm);
     dots.forEach((o,i)=>{
       const p=path[i+1];o.visible=!!p&&!near;
       if(o.visible){
@@ -377,6 +433,7 @@ export function createFieldArt(engine,sim,view) {
   return {
     route:guide,hideRoute(){route.visible=false;},set,clear,chair,
     release(v){released=v;},lift(v){levitation=v;},
+    tap(who){ping?.start(who);},
     gate(values){if(gateState)Object.assign(gateState,values);},
     read(kind,data={}){
       graphic=kind?{kind,...data}:null;card.hidden=!graphic;
@@ -403,7 +460,7 @@ function paint(c,g){
   rect(0,0,5,200,mint);text(g.title||'관측 기록',20,28,17,mint);text(g.tag||'',430,28,14,amber,'right');
   line(18,42,432,42,shade,1);text(g.hint||'',21,182,15,paper);
   if(g.kind==='hatch'){
-    const x=65+316*v,col=v>=.78?mint:amber;
+    const x=65+316*v,col=v>=.78-1e-8?mint:amber;
     line(29,100,65,100,grey,12);
     line(65,100,393,100,shade,23);
     for(let i=0;i<9;i++)line(83+i*36,90,83+i*36,97,grey,2);
@@ -412,6 +469,50 @@ function paint(c,g){
     line(65,100,x,100,col,4);dot(x,100,6,col);
     line(x,151,x,116,col,5);line(x-11,129,x,116,col,4);line(x+11,129,x,116,col,4);
     text('손',x+19,149,14,col);
+  }else if(g.kind==='tow'){
+    const {angle,sin,cos}=cartTilt(v);
+    const target=g.target??.72,radius=g.tolerance??.1;
+    const fit=Math.abs(v-target)<=radius+1e-8,high=!fit&&v>target;
+    const warn='#ff9383',col=fit?mint:high?warn:amber;
+    const axle=274,y=141,span=120,front=axle-span*cos,fy=y-span*sin;
+    const floor=y+12,top=floor-span*cartTilt(target-radius).sin;
+    // 옆에서 본 앞바퀴와 뒷바퀴. 윗단의 짐은 한계선 너머에서만 오른쪽으로 밀린다.
+    line(22,floor+2,309,floor+2,grey,3);
+    c.save();c.translate(axle,y);c.rotate(angle);
+    rect(-span-6,-15,span+12,7,grey);
+    rect(-span-6,-38,span+12,5,grey);
+    rect(-span-2,-42,4,43,grey);rect(-2,-46,4,47,grey);
+    rect(-3,-48,19,5,paper);
+    rect(-92,-32,46,17,'#b79675');rect(-73,-32,7,17,'#e5c796');
+    const load=-74+(high?clamp((v-target-radius)*94,0,17):0);
+    rect(load,-58,55,20,high?warn:'#ba91a9');rect(load+21,-58,10,20,'#ecd3c2');
+    c.restore();
+    for(const [x,h,color] of [[front,fy,col],[axle,y,grey]]){
+      dot(x,h,12,color);dot(x,h,8,shade);dot(x,h,3,paper);
+    }
+    const bag=fit?front-57:31;
+    rect(bag,top,59,floor-top,amber);
+    for(const side of [5,50])rect(bag+side,top,4,floor-top,'#986039');
+    text('가방',bag+29,floor-7,14,'#152234','center');
+    if(fit){
+      line(front+8,top+11,front+40,top+11,mint,3);
+      for(const dy of [-7,7])line(front+31,top+11+dy,front+40,top+11,mint,3);
+    }else{
+      for(let x=94;x<front-16;x+=8)line(x,top,x+4,top,amber,2);
+      const tip=high?fy+13:fy-24;
+      line(120,high?fy-15:fy-1,120,tip,col,3);
+      for(const dx of [-6,6])line(120+dx,tip+(high?-7:7),120,tip,col,3);
+    }
+    // 2D 눈금과 판정이 같은 범위를 쓴다. 색을 구별하지 않아도 현재 위치가 보인다.
+    const scale=v=>153-100*v,upper=scale(target+radius),lower=scale(target-radius);
+    rect(328,53,11,100,shade);rect(328,53,11,upper-53,'#9c514b');
+    rect(328,upper,11,lower-upper,mint);
+    text('짐 쏠림',355,67,14,high?warn:grey);
+    text('맞음',355,scale(target)+5,14,mint);
+    text('낮음',355,141,14,!fit&&!high?amber:grey);
+    line(317,scale(v),347,scale(v),'#0c1d2c',7);
+    line(317,scale(v),347,scale(v),paper,3);
+    dot(317,scale(v),4,col);
   }else if(g.kind==='brake'){
     const y=124-v*52,col=g.open?mint:amber;
     rect(20,149,410,5,grey);
@@ -442,7 +543,7 @@ function paint(c,g){
     }else{
       rect(50,87,335,44,'#c98d70');dot(386,109,22,'#c98d70');
       rect(43,79,106,60,'#4c7883');rect(130,79,19,60,'#7497a1');
-      const wound=58+334*.66,match=Math.abs(v-.66)<=(g.tolerance??.066);
+      const wound=58+334*.66,match=Math.abs(v-.66)<=(g.tolerance??.066)+1e-8;
       dot(wound,109,12,'#862e34');line(wound,55,wound,76,amber,3);
       line(wound,142,wound,158,amber,3);
       const edge=match?mint:paper;

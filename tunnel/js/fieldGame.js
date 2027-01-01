@@ -1,0 +1,130 @@
+import {cases,allyLines} from './relayCases.js';
+import {createLab} from './fieldLab.js';
+import {makeMap,startField,move,take,side,goal,items} from './fieldRoute.js';
+
+// 그날 첫 보급품의 안주머니. 본편의 길찾기에 필요한 사실은 가방 없이도 얻는다.
+export const pockets=[
+  ['일회용 카메라','플래시가 터지자 도윤이 귀를 막았다. 나도 그랬다. 서로 모른 척하고 두 번째 사진은 플래시를 끄고 찍었다.'],
+  ['식은 손난로','비닐에 볼펜으로 쓴 사용 시간이 적혀 있다. 그 옆 작은 글씨. “시온아, 양말 마르기 전에 신지 마.” 리안이 자기 양말을 슬쩍 벗었다.'],
+  ['다리 밑에서','가방 안쪽에 테이프로 붙여 둔 짧은 연필. 도윤은 난간에 우리 이름을 쓰려다 손을 멈췄다. “앞장서서 갔다고 쓰면 기다리는 줄 알잖아.” 우리는 지나간 시각만 적었다.'],
+  ['두 개에 천 원','젖은 영수증에 남은 글자는 그것뿐이었다. 민서가 말했다. “은결이는 꼭 이런 거 사. 하나만 필요해도. 남는 거 나 주려고.”'],
+  ['흙 묻은 장갑','짝이 안 맞았다. 둘 다 왼손이었다. 도윤이 한 짝을 뒤집어 오른손에 끼웠다. 민서가 나머지 한 짝을 가져가 도윤의 빈손에 끼워 줬다.'],
+  ['물 한 모금','리안이 병뚜껑을 못 돌렸다. 내가 손을 내밀자 병을 등 뒤로 감췄다. “또 얼까 봐 그래.” 나는 뚜껑만 열고 병은 돌려줬다.'],
+  ['녹슨 동전','우리는 동전 하나를 네 번 던졌다. 앞면이 나오면 내일 배가 올 거라고 정해 놓고. 네 번째에도 뒷면이 나왔다. 민서는 손바닥으로 동전을 뒤집었다.'],
+  ['비상용 이어폰','한쪽만 소리가 났다. 넷이 돌아가며 같은 여덟 마디를 들었다. 도윤 차례가 조금 길었다. 아무도 빨리 달라고 하지 않았다.'],
+  ['집에 가는 표','누군가 승차권 뒷면에 갈아탈 곳을 세 번 고쳐 썼다. 마지막 줄은 길 안내가 아니었다. “엄마 나 안 잃어버렸어. 길이 바뀐 거야.”'],
+  ['볼펜 한 자루','병원 대기실에서 엄마 번호를 적는데 끝 두 자리가 생각이 안 났다. 손에서 펜을 빼자 거짓말처럼 떠올랐다. 내가 우는 동안 리안이 받아 적었다.'],
+  ['빈 녹음','무전기 녹음 버튼을 눌렀다. “엄마.” 다음 말이 안 나왔다. 나중에 들어 보니 옆에서 셋이 조용히 숨을 쉬고 있었다. 지우려다 저장했다.'],
+  ['선반의 열쇠','도윤이 열쇠를 돌리고도 문 앞에서 비켜서지 않았다. “저날도 이렇게 열렸어. 내가 다시 닫았어.” 민서가 먼저 문턱을 넘었다. “알아. 이번엔 네가 열었어.”'],
+  ['김 서린 창','가방에서 천을 꺼내려는데 민서가 내 손을 잡았다. 창에 낀 김 위로 커다란 하트를 그리고 금을 쫙 그었다. 맞은편에서 은결이가 배를 잡고 웃었다.'],
+  ['필름 한 장','한 장 남은 필름을 꺼냈다. “또 단체 사진이야?” 도윤이 고개를 저었다. “이번엔 찍어 준 사람 찍자.” 선생님께 드릴 사진은 우리가 찍기로 했다.']
+];
+
+export function getRecord(store){
+  const r=store.get('field14',null);
+  return r?.v===1&&Array.isArray(r.days)&&r.days.length<=14?r:
+    {v:1,days:[],active:null,best:{},elapsed:0};
+}
+export function fieldTitle(store){
+  const r=getRecord(store),a=r.active;
+  return a?a.day+'일차 · '+(a.site+1)+'/6':r.days.length===14?'구조 기록':r.days.length?(r.days.length+1)+'일차':'14일 생존';
+}
+function restore(map,a){
+  const f=a.field;
+  if(!f||!Array.isArray(f.tiles)||f.tiles.length!==map.h||!f.tiles.every(r=>typeof r==='string'&&r.length===map.w)||
+     !Array.isArray(f.visited)||!f.tiles[f.z]?.[f.x]||goal(map,f)!==f.focus||!(f.limit>0)||!(f.spent>=0))return null;
+  return {...f,level:map.level};
+}
+export function expedition(store){
+  let record=getRecord(store),a=record.active,chapter,brief,map,s,lab=null,kind,station;
+  function save(){
+    if(a&&s){const {level,...data}=s;a.field=data;}
+    record.active=a;store.set('field14',record);
+  }
+  function load(){
+    closeLab();
+    chapter=cases[a.day-1];brief=chapter.sites[a.site];map=makeMap(a.day,a.site,brief);
+    s=restore(map,a)||startField(map,chapter.options[a.pick].effect,a.carry,0);
+    if(!a.work)a.work={};
+    if(s.done)s=startField(map,chapter.options[a.pick].effect,a.carry,0);
+    save();
+  }
+  if(a){
+    if(cases[a.day-1]?.sites?.[a.site]&&[0,1].includes(a.pick))load();
+    else a=null;
+  }
+  function begin(day,pick){
+    if(a||day<1||day>Math.min(14,record.days.length+1)||!cases[day-1]?.options[pick])return false;
+    a={day,pick,site:0,carry:0,pack:0,spent:0,fails:0,work:{},field:null,log:[],seconds:0};
+    load();return true;
+  }
+  function retry(){
+    const attempt=s.attempt+1;
+    if(s.visited.includes('P'))a.pack=Math.max(0,a.pack-1);
+    if(s.visited.includes('A'))a.log.pop();
+    a.fails++;a.work={};closeLab();s=startField(map,chapter.options[a.pick].effect,a.carry,attempt);save();
+  }
+  function collect(k){
+    if(!take(map,s,k))return false;
+    if(k==='P')a.pack++;
+    if(k==='A')a.log.push(brief.clue);
+    save();return true;
+  }
+  function job(k=s.focus){
+    if(k==='A')return [brief.job,brief.why,brief.after];
+    if(k==='B')return brief.extra||side[map.aux];
+    if(k==='F'){
+      const [job,why,done,obstacle]=map.pair;
+      return [job,why,allyLines[a.day-1][a.site]+'\n'+done,obstacle];
+    }
+    if(k==='C')return ['현장 단서 살피기',brief.why,brief.pre||brief.why];
+    if(k==='P')return ['비상 가방 챙기기','지도에서 우회 거리를 확인하자.','구조판 한 개와 능력 한 번을 얻었다.'+(a.site<5?' 다음 현장에서도 능력 한 번이 추가된다.':'')];
+    if(a.site===5&&a.day===14)return ['중앙 홀에서 우리 반과 합류하기','선생님과 친구들이 2번 승강장 앞에서 기다리고 있다.',''];
+    return ['출구로 이동하기',a.site===5?'네 명이 함께 이 구역을 떠나자.':'다음 목적지는 '+chapter.sites[a.site+1].name+'.',''];
+  }
+  function closeLab(){lab?.dispose();lab=null;kind=station=null;}
+  function openLab(reset=false,muted=false){
+    closeLab();
+    const k=s.tiles[s.z][s.x];
+    if(k!==s.focus||!['A','B'].includes(k)||s.lost)return false;
+    station=k;kind=k==='A'?brief.puzzle:map.aux;
+    lab=createLab(kind,(map.seed+(k==='B'?3967:0))%10000,a.day);
+    lab.setMuted(true);
+    if(reset||!Array.isArray(a.work[k]))a.work[k]=[];
+    for(const i of a.work[k])lab.act(i);
+    lab.setMuted(muted);save();return true;
+  }
+  function act(i){
+    if(!lab||!Number.isInteger(i)||lab.solved)return false;
+    lab.act(i);
+    a.work[station].push(i);
+    if(lab.solved){
+      const k=station;delete a.work[k];closeLab();return collect(k);
+    }
+    save();return false;
+  }
+  function walk(d,tool){
+    const msg=move(map,s,d,tool);save();return msg;
+  }
+  function next(){
+    if(s.focus!=='>'||!take(map,s,'>'))return;
+    a.spent+=s.spent;a.carry=s.visited.includes('P')?1:0;
+    if(a.site===5){
+      const day=a.day,run={day,pick:a.pick,pack:a.pack,fails:a.fails,spent:a.spent,seconds:Math.round(a.seconds)};
+      const fresh=day>record.days.length;
+      if(fresh)record.days.push(run);
+      const best=record.best[day];
+      if(!best||run.pack>best.pack||run.pack===best.pack&&run.spent<best.spent)record.best[day]=run;
+      a=null;s=null;save();return {day,run,fresh};
+    }
+    a.site++;a.work={};a.field=null;load();return {site:a.site};
+  }
+  function time(dt){if(a){a.seconds+=dt;record.elapsed+=dt;}}
+  return {get record(){return record;},get active(){return a;},get map(){return map;},get chapter(){return chapter;},
+    get site(){return brief;},get s(){return s;},get lab(){return lab;},get station(){return station;},
+    get instrument(){return items[kind];},begin,save,load,walk,retry,job,openLab,closeLab,act,next,time,
+    inspect(k){
+      if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];
+      return '';
+    }};
+}

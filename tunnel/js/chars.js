@@ -552,7 +552,7 @@ export async function createChars(engine, sim, opts = {}) {
     if (c.flinchT > 0) c.flinchT -= dt; if (c.swingT > 0) { c.swingT -= dt; c.wAngry = 1; } if (c.throwT > 0) c.throwT -= dt;
     c.wAngry = Math.max(0, c.wAngry - dt * 0.7);
     const swingK = c.swingT > 0 ? 1 - c.swingT / 0.4 : -1, throwK = c.throwT > 0 ? 1 - c.throwT / 0.5 : -1;
-    const bracing=e.grip==='cart'||e.grip==='frost';
+    const bracing=e.grip==='cart'||e.grip==='frost'||e.grip==='rail';
     if(bracing)c.wHold=0;
     else ease(c, 'wHold', c.hasLight && c.recover<.15 && c.offer<.1 && c.wSit < .3 && c.crawl<.1 && !(e.jumpH>.02) && c.sprint<.4 && c.wCold < .3 && c.wGrip < .3 && !(c.id === 1 && e.talk > 0) ? 1 : 0, 6, dt);
     if(c.phone)c.phone.visible=c.wHold>.5&&c.crawl<.35;
@@ -633,7 +633,15 @@ export async function createChars(engine, sim, opts = {}) {
     motion.signal(c,e,false);
     if(c.recover>.005||c.offer>.001)wakingPose(c,time);
     if(ctx.aftermath&&(c.id===13||c.id===11))firstAidPose(c,e,dt,time,ctx);
-    if(bracing)braceProp(c,e,time);
+    if(e.grip==='rail'){
+      // 민서는 카페칸의 +X 방향을 본다. 다친 왼팔은 그대로 두고 오른손으로 옆 난간을 친다.
+      const k=1/c.scale,beat=e.gesture==='reach'?Math.max(0,1-(.65-e.gestureT)/.24):0;
+      const rebound=Math.sin(beat*Math.PI)*.135;
+      ikArm(P,md,'right',-.465*k,(1.139+rebound)*k,.14*k,-.81,-1,-.51,1);
+      handQuat(careHand,true,.02,-.31,1,0,-1,-.26);
+      setWorldRot(q,BI.rightHand,careHand.x,careHand.y,careHand.z,careHand.w,1);
+      curl(q,'right',.68,.92,.47,.4);
+    }else if(bracing)braceProp(c,e,time);
     if(ps==='chair'||ps==='pushChair'){
       if(c.phone)c.phone.visible=false;
       chairPose(c,ps==='pushChair',ps==='chair'?(ctx.seatWeight??1):1);
@@ -823,11 +831,11 @@ export async function createChars(engine, sim, opts = {}) {
         continue;
       }
       // ── 위치, 방향 ──
-      const gy = engine.heightAt(e.x, e.y);
+      const gy = engine.heightAt(e.x, e.y)+(e.grip==='sleeve'?.452:0);
       if (e.alive || !c.frozen) root.position.set(e.x, gy+m(e.jumpH||0), e.y);
       const dxMe=S.me.x-e.x,dzMe=S.me.y-e.y,close=dxMe*dxMe+dzMe*dzMe;
       if(e.talk>0)c.listen=2.8;else c.listen=Math.max(0,c.listen-dt);
-      const bracing=e.grip==='cart'||e.grip==='frost';
+      const bracing=e.grip==='cart'||e.grip==='frost'||e.grip==='rail';
       c.addressing=S.story && !bracing && !e.foe && e.lookId<=0 && close>.12 && close<16 && (c.listen>0||
         (ctx.story?.talk && close<5.8 && (e.pose==='sit'||e.pose==='crouch') && dxMe*fdx+dzMe*fdz<-.35));
       c.eye=view.y-gy;

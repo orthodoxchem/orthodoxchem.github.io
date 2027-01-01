@@ -2,6 +2,9 @@
 import { THREE } from './lib.js';
 import { G, m, clamp } from './const.js';
 
+// m 단위. 같은 함수로 수면, 길 표시, 수위계를 계산한다.
+export const waterDepth=rise=>.018+.78*clamp(rise,0,1);
+
 function makeWater() {
   const width=G.W-3, depth=G.H-1;
   const geo=new THREE.PlaneGeometry(width,depth,width*2,depth*2).rotateX(-Math.PI/2);
@@ -49,7 +52,7 @@ function makeWater() {
         vec3 water=mix(vec3(.013,.05,.069),vec3(.044,.153,.181),.48+.22*b+.22*a);
         water+=vec3(.09,.195,.25)*edge+vec3(.25,.48,.56)*ring;
         water+=vec3(.82,.87,.76)*shine*(.57+.13*c);
-        float alpha=.27+.13*rise+.12*edge+.19*shine+.16*ring;
+        float alpha=.36+.20*rise+.12*edge+.19*shine+.16*ring;
         alpha*=smoothstep(.02,.28,ray.y)*(1.-smoothstep(12.,33.,d));
         gl_FragColor=vec4(water,alpha);
         #include <tonemapping_fragment>
@@ -85,30 +88,34 @@ function makeClock() {
       #ui .flood-clock time{font-size:20px}
       #ui .flood-clock strong,#ui .flood-clock span{font-size:11px}
     }
-    @media(max-width:410px){#ui .flood-clock strong{font-size:0}#ui .flood-clock strong::after{content:"침수";font-size:11px}}
+    @media(max-width:410px){#ui .flood-clock strong{font-size:10px}}
     </style>
     <div><strong>침수 경보</strong><time role="timer" aria-label="남은 시간"></time></div>
     <span></span><i></i>`;
   row.append(root);
-  return {root,time:root.querySelector('time'),text:root.querySelector('span'),bar:root.querySelector('i')};
+  return {root,time:root.querySelector('time'),text:root.querySelector('span'),bar:root.querySelector('i'),depth:root.querySelector('strong')};
 }
 
 export function createFlood(scene,snd=()=>{}) {
   const water=makeWater(), uniforms=water.material.uniforms;
   scene.add(water);
-  let clock=null,prev=Infinity,disposed=false;
+  let clock=null,prev=Infinity,disposed=false,shown=null;
   function update(S,dt){
     if(disposed)return;
     const f=S?.flood;
     water.visible=!!f;
     if(!f){
       if(clock&&!clock.root.hidden)clock.root.hidden=true;
-      prev=Infinity;return;
+      prev=Infinity;shown=null;return;
     }
-    const rise=clamp(Number(f.level)||0,0,1);
+    const target=clamp(Number(f.level)||0,0,1);
+    // 다음 구간의 밀려드는 물도 컷이 바뀌는 한 프레임에 수면이 튀지 않게 한다.
+    shown=shown===null||shown>target?target:Math.min(target,shown+dt*.084);
+    f.visibleLevel=shown;
+    const rise=shown;
     uniforms.rise.value=rise;
     uniforms.time.value+=Math.max(0,dt||0);
-    water.position.y=m(.35+.025+.31*rise);
+    water.position.y=m(.35+waterDepth(rise));
     const seconds=Math.max(0,Math.ceil(f.remaining||0));
     const quiet=!f.active||S.lock||S.choice||dt<=0;
     if(quiet){
@@ -119,6 +126,8 @@ export function createFlood(scene,snd=()=>{}) {
     if(!clock)clock=makeClock();
     if(clock){
       const {root,time,text,bar}=clock;
+      const depth='수심 '+Math.round(waterDepth(rise)*100)+'cm';
+      if(clock.depth&&clock.depth.textContent!==depth)clock.depth.textContent=depth;
       const warning=f.warning||'수위가 올라간다';
       const urgent=seconds<=10?'2':seconds<=30?'1':'0';
       const resumed=root.hidden;

@@ -88,8 +88,91 @@ function rescueDeck(engine){
     glow.position.set(x,1.064,z+.097);glow.scale.setScalar(.7);deck.add(glow);
     lamps.push({light,glow});
   }
+  // 1일차의 길 안내용 07호. 물건을 내리는 줄은 기체 아래 윈치와 무전기 걸쇠 사이를 잇는다.
+  const flight=new T.Group(),airframe=new T.Group(),radio=new T.Group(),rotors=[];
+  flight.name='rescue-delivery';airframe.name='relay-drone-07';radio.name='damaged-radio';
+  deck.add(flight);flight.add(airframe,radio);flight.visible=false;
+  const ivory=painted(0xeee7ca),ink=painted(0x192c3b,.27),amber=painted(0xf7b843);
+  const emit=color=>new T.MeshBasicMaterial({color,toneMapped:false});
+  const mint=emit(0x6bf5cd),red=emit(0xff6651),white=emit(0xffefae);
+  function strut(a,b,r,mat,parent){
+    const A=new T.Vector3(...a),B=new T.Vector3(...b),dir=B.clone().sub(A);
+    const shaft=pole((A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2,r,dir.length(),mat,parent);
+    shaft.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize());return shaft;
+  }
+  box(0,.008,0,.312,.103,.231,ivory,airframe);
+  box(0,.064,0,.242,.053,.167,amber,airframe);
+  box(0,-.057,0,.273,.044,.193,ink,airframe);
+  const rotorGlass=new T.MeshBasicMaterial({color:0xb0c6cd,transparent:true,opacity:.16,depthWrite:false,side:T.DoubleSide});
+  for(const side of [-1,1]){
+    for(const end of [-1,1]){
+      const x=side*.238,z=end*.168;
+      strut([0,.006,0],[x,.038,z],.019,ink,airframe);
+      pole(x,.046,z,.037,.091,steel,airframe);pole(x,.016,z,.041,.028,side<0?mint:red,airframe);
+      const rotor=new T.Group();rotor.position.set(x,.103,z);airframe.add(rotor);rotors.push(rotor);
+      mesh(new T.CircleGeometry(.145,18).rotateX(-Math.PI/2),rotorGlass,0,0,0,rotor);
+      box(0,.002,0,.297,.007,.027,ink,rotor);box(0,.002,0,.027,.006,.297,ink,rotor);
+      for(const s of [-1,1])box(s*.13,.007,0,.033,.006,.027,amber,rotor);
+    }
+    strut([side*.112,-.043,0],[side*.163,-.176,0],.011,steel,airframe);
+    box(side*.163,-.181,0,.033,.024,.246,ink,airframe);
+  }
+  const sensor=new T.Group();sensor.rotation.x=.31;sensor.position.set(0,-.049,.145);airframe.add(sensor);
+  for(const [z,k,mat] of [[0,.135,ink],[.018,.111,mint],[.028,.067,dark]]){
+    box(0,0,z,k,k,.019,mat,sensor).rotation.z=Math.PI/4;
+  }
+  pole(0,-.096,0,.042,.049,steel,airframe);
+  const beacon=new T.Sprite(new T.SpriteMaterial({map:engine.tex.load('assets/tex/glow.webp',true),
+    color:0xffce7e,blending:T.AdditiveBlending,transparent:true,depthWrite:false,fog:false}));
+  beacon.position.set(0,.047,.158);airframe.add(beacon);
+  const cable=pole(0,0,0,.0046,1,ink,flight),up=new T.Vector3(0,1,0),hook=new T.Vector3(),winch=new T.Vector3();
+  // 방수 고무 모서리, 주황 띠, 작은 수신 표시와 대각선으로 꺾인 안테나.
+  box(0,0,0,.139,.229,.074,ink,radio);box(0,.009,.037,.119,.167,.014,amber,radio);
+  box(0,.042,.048,.102,.067,.012,dark,radio);box(0,.044,.055,.085,.042,.007,mint,radio);
+  for(let i=0;i<4;i++){
+    box(-.029+i*.012,.032+i*.003,.06,.006,.008+i*.006,.003,ink,radio);
+    box(0,-.012-i*.015,.047,.088,.007,.008,ink,radio);
+  }
+  box(.042,.086,.047,.017,.011,.008,red,radio);
+  pole(.048,.129,0,.018,.033,steel,radio);
+  mesh(new T.TorusGeometry(.024,.005,6,16),edge,0,.128,0,radio);
+  pole(-.052,.145,0,.012,.081,ink,radio);
+  strut([-.052,.182,0],[-.073,.19,0],.006,white,radio);
+  strut([-.073,.19,0],[-.15,.136,.004],.011,ink,radio).name='bent-aerial';
+  strut([-.146,.139,.004],[-.165,.125,.006],.011,amber,radio);
+  let flying=false,unroll=false,airtime=0,progress=0,drop=0;
+  function drone(beat){
+    flying=true;flight.visible=true;
+    if(beat==='radio')unroll=true;
+  }
+  const ease=x=>x*x*(3-2*x);
+  function deliver(dt,z,aperture){
+    if(!flying)return 0;
+    airtime+=dt;
+    progress=Math.min(1,progress+dt*(unroll?1.9:.345));
+    // 좁은 화면에서는 아이들의 얼굴을 가리지 않도록 카메라와의 거리를 맞춘다.
+    const dist=clamp(.96/aperture,2.22,3.25),nearX=.48*dist/(z+1.33),extra=(dist-2.22)*.35;
+    const u=ease(progress),phase=Math.sin(airtime*2.75);
+    const farX=-Math.min(4.65,aperture*(13.7+z)*.78);
+    const x=farX+(nearX-farX)*u+.49*Math.sin(progress*Math.PI)+phase*.029;
+    const y=4.62+(2.155+extra-4.62)*u+.024*Math.sin(airtime*3.4);
+    const az=-13.7+(z-dist+13.7)*u;
+    airframe.position.set(x,y,az);airframe.rotation.set(.021+.16*(1-u),-.34+.24*u,.056*Math.cos(airtime*2.04));
+    for(let i=0;i<rotors.length;i++)rotors[i].rotation.y+=dt*(i%2?-1:1)*(64+i*2.4);
+    beacon.scale.setScalar(.12+1.15*(1-u));beacon.material.opacity=(.64+.32*Math.cos(airtime*7))*(1-.78*u);
+    if(unroll&&progress>.79)drop=Math.min(1,drop+dt*1.36);
+    const fall=ease(drop),swing=.034*Math.sin(airtime*5.4)*(.46+.54*fall);
+    radio.position.set(x+swing,y-.357-(.472+extra)*fall,az+.042+fall*.065);
+    radio.rotation.set(.05-.076*fall,-.27+.14*Math.sin(airtime*2.8),-.052+2.2*swing);
+    hook.set(0,.15,0).applyQuaternion(radio.quaternion).add(radio.position);
+    winch.set(0,-.115,0).applyQuaternion(airframe.quaternion).add(airframe.position);
+    cable.position.copy(winch).lerp(hook,.5);
+    cable.scale.y=hook.sub(winch).length();cable.quaternion.setFromUnitVectors(up,hook.normalize());
+    return ease(Math.min(1,airtime*.8));
+  }
   const ctx={four:true,aftermath:true,firstAid:true};
   function enter(c,flags){
+    flying=unroll=flight.visible=false;airtime=progress=drop=0;
     ctx.aidStage=flags?.aidStage||0;
     ctx.answered=false;ctx.wave=0;
     c?.stage?.(13,scene,m(-.94),.004,m(-1.55),.36);
@@ -106,14 +189,15 @@ function rescueDeck(engine){
     const aperture=Math.tan(camera.fov*Math.PI/360)*ratio;
     const z0=Math.max(.36,1.34/aperture-1.1),z=Math.max(1.15,1.71/aperture-1.35);
     camera.position.set(m(.037*Math.sin(t*1.26)),m(.51+1.102*v+.011*Math.sin(t*2)),m(z0+v*(z-z0)));
-    camera.lookAt(0,m(1.395-.2*v),m(-1.36));
+    const pan=deliver(dt,z,aperture);
+    camera.lookAt(0,m(1.395-.2*v+.34*pan),m(-1.36));
     for(const {light,glow} of lamps){
       const bright=.5+.5*Math.sin(t*3.65);
       light.intensity=.18+1.15*bright;glow.material.opacity=.34+.51*bright;
     }
     c?.tickStage?.(dt,t,ctx);
   }
-  return {scene,camera,enter,draw};
+  return {scene,camera,enter,draw,drone};
 }
 
 export async function createEnding(engine) {
@@ -175,6 +259,7 @@ export async function createEnding(engine) {
     const c = chars(); if (c && c.tickStage) c.tickStage(dt, t);
   }
   const api = { anchors: null, setFire, setStill, get camera() { return four?deck.camera:cam; }, get scene() { return four?deck.scene:scene; },
+    drone(beat){if(four&&on)deck.drone(beat);},
     // 야영지: 불 건너편에 리안이 앉아 있다
     setCamp() { campOn = true; ct = 0; const c = chars(), a = api.anchors.fire; if (c && c.stage) c.stage(1, scene, a.x - .95, hill(a.x - .95, a.z - .5) + .02, a.z - .5, .42, 'sit'); },
     show(data={}) {

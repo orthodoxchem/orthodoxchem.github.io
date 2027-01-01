@@ -57,8 +57,8 @@ export function makeMovement({root,engine,inp,keys,view,ui,guide,calm}){
     stance='stand';look=zoom=0;running=false;available=false;box.hidden=true;expand(false);closeBag();
     Object.assign(inp,{jump:false,gesture:'',stance:'stand',sprint:false});
   }
-  function input(enabled,battle,me){
-    if(!enabled){stance='stand';running=false;inp.jump=false;inp.gesture='';}
+  function input(enabled,battle,me,keepLow=false){
+    if(!enabled){if(!keepLow)stance='stand';running=false;inp.jump=false;inp.gesture='';}
     if(inp.pow)stance='stand';
     if(inp.use>=0&&!inp.gesture&&enabled)inp.gesture='reach';
     inp.stance=stance;
