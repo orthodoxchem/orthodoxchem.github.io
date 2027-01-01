@@ -104,15 +104,50 @@ function slashes(c) {
 function burst() {
   return range(60).map(i => { const a = i / 60 * Math.PI * 2, from = 30 + i * 7 % 9, to = 66 + (i * 37 % 74); return line([[105 + from * Math.cos(a), 118 + from * Math.sin(a)], [105 + to * Math.cos(a), 118 + to * Math.sin(a)]], `class="draw" style="--d:${n1(i * 7 % 60 * .008)}s" stroke="${i % 12 === 5 ? '#e23a55' : '#fff'}" stroke-width="${i % 4 ? .8 : 2}" fill="none"`); }).join('');
 }
+// 책마다 다른 그림. 모의고사 표지의 칸 수는 그 책의 실제 회차와 문항 수다(화학 문제풀이교재는 무늬만).
+/** 지층: 아래로 갈수록 오래된 층. */
+const strata = c => range(9).map(k => { const y = 26 + k * 17, wave = range(22).map(i => [i * 10, y + Math.sin(i * .55 + k * .9) * (3 + k * .9) + (i > 12 ? 9 - k : 0)]); return `<path d="${wave.map(([x, at], i) => `${i ? 'L' : 'M'}${x} ${n1(at)}`).join('')}V182H0z" fill="${k % 3 === 1 ? c.line : '#fff'}" opacity="${n1(.07 + k * .02)}"/>${line(wave, `class="draw" style="--d:${n1(k * .07)}s" fill="none" stroke="${k === 5 ? '#fff' : c.line}" stroke-width="${k === 5 ? 1.8 : .8}"`)}`; }).join('');
+/** 문항 수만큼 찍은 점. */
+function dots(c, count) {
+  const cols = Math.ceil(Math.sqrt(count * 182 / 176)), step = 182 / cols, full = Math.floor(count / cols), rest = count % cols, hot = [Math.floor(cols * .62), Math.floor(full * .38)];
+  return `<pattern id="ID-d" x="14" y="20" width="${step}" height="${step}" patternUnits="userSpaceOnUse">${dot(step / 2, step / 2, n1(step * .3), `fill="${c.line}"`)}</pattern><rect x="14" y="20" width="182" height="${full * step}" fill="url(#ID-d)"/><rect x="14" y="${20 + full * step}" width="${rest * step}" height="${step}" fill="url(#ID-d)"/>
+    <g class="pop" style="--o:${n1(14 + (hot[0] + .5) * step)}px ${n1(20 + (hot[1] + .5) * step)}px;--d:.4s">${dot(14 + (hot[0] + .5) * step, 20 + (hot[1] + .5) * step, n1(step * 1.1), 'fill="#ff4a64"')}</g>`;
+}
+/** 쪽수만큼 쌓은 종이. */
+const pages = (c, count) => range(count).map(i => { const y = 200 - i * 176 / count, lean = Math.sin(i * .9) * 3; return line([[30 + lean, y], [180 + lean * .6, y]], `class="draw" style="--d:${n1(i * .012)}s" stroke="${i === count - 9 ? '#fff' : c.line}" stroke-width="${i === count - 9 ? 2.400 : .9}"`); }).join('');
+/** 해마다 조금씩 붉어지는 줄: 지구 평균 기온. */
+const stripes = () => range(35).map(i => { const warm = Math.max(-1, Math.min(1, (i - 16) / 15 + Math.sin(i * 2.3) * .28)), tone = warm < 0 ? [`#2b6ca3`, '#5b9bc9', '#a9cde2'][Math.min(2, Math.floor((1 + warm) * 3))] : ['#f3c6b0', '#e07a5b', '#c22a33'][Math.min(2, Math.floor(warm * 3))]; return `<rect class="lift" x="${i * 6}" y="0" width="6.200" height="206" fill="${tone}"/>`; }).join('');
+/** 대기 대순환: 위도마다 도는 바람. */
+function globe(c) {
+  const x = 105, y = 108, R = 80;
+  return `<circle class="draw" cx="${x}" cy="${y}" r="${R}" pathLength="1" fill="none" stroke="#fff" stroke-width="1.400"/>${[-60, -30, 0, 30, 60].map((lat, k) => { const a = lat * Math.PI / 180, w = R * Math.cos(a), at = y - R * Math.sin(a); return `<ellipse class="draw" cx="${x}" cy="${n1(at)}" rx="${n1(w)}" ry="${n1(w * .16)}" pathLength="1" fill="none" stroke="${c.line}" stroke-width="${lat ? .7 : 1.5}" style="--d:${k * .1}s"/>`; }).join('')}
+    ${[[48, 1], [15, -1], [-15, 1], [-48, -1]].map(([lat, way], k) => range(5).map(i => { const a = lat * Math.PI / 180, w = R * Math.cos(a) * .82, px = x - w + i * w / 2, py = y - R * Math.sin(a) + 5; return `<g class="pop" style="--o:${n1(px)}px ${n1(py)}px;--d:${n1(.3 + k * .1 + i * .05)}s"><path d="M${n1(px - 6 * way)} ${n1(py + 4)}q${6 * way} 0 ${9 * way} -8m-4.500 1.500l4.500-1.500l1.500 4.800" fill="none" stroke="${k % 2 ? '#fff' : c.line}" stroke-width="1.200" stroke-linecap="round"/></g>`; }).join('')).join('')}`;
+}
+/** 먹이 그물: 아래 넓고 위로 갈수록 좁다. */
+function foodweb(c) {
+  const rows = [[178, 7], [126, 5], [76, 3], [34, 1]], spot = ([y, count], i) => [105 + (i - (count - 1) / 2) * 27, y + (i % 2 ? 5 : 0)];
+  const links = rows.slice(0, 3).flatMap((low, r) => range(low[1]).flatMap(i => range(rows[r + 1][1]).filter(j => Math.abs((i - (low[1] - 1) / 2) - (j - (rows[r + 1][1] - 1) / 2)) < 1.6).map(j => line([spot(low, i), spot(rows[r + 1], j)], `class="draw" style="--d:${n1(r * .25 + i * .04)}s" stroke="${c.line}" stroke-width=".8"`))));
+  return links.join('') + rows.map((row, r) => range(row[1]).map(i => { const [x, y] = spot(row, i); return `<g class="pop" style="--o:${n1(x)}px ${y}px;--d:${n1(r * .25 + i * .04)}s">${dot(x, y, 5 + r * 2.4, `fill="${r === 3 ? '#fff' : c.deep}" stroke="${r === 3 ? '#fff' : c.line}" stroke-width="1.400"`)}</g>`; }).join('')).join('');
+}
+/** 코일을 지나는 자기장. */
+const field = c => range(8).map(k => { const rx = 26 + k * 13, ry = 10 + k * 11; return `<ellipse class="draw" cx="105" cy="${106 - ry}" rx="${rx}" ry="${ry}" pathLength="1" fill="none" stroke="${k === 2 ? '#fff' : c.line}" stroke-width="${k === 2 ? 1.600 : .8}" style="--d:${n1(k * .07)}s"/><ellipse class="draw" cx="105" cy="${106 + ry}" rx="${rx}" ry="${ry}" pathLength="1" fill="none" stroke="${c.line}" stroke-width=".8" style="--d:${n1(k * .07)}s"/>`; }).join('') + `<rect x="52" y="96" width="53" height="20" fill="#fff"/><rect x="105" y="96" width="53" height="20" fill="#d61f3f"/>`;
+/** 회차 수만큼의 원, 원마다 문항 수만큼의 눈금. */
+const rounds = (c, count, each) => range(count).map(n => { const cols = count > 9 ? 4 : 3, size = count > 9 ? 46 : 58, x = 105 + (n % cols - (cols - 1) / 2) * size, y = 42 + Math.floor(n / cols) * size, r = size * .4; return `<g class="turn" style="--o:${n1(x)}px ${n1(y)}px;--s:${18 + n * 3}s">${range(each).map(i => { const a = i / each * Math.PI * 2; return line([[x + r * .72 * Math.cos(a), y + r * .72 * Math.sin(a)], [x + r * Math.cos(a), y + r * Math.sin(a)]], `class="draw" style="--d:${n1(n * .06 + i * .01)}s" stroke="${n === count - 1 ? '#ff4a64' : i % 5 ? c.line : '#fff'}" stroke-width="1.300"`); }).join('')}</g>`; }).join('');
+/** 중화 적정 곡선. */
+function titration(c) {
+  const curve = k => range(106).map(i => [i * 2, 176 - k * 9 - (22 + 116 / (1 + Math.exp(-(i * 2 - 118 + k * 7) / (5 + k * 2.5))))]);
+  return range(5).reverse().map(k => line(curve(k), `class="draw slow" style="--d:${n1(k * .12)}s" fill="none" stroke="${k ? c.line : '#fff'}" stroke-width="${k ? .8 : 2}" opacity="${n1(1 - k * .15)}"`)).join('') + `<g class="pop" style="--o:118px 96px;--d:.9s">${dot(118, 96, 6, 'fill="#ff4a64"')}</g>`;
+}
+const DRAW = {strata, dots, pages, stripes, globe, foodweb, field, rounds, titration};
 const ART = {gc: [shells, lattice], oc: [hexnet, spectrum], gb: [helix, cells], is: [orbits, tiles], ch: [flask, lattice], bi: [cells, helix], '': [slashes, burst]};
 
 // ───────── 짜임 ─────────
 const mark = (color, y = 24) => text('ORTHODOX', 15, y, 7.6, `font-weight="900" letter-spacing=".4" fill="${color}"`);
-function book({subject, no, title, sub, look}) {
-  const c = SUBJECTS[subject], art = ART[subject][(Math.max(1, no || 1) - 1) % 2], low = subject === 'is' || subject === 'ch';
+function book({subject, no, title, sub, look, art: own, tone}) {
+  const c = tone ? {...SUBJECTS[subject], deep: tone[0], line: tone[1]} : SUBJECTS[subject], low = subject === 'is' || subject === 'ch', art = own ? () => DRAW[own[0]](c, ...own.slice(1)) : ART[subject][(Math.max(1, no || 1) - 1) % 2];
   if (look === 'southpaw') return `<rect width="${W}" height="${H}" fill="#121317"/>${slashes(SUBJECTS[''])}${mark('#fff')}${text(title, 14, 66, 34, 'class="heavy" fill="#fff"')}${text(sub, 15, 84, 9.5, 'fill="#c9cbd3"')}`;
-  const ground = subject === 'is' && no === 2 ? '#d9702a' : c.deep;
-  return `<rect width="${W}" height="${H}" fill="${ground}"/>${art(c)}${mark('#fff', low ? 284 : 24)}${text(title, 14, low ? 236 : 62, 33, 'class="heavy" fill="#fff"')}${text(sub, 15, low ? 254 : 79, 9.5, `fill="${low && no === 2 ? '#fff' : c.line}"`)}`;
+  const ground = subject === 'is' && no === 2 && !tone ? '#d9702a' : c.deep;
+  return `<rect width="${W}" height="${H}" fill="${ground}"/>${art(c)}${mark('#fff', low ? 284 : 24)}${text(title, 14, low ? 236 : 62, 33, 'class="heavy" fill="#fff"')}${text(sub, 15, low ? 254 : 79, 9.5, `fill="${low ? '#fff' : c.line}"`)}`;
 }
 /** 주간지: 쉰두 주 가운데 몇 번째 주인지가 그대로 그림이 된다. */
 function weekly({subject, no, title, sub}) {
@@ -141,8 +176,8 @@ function sheet({subject, title, sub}) {
 
 let made = 0;
 /** 표지 하나. 제목이 길면 글자를 줄여 한 줄에 맞춘다. */
-export function cover({kind = 'sheet', subject = '', no = 0, title = '', sub = '', look = ''} = {}) {
-  const one = {kind, subject: SUBJECTS[subject] ? subject : '', no: Number(no) || 0, title: title || SUBJECTS[subject]?.name || '과학', sub, look};
+export function cover({kind = 'sheet', subject = '', no = 0, title = '', sub = '', look = '', art = null, tone = null} = {}) {
+  const one = {kind, subject: SUBJECTS[subject] ? subject : '', no: Number(no) || 0, title: title || SUBJECTS[subject]?.name || '과학', sub, look, art, tone};
   const id = `cv${made += 1}`, inside = ({book, weekly, test, sheet}[kind] || sheet)(one).replaceAll('ID-', `${id}-`);
   const node = document.createElement('span');
   node.className = 'cover';
@@ -165,6 +200,7 @@ const UNITS = {
   gb1: ['생명의 특성', '고분자', '세포', '효소', '광합성', '세포호흡', '세포분열', '유전학', 'DNA 성질과 복제', 'RNA 전사 및 단백질 번역', '유전자 발현 조절', '유전공학', '돌연변이', '바이러스와 세균'],
   gb2: ['동물의 4조직', '신경계', '근육계', '내분비계', '순환계', '호흡계', '배설계', '소화계', '면역', '생식계', '발생', '식물', '생태', '진화', '분류'],
   is1: ['과학의 기초', '물질과 규칙성', '시스템과 상호작용', '변화와 다양성', '환경과 에너지', '과학과 미래 사회'],
+  is2: ['진화와 생물다양성', '화학 변화', '생태계와 환경', '지구 환경의 변화', '에너지와 지속가능한 발전', '과학과 미래 사회'],
   ch1: ['화학의 언어', '물질의 구조와 성질', '화학 평형', '역동적인 화학 반응'],
 };
 /** 첫 화면에 거는 표지. about 은 눌렀을 때 나오는 한 줄, units 는 담긴 단원, first 는 단원 시작 번호. */
@@ -176,9 +212,21 @@ export const SHELF = [
   {id: 'sp', kind: 'book', look: 'southpaw', title: 'SOUTHPAW', sub: '단원별 문제풀이', about: '편입 · 7–9월. 이론이 끝난 단원을 시험 문항으로 풉니다.'},
   {id: 'gb1', kind: 'book', subject: 'gb', no: 1, title: '일반생물', sub: '세포와 유전', about: '편입', units: UNITS.gb1, first: 1},
   {id: 'gb2', kind: 'book', subject: 'gb', no: 2, title: '일반생물', sub: '생리, 생태, 진화', about: '편입', units: UNITS.gb2, first: 15},
-  {id: 'is1', kind: 'book', subject: 'is', no: 1, title: '통합과학', sub: '개념 완성', about: '내신 · 수능', units: UNITS.is1, first: 1},
-  {id: 'is2', kind: 'book', subject: 'is', no: 2, title: '통합과학', sub: '문제풀이교재', about: '내신 · 수능. 개념 완성과 같은 순서로 유형을 익힙니다.', units: UNITS.is1, first: 1},
+  {id: 'is1', kind: 'book', subject: 'is', no: 1, title: '통합과학 1·2', sub: '개념 완성', about: '내신 · 수능. 고1 과정 전체를 한 권에 담았습니다. 179쪽.', units: UNITS.is1, first: 1},
+  {id: 'is2', kind: 'book', subject: 'is', no: 2, title: '통합과학 1·2', sub: '문제풀이교재', about: '내신 · 수능. 개념 완성과 같은 순서로 유형을 익힙니다. 240쪽, 정답편 별책.', units: UNITS.is1, first: 1},
+  {id: 'is3', kind: 'book', subject: 'is', no: 3, art: ['strata'], tone: ['#0f4f4b', '#8fd1c6'], title: '통합과학 2', sub: '개념서', about: '내신. 2학기 전 범위. 개념 바로 옆에서 확인 문제까지 풉니다. 148쪽.', units: UNITS.is2, first: 1},
+  {id: 'is4', kind: 'book', subject: 'is', no: 4, art: ['dots', 1641], tone: ['#1d1f26', '#a9b2e2'], title: '통합과학 2', sub: '문제편 1,641문항', about: '내신. 2학기 전 범위를 단원별로 풉니다. 456쪽, 해설 240쪽 별책.', units: UNITS.is2, first: 1},
+  {id: 'is5', kind: 'book', subject: 'is', no: 5, art: ['pages', 80], tone: ['#8c1029', '#f3a9b6'], title: '최종 정리', sub: '통합과학 2 · 80쪽', about: '내신. 시험 직전에 이것만 다시 봅니다. 요약과 개념 확인 문제로 되어 있습니다.'},
+  {id: 'is6', kind: 'book', subject: 'is', no: 6, art: ['foodweb'], tone: ['#24522c', '#a5d3a0'], title: '생태계', sub: '상호 작용 200문항', about: '내신. 생태계와 상호 작용 단원만 200문항으로 끝냅니다. 80쪽.'},
+  {id: 'is7', kind: 'book', subject: 'is', no: 7, art: ['stripes'], tone: ['#13202e', '#a9cde2'], title: '지구 환경의 변화', sub: '개념 정리', about: '내신. 온실 효과와 지구 온난화, 환경 변화와 인간 생활. 22쪽.'},
+  {id: 'is8', kind: 'book', subject: 'is', no: 8, art: ['globe'], tone: ['#0b4468', '#8cc7e8'], title: '대기와 해양', sub: '개념과 문제 92문항', about: '내신. 기압과 바람, 대기 대순환과 표층 순환, 용승과 엘니뇨, 사막화. 40쪽.'},
+  {id: 'is9', kind: 'book', subject: 'is', no: 9, art: ['field'], tone: ['#5b3410', '#eebf87'], title: '에너지', sub: '지속가능한 발전 개념 정리', about: '내신. 태양 에너지의 전환, 발전과 전자기 유도, 에너지 효율과 신재생 에너지. 36쪽.'},
+  {id: 'is10', kind: 'book', subject: 'is', no: 10, art: ['rounds', 9, 24], tone: ['#0c0c0d', '#9fa1ab'], title: '실전 모의고사', sub: '통합과학 2 · 9회', about: '내신. 학교 시험과 같은 24문항 100점으로 아홉 번 봅니다. 모두 216문항.'},
   {id: 'ch1', kind: 'book', subject: 'ch', no: 1, title: '화학', sub: '개념 완성', about: '내신 · 수능', units: UNITS.ch1, first: 1},
+  {id: 'ch2', kind: 'book', subject: 'ch', no: 2, art: ['rounds', 9, 12], tone: ['#7d3410', '#ffc9a0'], title: '화학', sub: '문제풀이교재', about: '내신 · 수능. 개념 완성과 같은 순서로 풉니다.', units: UNITS.ch1, first: 1},
+  {id: 'ch3', kind: 'book', subject: 'ch', no: 3, art: ['titration'], tone: ['#3a2358', '#cbb2ec'], title: '화학 반응의 세계', sub: '개념서', about: '고2 내신. 산과 염기, 산화와 환원, 탄소 화합물. 126쪽.'},
+  {id: 'ch4', kind: 'book', subject: 'ch', no: 4, art: ['dots', 876], tone: ['#241a33', '#cbb2ec'], title: '화학 반응의 세계', sub: '문제풀이 876문항', about: '고2 내신. 전 범위를 단원별로 풉니다. 254쪽, 해설 별책.'},
+  {id: 'ch5', kind: 'book', subject: 'ch', no: 5, art: ['rounds', 10, 27], tone: ['#0c0c0d', '#9fa1ab'], title: '기말 모의고사', sub: '화학 반응의 세계 · 10회', about: '고2 내신. 선택형 23문항과 논술형 4문항씩 열 번 봅니다. 모두 270문항.'},
   {id: 'w1', kind: 'weekly', subject: 'gc', no: 9, title: '일반화학', about: '그 주에 배운 단원을 집에서 다시 풉니다. 표지의 점은 1년 52주 가운데 몇 번째 주인지 보여 줍니다.'},
   {id: 'w2', kind: 'weekly', subject: 'oc', no: 21, title: '유기화학', about: '그 주에 배운 단원을 집에서 다시 풉니다.'},
   {id: 'w3', kind: 'weekly', subject: 'gb', no: 14, title: '일반생물', about: '그 주에 배운 단원을 집에서 다시 풉니다.'},

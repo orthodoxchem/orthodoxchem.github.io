@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<style>@view-transition { navigation: auto; }</style>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ORTHODOX SCIENCE | 탁원T</title>
 <meta name="description" content="편입·내신·수능 과학 ORTHODOX SCIENCE. 화학, 생물, 통합과학을 원리부터 가르칩니다. 탁원T">
@@ -25,15 +26,8 @@
         <button type="button" data-track="school" aria-pressed="false">내신</button>
         <button type="button" data-track="csat" aria-pressed="false">수능</button>
       </div>
-      <a class="go-in" id="go-in" href="app/">
-        <svg id="g-mark" viewBox="0 0 48 48" aria-hidden="true" hidden><path fill="#EA4335" d="M24 9.5c3.5 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.600c0-1.600-.2-3.100-.4-4.600H24v9h12.900c-.6 3-2.200 5.500-4.800 7.200l7.700 6C44.400 38 47 31.800 47 24.600z"/><path fill="#FBBC05" d="M10.500 28.600a14.500 14.500 0 0 1 0-9.200l-8-6.200a24 24 0 0 0 0 21.600l8-6.200z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.400-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>
-        <span id="go-text">로그인</span>
-      </a>
-      <div class="under">
-        <a id="by-number" href="app/" hidden>학생번호로 로그인</a>
-        <button type="button" id="parent" aria-expanded="false" aria-controls="parent-say">학부모 성적 보기</button>
-      </div>
-      <p class="say" id="parent-say" hidden>매달 문자로 보내 드리는 주소를 누르면 성적 리포트가 열립니다. 문자를 못 찾으시면 전화 주세요.</p>
+      <a class="go-in" id="go-in" href="#login">로그인</a>
+      <div class="under"><button type="button" id="under">처음이면 가입하기</button></div>
     </div>
     <p class="tel"><a href="tel:010-2842-1881">010-2842-1881</a>수강 문의 · 평일 10:00–22:00</p>
   </aside>
@@ -45,6 +39,7 @@
 
     <section id="about">
       <h2>탁원T</h2>
+      <p class="motto">합격을 위한 최적의 촉매 <b>ORTHODOX <em>SCIENCE</em></b></p>
       <p class="lead">공식을 외우기 전에 왜 그렇게 되는지부터 설명합니다. 화학, 생물, 통합과학을 가르칩니다.</p>
       <div class="cv">
         <dl><div><dt>현</dt><dd>해커스편입학원 일반화학·일반생물</dd><dd>대치명인학원 통합과학·화학</dd></div><div><dt>전</dt><dd>목동사과나무학원 통합과학·화학</dd></div></dl>
@@ -56,8 +51,8 @@
       <h2>수업</h2>
       <div class="lines" id="classes">
         <div class="row" data-track="transfer"><h3>편입</h3><div><b>일반화학, 유기화학, 일반생물</b><p>주 1회 3시간. 이론 6개월, 단원별 문제풀이 3개월, 실전 모의고사 3개월로 1년을 채웁니다.</p></div><div class="trio" data-covers="gc1 oc1 gb1"></div></div>
-        <div class="row" data-track="school"><h3>내신</h3><div><b>통합과학, 화학</b><p>안법고·화성고 예비 고1 겨울특강 9주. 매주 테스트를 보고 성적분석서를 받습니다.</p></div><div class="trio" data-covers="is1"></div></div>
-        <div class="row" data-track="csat"><h3>수능</h3><div><b>통합과학, 화학</b><p>개념 완성 교재 다음에 문제풀이교재로 넘어갑니다. 반과 시간은 문의해 주세요.</p></div><div class="trio" data-covers="is2"></div></div>
+        <div class="row" data-track="school"><h3>내신</h3><div><b>통합과학, 화학</b><p>안법고·화성고 예비 고1 겨울특강 9주. 매주 테스트를 보고 성적분석표를 받습니다.</p></div><div class="trio" data-covers="is3 is4 is5"></div></div>
+        <div class="row" data-track="csat"><h3>수능</h3><div><b>통합과학, 화학</b><p>개념 완성 교재 다음에 문제풀이교재로 넘어갑니다. 반과 시간은 문의해 주세요.</p></div><div class="trio" data-covers="is1 is2 ch1"></div></div>
       </div>
     </section>
 
@@ -73,7 +68,7 @@
     </section>
 
     <section id="tests" hidden>
-      <h2>시험지</h2>
+      <div class="head"><h2>시험지</h2><a class="far small" id="take" href="#login"><span>홈페이지에서 시험 보기</span><span aria-hidden="true">→</span></a></div>
       <div class="pick" id="tests-pick" role="group" aria-label="반 고르기"></div>
       <ol class="papers" id="tests-list"></ol>
     </section>
@@ -82,9 +77,10 @@
       <a class="far" href="/transfer/"><span>2027 화학·생물 편입, 지원할 수 있는 대학 모두 보기</span><span aria-hidden="true">→</span></a>
     </section>
 
-    <footer class="foot"><span>© 2026 ORTHODOX SCIENCE</span><a href="app/?to=admin">선생님</a></footer>
+    <footer class="foot"><span>© 2027 ORTHODOX SCIENCE</span><a id="teacher" href="#teacher">선생님</a></footer>
   </main>
 </div>
+<div id="toasts" aria-live="polite"></div>
 <script type="module" src="main.js"></script>
 </body>
 </html>

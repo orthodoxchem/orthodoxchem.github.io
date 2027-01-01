@@ -1,0 +1,100 @@
+/* 화면·인쇄·퀴즈에서 함께 쓰는 문항 구조. 색과 글꼴은 상위 테마가 정한다. */
+.q, .qbody, .qitem, .item-content { line-height: 1.75; overflow-wrap: anywhere; }
+.qbody p, .qitem p, .item-content p, p.stem { margin: .55em 0; }
+sup, sub { font-size: .72em; line-height: 0; position: relative; vertical-align: baseline; }
+sup { top: -.55em; }
+sub { bottom: -.23em; }
+.sg { font-family: serif; }
+.script-atom, .dual-script, .nuclide, .paren-fixed, .labeled-answer,
+.answer-blank, .ox-slot { display: inline-block; white-space: nowrap; }
+.script-atom, .dual-script, .frac { break-inside: avoid; }
+.dual-index { display: inline-block; position: relative; height: 1em; min-width: .6em; vertical-align: baseline; }
+.dual-index sup, .dual-index sub { display: block; position: relative; line-height: .9; }
+.dual-index sup { top: -.35em; }
+.dual-index sub { bottom: .1em; }
+.frac { display: inline-block; vertical-align: -.5em; text-align: center; line-height: 1.15; margin: 0 .12em; white-space: nowrap; }
+.frac > .num, .frac > .den { display: block; padding: .12em .2em; }
+.frac > .num { border-bottom: 1px solid currentColor; }
+.script-frac { font-size: .85em; }
+.nuc { display: inline-block; vertical-align: -.2em; text-align: right; line-height: 1; font-size: .7em; margin-right: .08em; }
+.nuc > .ms, .nuc > .zn { display: block; min-height: 1em; }
+.upright, .upright i { font-style: normal; }
+.rad { display: inline-block; white-space: nowrap; }
+.rad-s { font-family: serif; font-size: 1.15em; }
+.rad-b { display: inline-block; border-top: 1px solid currentColor; padding: .05em .08em 0; }
+.rad-tall { position: relative; padding-left: .65em; }
+.rad-svg { position: absolute; left: 0; top: 0; width: .7em; height: 100%; }
+.arr, .rev { display: inline-block; text-align: center; vertical-align: middle; line-height: 1.05; margin: 0 .2em; }
+.arr > span, .rev > span, .rev .ar > span { display: block; }
+.arr .lab, .arr .bot, .rev .top, .rev .bot { font-size: .73em; min-height: .7em; padding: .1em .3em; }
+.arr .ln { font-size: 1.4em; }
+.rev .ar { line-height: .6; font-size: 1.25em; }
+.intop { display: inline-block; vertical-align: middle; }
+.intop .ig { font-size: 1.6em; display: inline-block; }
+.intop .il { display: inline-block; font-size: .7em; line-height: 1.5; }
+.intop .il > span { display: block; min-height: 1em; }
+.bl { display: inline-block; border: 1px solid currentColor; min-width: 1.8em; text-align: center; padding: 0 .35em; line-height: 1.4; }
+.bl.blank { min-height: 1.3em; vertical-align: middle; }
+.answer-gap { display: inline-block; min-width: 3em; }
+.answer-gap.filled { padding: 0 .4em; min-width: 0; }
+.line-blank { display: inline-block; width: 4em; border-bottom: 1px solid; }
+.ans-leader { display: inline-block; width: 2.5em; border-bottom: 1px dotted; margin: 0 .3em; }
+.ref-label { white-space: nowrap; }
+.glue { white-space: nowrap; }
+.frac-atom { display: inline-block; break-inside: avoid; }
+.ic { display: inline-block; width: .025em; }
+.inl { max-width: 100%; max-height: 2em; width: auto; vertical-align: middle; }
+.unread { background: #fff1ad; color: #5b3100; padding: .08em .2em; }
+.eq { text-align: center; margin: .65em 0; }
+.eq.spaced, .box .spaced, .bk.spaced { white-space: pre-wrap; }
+.spaced .glue { white-space: pre; }
+.eq.labeled { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .65em; }
+.box { border: 1px solid currentColor; padding: .6em .8em; margin: .8em 0; }
+.bt { text-align: center; font-weight: bold; margin-bottom: .35em; }
+.bk, .sq, .explain.item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items:first baseline; gap: .45em; margin: .3em 0; }
+.bkm, .sqmark, .chmark { white-space: nowrap; }
+.bkb, .sqbody, .chbody { min-width: 0; }
+.match-row .sqbody { display: flex; align-items: center; gap: .4em; }
+.match-gap { flex: 1; min-width: 1em; }
+.qt { width: 100%; border-collapse: collapse; margin: .7em 0; table-layout: auto; }
+.qt td { border-top: 1px solid currentColor; border-bottom: 1px solid currentColor; padding: .3em .5em; position: relative; }
+.qt.g td { border: 1px solid currentColor; }
+.qt.c td { text-align: center; }
+.qt .hd td { font-weight: bold; border-bottom-width: 2px; }
+.qt td.left, .qt td.l, .qt td.cell-left { text-align: left; }
+.qt td.numeric, .qt td.cell-numeric { text-align: right; }
+.table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
+.diag-cell { min-width: 4em; min-height: 2.5em; }
+.diag-line { position: absolute; inset: 0; height: 100%; width: 100%; pointer-events: none; }
+.diag-top, .diag-bottom { display: block; position: relative; }
+.diag-top { text-align: right; padding-left: 1em; }
+.diag-bottom { text-align: left; padding-right: 1em; }
+.cell-stack > span { display: block; }
+.cell-figure { text-align: center; }
+.cell-fig, .cell-figure .inl { max-width: 100%; max-height: 8em; height: auto; }
+.fig { text-align: center; margin: .6em 0; break-inside: avoid; }
+.fig img { max-width: 100%; height: auto; }
+.fig figcaption { font-size: .85em; margin-top: .2em; }
+.fig.left, .fig.align-left { text-align: left; }
+.fig-row { display: grid; grid-template-columns: repeat(var(--fig-cols, 2), minmax(0, 1fr)); gap: .5em; }
+.fig-row > .fig { min-width: 0; }
+.chs { padding: 0; margin: .6em 0; list-style: none; display: grid; gap: .4em .8em; }
+.chs.c1 { grid-template-columns: minmax(0, 1fr); }
+.chs.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chs.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ch { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items:first baseline; gap: .4em; break-inside: avoid; }
+.choices-table .chmark { display: inline-block; margin-right: .25em; }
+.write-area { margin: .7em 0; }
+.answer-write-line { height: 2em; border-bottom: 1px dotted currentColor; }
+.corner { font-weight: bold; margin-top: .6em; }
+.ans { display: flex; gap: .6em; margin: .6em 0; }
+.ans-label { font-weight: bold; }
+.reference { font-size: .85em; }
+@media (max-width: 420px) {
+  .chs.c3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qt td { padding: .25em; }
+}
+@media print {
+  .box, .qt tr, .eq, .sq { break-inside: avoid; }
+  .unread { outline: 2px solid; }
+}
