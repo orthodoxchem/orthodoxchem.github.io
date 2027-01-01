@@ -1,6 +1,6 @@
 // 지상 14일. 한 칸의 중심이 정수 좌표이며 북쪽은 -Z이다.
 // 재질과 지형은 이 장면이 소유하고 학생의 리그는 현장에 있는 동안만 빌린다.
-import {newPose, sampleClip, poseMix} from './charanim.js';
+import {newPose, sampleClip, poseMix,BI,rotZ,rotY,aimBone} from './charanim.js';
 
 const PI=Math.PI, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const lerp=(a,b,f)=>a+(b-a)*f;
@@ -951,7 +951,7 @@ export function createFieldWorld(engine,chars){
     }
     // 모델을 읽지 못했을 때도 방향과 걸음이 보이도록 작은 배낭 등산객을 준비한다.
     const node=new T.Group(),legs=[];scene.add(node);
-    const b=batch(node),coat=id===0?0xf58f32:0xb64859;
+    const b=batch(node),coat=[0xf58f32,0xb64859,0x537299,0x49776c,0xc4a36c,0x73588c,0x326377][id%7];
     b.tube(0,.523,0,.426,.452,.366,coat);b.rock(0,.846,0,.457,.446,.432,0xffc9a4);
     b.rock(0,.967,-.043,.531,.47,.536,id===1?0x9f3349:black);
     b.box(0,.579,-.192,.359,.402,.208,steel);b.box(0,.57,-.3,.236,.043,.027,white);
@@ -1204,5 +1204,102 @@ export function createFieldWorld(engine,chars){
     labels(s,W,H,cam);
     R.setRenderTarget(null);R.render(scene,cam);
   }
-  return {set,render,clear};
+  // 같은 카메라로 3호차 탑승객을 다시 찍는다. 사진을 위해 웹 화면 크기나 사용자의
+  // 해상도 설정을 바꾸지 않는다. 기기에서 렌더링한 픽셀은 현재 회차가 끝나면 버린다.
+  function photograph(canvas,kind){
+    const group=kind==='class',arrival=kind==='door';
+    const stage=new T.Scene(),b=batch(stage),students=[];
+    stage.background=new T.Color(0xf8d09a);
+    const key=new T.DirectionalLight(0xffe4ba,2.25);key.position.set(-3,5,4);
+    const rim=new T.DirectionalLight(0xffbb72,2.65);rim.position.set(0,3,-4);
+    stage.add(new T.HemisphereLight(0xfffbf3,0x87766d,1.58),key,rim);
+    const {box,light}=b;
+    const cream=0xe9e0c6,teal=0x25656b,navy=0x19364d;
+    box(0,-.065,0,8,.12,7,0x687986);
+    for(let i=-3;i<4;i++){
+      const x=i*1.06;
+      box(x,1.09,-2,1.058,2.42,.35,cream);
+      box(x,1.34,-1.79,.92,.856,.115,navy);
+      light(x,1.34,-1.72,.837,.77,.02,0xffdba1);
+      box(x,1.34,-1.68,.038,.78,.058,teal);
+      box(x,.56,-1.77,1.061,.19,.115,teal);
+      box(x,2.20,-1.76,1.061,.09,.16,navy);
+      light(x,1.645,-1.659,.76,.037,.015,0xfff7df);
+      if(i%2===0)box(x,.91,-1.62,.98,.04,.29,0xaf9266);
+    }
+    if(arrival){
+      // 닫혔던 5호차 문과 같은 색의 손잡이. 이번에는 민서가 바깥으로 밀어 잡는다.
+      for(const side of [-1,1]){
+        box(side*1.03,.84,-.16,.76,1.71,.08,teal);
+        box(side*1.03,.97,-.10,.55,.95,.046,navy);
+        light(side*1.03,.97,-.07,.5,.88,.02,0xffdda5);
+        box(side*.65,.81,-.11,.058,1.61,.11,navy);
+        b.rod(side*.63,.48,.154,side*.63,1.07,.154,.035,0xffba4e);
+        for(const h of [.48,1.07])b.rod(side*.63,h,-.12,side*.63,h,.154,.03,0xffba4e);
+      }
+    }
+    const faces=[0,1,13,22,10],row=[2,8,6,1,0,22,13,10,3,4,5,7,9,11,12,14,15,16,17,18,19,20,21,23,24,25,26,27,28,29];
+    function place(id,x,y,z,turn,tilt){
+      let a=id===0?hero:ally.id===id?ally:student(id);
+      students.push(a);stage.add(a.node);
+      pose(a,x,y,z,turn,true,0);
+      b.shadow(x,y+.006,z,.39,.23);
+      if(!a.inst)return;
+      const q=a.idle.q;
+      rotZ(q,BI.head,tilt);rotY(q,BI.head,-turn*.63);
+      const model=(id===0?chars._hostBody:chars._chars[id]).model;
+      const aim=(k,x,y,z)=>aimBone(q,k,model.restDir.subarray(k*3,k*3+3),x,y,z,1);
+      if(arrival&&id===13){
+        aim(BI.rightUpperArm,-.86,-.26,.26);aim(BI.rightLowerArm,-.67,.38,-.09);
+      }else if(group&&[2,4,19,29].includes(id)){
+        const s=x<0?-1:1;
+        aim(s>0?BI.leftUpperArm:BI.rightUpperArm,s*.77,.24,.16);
+        aim(s>0?BI.leftLowerArm:BI.rightLowerArm,s*.12,1,.14);
+      }
+      a.inst.applyPose(a.idle);
+      a.inst.setExpression('joy',group?(faces.includes(id)?.32:.18+.38*rand(id)):id===13?.14:0);
+      a.inst.flushExpressions();a.inst.commit();
+    }
+    if(group){
+      for(let i=0;i<3;i++){
+        const h=i*.321,z=.54-i*.59;
+        box(0,h-.09,z,5.65,.18,.59,0x728487);
+        light(0,h-.029,z+.30,5.63,.024,.015,0xffc766);
+        for(let j=0;j<10;j++){
+          const id=row[i*10+j],x=(j-4.5)*.439+(i===1?.097:-.045);
+          place(id,x,h,z+.045*Math.cos(j*3),-.105*x+.06*Math.sin(id),.093*Math.sin(id*5+.6));
+        }
+      }
+    }else if(arrival){
+      place(22,.21,0,.22,-.62,.10);place(13,-.285,0,.073,.12,-.08);
+      place(1,.47,0,-.67,-.17,-.05);place(10,-.43,0,-.62,.22,.08);
+    }else{
+      // 민서는 겨울의 바로 뒷자리다. 창과 객실 의자 사이로 둘이 서로 돌아본다.
+      for(const x of [-.37,.37])for(const z of [-.52,.32]){
+        box(x,.42,z-.19,.641,.801,.129,navy);
+        box(x,.81,z-.19,.589,.16,.154,cream);
+        box(x,.246,z+.08,.604,.135,.52,0x276181);
+      }
+      place(13,.36,-.105,-.56,-.47,.12);place(0,-.355,-.105,.31,.68,-.114);
+    }
+    const shape=b.finish(),width=group?4.83:arrival?1.97:1.68,half=width/2,cy=group?.986:arrival?.804:.81;
+    const cam=new T.OrthographicCamera(-half,half,half*.5,-half*.5,.01,18);
+    cam.position.set(0,cy+(group?.69:.14),5);cam.lookAt(0,cy,0);
+    const W=canvas.width,H=canvas.height,old=R.getRenderTarget();
+    const rt=new T.WebGLRenderTarget(W,H,{colorSpace:T.SRGBColorSpace,samples:2});
+    try{
+      R.setRenderTarget(rt);R.render(stage,cam);
+      const buf=new Uint8Array(W*H*4);R.readRenderTargetPixels(rt,0,0,W,H,buf);
+      const ctx=canvas.getContext('2d'),frame=ctx.createImageData(W,H);
+      for(let y=0;y<H;y++)frame.data.set(buf.subarray((H-y-1)*W*4,(H-y)*W*4),y*W*4);
+      ctx.putImageData(frame,0,0);
+    }finally{
+      R.setRenderTarget(old);rt.dispose();shape.dispose();
+      for(const a of students){
+        if(a.inst){a.inst.setExpression('joy',0);a.inst.flushExpressions();}
+        a.node.removeFromParent();
+      }
+    }
+  }
+  return {set,render,clear,photograph};
 }

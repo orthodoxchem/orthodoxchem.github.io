@@ -1,7 +1,11 @@
 import {cases,allyLines} from './relayCases.js';
 import {createLab,labPreset} from './fieldLab.js';
 import {encounter,beginWork,cooperate} from './rescue.js';
-import {makeMap,startField,move,take,side,goal,items} from './fieldRoute.js';
+import {makeMap,startField,move,take,side,goal,items,alternative,followLead} from './fieldRoute.js';
+import {mountain} from './evidenceMountain.js';
+import {coast} from './evidenceCoast.js';
+import {signal} from './evidenceSignal.js';
+const investigations={...mountain,...coast,...signal};
 
 // 그날 첫 보급품의 안주머니. 본편의 길찾기에 필요한 사실은 가방 없이도 얻는다.
 export const pockets=[
@@ -42,12 +46,38 @@ export function expedition(store){
     if(a&&s){const {level,...data}=s;a.field=data;}
     record.active=a;store.set('field14',record);
   }
+  const key=()=>a.day+'-'+(a.site+1);
+  function facts(){
+    const history={};
+    for(const d of record.days){
+      if(d.day>=a.day)break;
+      Object.assign(history,(record.latest?.[d.day]||d).facts);
+    }
+    return Object.assign(history,a.facts);
+  }
+  function evidence(){
+    if(Array.isArray(a.work.A)||s.visited.includes('A')&&!s.evidence)return null;
+    return investigations[key()]||null;
+  }
+  function fresh(attempt){
+    const field=startField(map,chapter.options[a.pick].effect,a.carry,attempt);
+    const previous=a.site?a.day+'-'+a.site:(a.day-1)+'-6';
+    followLead(map,field,facts()[previous]);
+    return field;
+  }
   function load(){
     closeLab();
     chapter=cases[a.day-1];brief=chapter.sites[a.site];map=makeMap(a.day,a.site,brief);
-    s=restore(map,a)||startField(map,chapter.options[a.pick].effect,a.carry,0);
     if(!a.work)a.work={};
-    if(s.done)s=startField(map,chapter.options[a.pick].effect,a.carry,0);
+    a.facts??={};
+    // 구버전 송신기에서 중단했어도 녹음은 당시에 남긴 문장 그대로 들려준다.
+    if(key()==='14-6'&&a.team?.state?.record){
+      const line=facts()['11-6']?.text;
+      if(line)for(const step of [a.team.state,...(a.team.past||[])])step.recording??=line;
+    }
+    s=restore(map,a);
+    if(!s||s.done)s=fresh(0);
+    if(evidence())map.labels.A=evidence().instrument;
     save();
   }
   if(a){
@@ -62,8 +92,10 @@ export function expedition(store){
   function retry(){
     const attempt=s.attempt+1;
     if(s.visited.includes('P'))a.pack=Math.max(0,a.pack-1);
-    if(s.visited.includes('A'))a.log.pop();
-    a.fails++;a.work={};a.checkpoint=null;a.team=null;closeLab();s=startField(map,chapter.options[a.pick].effect,a.carry,attempt);save();
+    if(s.visited.includes('A')){a.log.pop();delete a.facts[key()];}
+    a.fails++;a.work={};a.checkpoint=null;a.team=null;closeLab();s=fresh(attempt);
+    if(evidence())map.labels.A=evidence().instrument;
+    save();
   }
   // 처치나 장치를 해결한 순간의 수위, 능력, 발자국, 물자와 단서를 한 묶음으로 복원한다.
   // 입구부터 새로 걷는 선택도 남긴다. 여분의 걸음은 현장당 세 번까지만 늘어난다.
@@ -72,17 +104,19 @@ export function expedition(store){
     if(!s?.lost||!cp||cp.site!==a.site)return false;
     const old=restore(map,{field:structuredClone(cp.field)});
     if(!old||old.lost||old.done)return false;
-    closeLab();a.fails++;a.work={};
+    closeLab();a.fails++;a.work={};a.team=null;
+    if(!old.evidence)delete a.facts[key()];
     old.attempt=s.attempt+1;
     old.limit+=18*(Math.min(3,old.attempt)-Math.min(3,cp.field.attempt));
     old.mode=s.mode;old.detour=false;old.shortcut=null;
     s=old;a.pack=cp.pack;a.log.length=cp.clues;
+    if(evidence())map.labels.A=evidence().instrument;
     save();return true;
   }
   function collect(k){
     if(!take(map,s,k))return false;
     if(k==='P')a.pack++;
-    if(k==='A')a.log.push(brief.clue);
+    if(k==='A')a.log.push(s.evidence?.memory||brief.clue);
     if(k!=='P'){
       const {level,...field}=s;
       a.checkpoint={site:a.site,key:k,pack:a.pack,clues:a.log.length,field:structuredClone(field)};
@@ -90,7 +124,7 @@ export function expedition(store){
     save();return true;
   }
   function job(k=s.focus){
-    if(k==='A')return [brief.job,brief.why,brief.after];
+    if(k==='A')return [evidence()?.job||brief.job,brief.why,brief.after];
     if(k==='B')return brief.extra||side[map.aux];
     if(k==='F'){
       const [job,why,done,obstacle]=map.pair;
@@ -109,13 +143,20 @@ export function expedition(store){
     if(a.site===5&&a.day===14)return ['중앙 홀에서 우리 반과 합류하기','선생님과 친구들이 2번 승강장 앞에서 기다리고 있다.',''];
     return ['출구로 이동하기',a.site===5?'네 명이 함께 이 구역을 떠나자.':'다음 목적지는 '+chapter.sites[a.site+1].name+'.',''];
   }
+  function prioritize(k){
+    if(!k||alternative(map,s)!==k||a.team||lab||Array.isArray(a.work[s.focus]))return false;
+    const order=s.plan||map.order;
+    s.plan=k+order[0]+order.slice(2);
+    s.focus=k;s.shortcut=null;s.detour=false;
+    save();return true;
+  }
   function joint(){
-    if(!s||s.lost||s.focus!=='F'||s.tiles[s.z][s.x]!=='F')return null;
-    return encounter(a.day,a.site);
+    if(!s||s.lost||s.tiles[s.z][s.x]!==s.focus)return null;
+    return s.focus==='F'?encounter(a.day,a.site):s.focus==='A'?evidence():null;
   }
   function openTeam(reset=false){
     const cfg=joint();if(!cfg)return false;
-    if(reset||!a.team?.state||!Array.isArray(a.team.past))a.team=beginWork(cfg);
+    if(reset||!a.team?.state||!Array.isArray(a.team.past))a.team=beginWork(cfg,facts());
     save();return true;
   }
   function assist(i){
@@ -123,6 +164,12 @@ export function expedition(store){
     if(i==='undo'){a.team.state=a.team.past.pop()||a.team.state;save();return;}
     const out=cooperate(cfg,a.team,i);
     if(!out){save();return;}
+    if(s.focus==='A'){
+      s.evidence={text:out.text,fact:out.fact,memory:out.memory,route:out.route||''};
+      a.facts[key()]=s.evidence;
+      a.team=null;collect('A');
+      return out;
+    }
     // 보상을 먼저 반영해야 침수 뒤에도 똑같은 상태에서 출발한다.
     if(out.bonus)s.cell++;
     s.cooperation={text:out.text,bonus:!!out.bonus,title:cfg.title};
@@ -133,7 +180,7 @@ export function expedition(store){
   function openLab(reset=false,muted=false){
     closeLab();
     const k=s.tiles[s.z][s.x];
-    if(k!==s.focus||!['A','B'].includes(k)||s.lost)return false;
+    if(k!==s.focus||!['A','B'].includes(k)||s.lost||joint())return false;
     station=k;kind=k==='A'?brief.puzzle:map.aux;
     // 기존 저장에서 사람이 먼저 움직인 거울은 그 배열 그대로 이어서 풀게 한다.
     if(a.day===1&&a.site===1&&k==='B'&&a.drone===undefined)a.drone=!a.work[k]?.length;
@@ -163,9 +210,10 @@ export function expedition(store){
     if(s.focus!=='>'||!take(map,s,'>'))return;
     a.spent+=s.spent;a.carry=s.visited.includes('P')?1:0;
     if(a.site===5){
-      const day=a.day,run={day,pick:a.pick,pack:a.pack,fails:a.fails,spent:a.spent,seconds:Math.round(a.seconds)};
+      const day=a.day,run={day,pick:a.pick,pack:a.pack,fails:a.fails,spent:a.spent,seconds:Math.round(a.seconds),facts:a.facts};
       const fresh=day>record.days.length;
       if(fresh)record.days.push(run);
+      else (record.latest??={})[day]=run;
       const best=record.best[day];
       if(!best||run.pack>best.pack||run.pack===best.pack&&run.spent<best.spent)record.best[day]=run;
       a=null;s=null;save();return {day,run,fresh};
@@ -175,7 +223,9 @@ export function expedition(store){
   function time(dt){if(a){a.seconds+=dt;record.elapsed+=dt;}}
   return {get record(){return record;},get active(){return a;},get map(){return map;},get chapter(){return chapter;},
     get site(){return brief;},get s(){return s;},get lab(){return lab;},get station(){return station;},
-    get joint(){return joint();},openTeam,assist,
+    get joint(){return joint();},openTeam,assist,prioritize,
+    get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
+    get facts(){return facts();},
     get instrument(){return items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k==='F'&&joint())return '';

@@ -70,16 +70,46 @@ export function makeGuide({tale,ui,root,onReach}){
   function straight(g){
     const {x,y}=sim.me,dx=Math.cos(view.yaw),dy=Math.sin(view.yaw);
     const along=(g.x-x)*dx+(g.y-y)*dy;
-    if(along<=0||along>5.5||Math.abs((g.x-x)*dy-(g.y-y)*dx)>g.r-.045)return null;
+    if(along<=0||along>12||Math.abs((g.x-x)*dy-(g.y-y)*dx)>g.r+.32)return null;
     const p={x,y};
     for(let i=1,n=Math.ceil(along*20);i<=n;i++){
       // Sim.move와 같은 축 순서로 검사한다. 어깨가 벽을 스쳐도 통로를 따라 전진할 수 있다.
       const a=p.x,b=p.y;
       if(!sim.block(a+dx*along/n,b))p.x+=dx*along/n;
       if(!sim.block(p.x,b+dy*along/n))p.y+=dy*along/n;
-      if((p.x-a)*dx+(p.y-b)*dy<.7*along/n)return null;
+      if((p.x-a)*dx+(p.y-b)*dy<.7*along/n){
+        const step={mx:dx,my:dy};
+        if(!clearShoulder(step,1/30,{x:a,y:b,vx:0,vy:0}))return null;
+        const shiftX=a+(step.mx===dx?0:step.mx)*along/n;
+        const shiftY=b+(step.my===dy?0:step.my)*along/n;
+        if(sim.block(shiftX,shiftY))return null;
+        p.x=shiftX;p.y=shiftY;
+      }
       if(tale.nearGoal(g,p))return [x+dx*along,y+dy*along];
     }
+    return null;
+  }
+  // 외부 통로는 폭이 넓어 최단 경로가 같은 길이로 여러 개다. 한 칸씩 오락가락하지
+  // 않도록 출입문과 난간을 향해, 벽 없이 이어진 구간은 같은 줄을 끝까지 안내한다.
+  function cafeTurn(g){
+    if(!g.pass||tale.S.id!=='signal')return null;
+    const {x,y}=sim.me;
+    function clear(a,b){
+      const n=Math.ceil(Math.hypot(a-x,b-y)*9);
+      for(let i=1;i<=n;i++)if(sim.block(x+(a-x)*i/n,y+(b-y)*i/n))return false;
+      return true;
+    }
+    if(x>g.x+.7&&Math.abs(y-g.y)<.55){
+      if(clear(g.x,g.y))return {p:[g.x,g.y]};
+      // 선반 모서리 바로 옆이면 난간까지의 직선 대신 같은 복도의 안쪽을 가리킨다.
+      const lane=path.filter(q=>q[0]<x&&Math.abs(q[1]-y)<.5);
+      if(lane.length>2&&sim.los(x,y,...lane[2]))return {p:lane[2]};
+    }
+    // 두 번 꺾이는 다리의 진입선은 실제 경로에서 읽는다.
+    const east=path.reduce((m,q)=>Math.max(m,q[0]),-Infinity);
+    if(east<g.x+2||y>g.y-.8)return null;
+    if(y<=11.73&&east-x>1.05&&clear(east,y))return {p:[east,y],turn:east-x};
+    if(Math.abs(east-x)<.43&&g.y-y>1.3&&clear(east,g.y))return {p:[east,g.y],turn:g.y-y};
     return null;
   }
   function direction(p,short){
@@ -89,12 +119,15 @@ export function makeGuide({tale,ui,root,onReach}){
       if(Math.abs(a)>2.56)return '뒤돌기';
       if(Math.abs(a)>=Math.PI/8&&Math.abs(a)<3*Math.PI/8)return a>0?'오른쪽 대각선':'왼쪽 대각선';
       if(Math.abs(a)>=3*Math.PI/8)return a>0?'오른쪽으로':'왼쪽으로';
-      // 첫 옆문은 등받이 뒤에서 꺾인다. 좌석을 지나치기 전에 다음 모퉁이를 알려 준다.
-      // 한 칸 대각선으로 비켜 가는 움직임은 회전으로 읽지 않는다.
+      // 몸이 문턱을 넘기 직전에는 바로 다음 복도까지 읽는다. 한 칸짜리 사선은 무시한다.
       for(let i=2;i<Math.min(path.length,7);i++){
         const [x,y]=path[i-1],[nx,ny]=path[i];
         const turn=wrap(Math.atan2(ny-y,nx-x)-view.yaw);
-        if(Math.abs(turn)>1.13&&Math.abs(turn)<2.35)return turn>0?'직진 후 오른쪽':'직진 후 왼쪽';
+        const straightRun=path[i+1]&&nx-x===path[i+1][0]-nx&&ny-y===path[i+1][1]-ny;
+        if(Math.abs(turn)>(straightRun?.58:1.13)&&Math.abs(turn)<2.35){
+          const m=Math.max(1,Math.round(.75*Math.hypot(x-sim.me.x,y-sim.me.y)));
+          return m+'m 직진 후 '+(turn>0?'오른쪽':'왼쪽');
+        }
       }
       return '직진';
     }
@@ -125,12 +158,29 @@ export function makeGuide({tale,ui,root,onReach}){
     const k=!here?'G':sit?'C':pass||rest||(tug&&!tug.ready)?'':g.act==='pal'?'R':h.hot?.key||'E';
     if(!here)plan(g);
     const direct=four&&!here&&!walking&&path?straight(g):null;
-    const point=here?g.face||[g.x,g.y]:direct||waypoint();
-    const pathHint=here?'':direct?'직진':direction(point,four);
+    let point=here?g.face||[g.x,g.y]:direct||waypoint();
+    // 출입문 중앙이 한 걸음 안이면 시선은 열린 복도 쪽으로 보낸다.
+    // 자동 이동의 충돌 검사와 별도로, 문 건너편까지 직진하라는 오해를 막는다.
+    if(four&&!here&&!direct&&!walking&&point===path?.[1]&&path.length>3){
+      const [x,y]=point,[a,b]=path[2],[u,v]=path[3];
+      if(Math.hypot(x-sim.me.x,y-sim.me.y)<1.28&&a-x===u-a&&b-y===v-b&&
+        sim.los(sim.me.x,sim.me.y,a,b))point=path[2];
+    }
+    const corridor=four&&path&&!here&&!walking&&!direct?cafeTurn(g):null;
+    if(corridor)point=corridor.p;
+    const ahead=corridor&&Math.abs(wrap(Math.atan2(point[1]-sim.me.y,point[0]-sim.me.x)-view.yaw))<Math.PI/8;
+    let pathHint=here?'':direct?'직진':ahead&&corridor.turn?Math.max(1,Math.round(.75*corridor.turn))+'m 직진 후 오른쪽':direction(point,four);
     let arrow='';
     if(point&&Math.hypot(point[0]-sim.me.x,point[1]-sim.me.y)>.18){
       const a=wrap(Math.atan2(point[1]-sim.me.y,point[0]-sim.me.x)-view.yaw);
       arrow='↑↗→↘↓↙←↖'[(Math.round(4*a/Math.PI)+8)%8];
+      // 복도 방향과 실제 시선이 15도만 달라도 문옆 좌석에 어깨가 걸린다.
+      // W만으로 도달하지 못할 때에만 마지막 작은 회전을 요청한다.
+      if(four&&!here&&!direct&&!walking&&!corridor&&arrow==='↑'&&pathHint==='직진'&&
+        Math.abs(a)>.16&&Math.hypot(g.x-sim.me.x,g.y-sim.me.y)>1.7){
+        pathHint=a<0?'살짝 왼쪽으로':'살짝 오른쪽으로';
+        arrow=a<0?'↖':'↗';
+      }
     }
     let action=walking?'자동 이동 멈추기':'목표까지 자동 이동',help=pathHint;
     if(here){
@@ -177,8 +227,8 @@ export function makeGuide({tale,ui,root,onReach}){
   }
   // 몸 중심은 문 안을 향하는데 어깨만 걸린 경우에 한해 입력을 살짝 기울인다.
   // 경로나 목표를 따라가지 않는다. 실제 이동과 충돌 처리는 그대로 물리 엔진에 맡긴다.
-  function clearShoulder(inp,dt){
-    const me=sim.me,horizontal=Math.abs(inp.mx)>Math.abs(inp.my);
+  function clearShoulder(inp,dt,me=sim.me){
+    const horizontal=Math.abs(inp.mx)>Math.abs(inp.my);
     const dir=horizontal?inp.mx:inp.my,side=horizontal?inp.my:inp.mx;
     if(!dir||Math.abs(side)>.2*Math.abs(dir)||Math.abs(horizontal?me.vx:me.vy)>.1)return;
     const along=horizontal?me.x:me.y,across=horizontal?me.y:me.x;
@@ -188,6 +238,7 @@ export function makeGuide({tale,ui,root,onReach}){
     if(horizontal?sim.block(front,mid):sim.block(mid,front))return;
     const nudge=Math.sign(mid-across)*Math.abs(dir)*.32;
     if(horizontal)inp.my=nudge;else inp.mx=nudge;
+    return true;
   }
   function steer(dt,inp,camera,world){
     sim=world;view=camera;ttl-=dt;

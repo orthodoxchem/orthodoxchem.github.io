@@ -121,7 +121,7 @@ export function makeMap(day,site,brief){
     ?['리안과 착륙대 아래 급류 얼리기','물이 거세서 착륙대가 흔들려. 먼저 아래 물살을 잡자.','리안이 착륙대 아래로 밀려드는 물을 얼렸다. 이제 받침을 맞출 수 있다.','~']
     :pairTasks[day===6?1+site%2:(day+site*3-1)%4];
   const partner=day===1&&site===1?['리안과 안내함 앞 상자 옮기기','내가 상자를 띄우면 리안이 넘어지지 않게 받아 준대.','상자가 비켜났다. 안내함 문에 달린 작은 창이 보인다.','X']:pair;
-  const aux=support[day-1][site],labels={C:'단서',A:items[brief.puzzle],B:items[aux],P:'물자',F:partner[0].slice(0,2),'>':'출구'};
+  const aux=support[day-1][site],labels={C:'단서',A:items[brief.puzzle],B:items[aux],P:'물자',F:partner[0].slice(0,2),'>':day===14&&site===5?'중앙 홀':'출구'};
   const map={w,h,day,site,seed,marks,order,tiles,level,place:brief.name,labels,pair:partner,aux};
   if(!partner[3])map.trail=findTrail(map);
   if(!limits.has(seed))limits.set(seed,fieldLimit(map));
@@ -132,7 +132,7 @@ export function makeMap(day,site,brief){
 const limits=new Map();
 // 발자국은 다음 목적지와 실제로 이어지는 길을 가리킨다. 남은 구간마다 벽 하나를 사이에 둔
 // 양쪽의 거리를 비교해, 다음 구간에서 가장 많이 돌아가는 곳의 샛문을 먼저 고른다.
-function findTrail(map){
+function findTrail(map,arrival=false){
   const {tiles,w,h,marks,order}=map;
   const distances=new Map();
   function cost(k){
@@ -146,14 +146,14 @@ function findTrail(map){
     }
     distances.set(k,a);return a;
   }
-  const legs=order.slice(order.indexOf('F'));
+  const legs=arrival?'@'+order:order.slice(order.indexOf('F'));
   const links=Array.from(legs.slice(1),(k,i)=>[legs[i],k]);
   for(const k of legs.slice(0,-1))links.push([k,'P']);
   for(const [start,end] of links){
     let best=null;
     const from=cost(start),to=cost(end),[u,v]=marks[end];
     for(let z=1;z<h-1;z++)for(let x=1;x<w-1;x++){
-      if(tiles[z][x]!=='#')continue;
+      if(tiles[z][x]!=='#'||arrival&&map.trail?.x===x&&map.trail?.z===z)continue;
       const around=[-w,1,w,-1].map(d=>x+z*w+d).filter(p=>from[p]>=0);
       if(around.length<2)continue;
       const gain=from[u+v*w]-2-Math.min(...around.map(p=>from[p]))-Math.min(...around.map(p=>to[p]));
@@ -207,7 +207,33 @@ export function startField(map,effect,carry=0,attempt=0){
     level:map.level,mode:'over',visited:[],repairs:{},focus:map.order[0],ally:false,attempt,
     cell:2+(effect==='cell'?2:0)+(carry?1:0),bridge:1+(effect==='bridge'?2:0),scan:effect==='scan',lost:false,done:false};
 }
-export function goal(map,s){return map.order.split('').find(k=>!s.visited.includes(k))||'';}
+// 입구에서 따로 살펴볼 수 있는 곳끼리만 순서를 바꾼다. 선행 단서나 개방이 필수인 곳은 제외한다.
+const parallel=[[3,6],[2,4],[1,2],[1,2],[2,4],[3,4],[4,5],[3,6],[4,5],[1,5],[1,4],[2,3],[3,5],[1,4]];
+export function alternative(map,s){
+  if(s.lost||s.done||!parallel[map.day-1]?.includes(map.site+1)||s.visited.some(k=>k!=='P'))return '';
+  return (s.plan||map.order)[1];
+}
+export function goal(map,s){return (s.plan||map.order).split('').find(k=>!s.visited.includes(k))||'';}
+export function followLead(map,s,lead){
+  if(!lead?.route||s.lead)return;
+  let effect='';
+  if(lead.route==='trail'){
+    const door=findTrail(map,true);
+    if(door){
+      const {x,z}=door;
+      replace(s,x,z,'.');s.repairs[x+','+z]='trace';s.cut={x,z};
+      effect='샛문을 열었다. 지도에 ◇ 표시를 해 뒀다.';
+    }
+  }else if(lead.route==='bridge'){
+    s.bridge++;effect='구조판을 한 개 더 챙겼다.';
+  }else if(lead.route==='scan'&&!s.scan){
+    s.scan=true;effect='처음부터 지도 전체가 보인다.';
+  }
+  if(!effect){
+    s.limit+=12;effect='길을 미리 살펴서 열두 걸음의 여유가 생겼다.';
+  }
+  s.lead={memory:lead.memory,effect};
+}
 export function replace(s,x,z,c){
   const row=s.tiles[z];s.tiles[z]=row.slice(0,x)+c+row.slice(x+1);
 }
@@ -283,6 +309,7 @@ export function move(map,s,d,tool=''){
   s.lost=s.spent>s.limit||s.spent===s.limit&&!arrived;
   if(arrived){s.detour=false;return '마지막 걸음으로 출구에 닿았다. 지금 나가자!';}
   if(s.lost)return '물이 출구를 덮었다.';
+  if(s.cut?.x===x&&s.cut?.z===z)return '기록에서 찾은 샛문을 통과했다.';
   if(block[c])return tool==='board'?'구조판을 걸쳤다.':block[c][1]+'.';
   return wet?'발목이 잠겼다. 이 길은 한 칸에 두 걸음이 든다.':'';
 }

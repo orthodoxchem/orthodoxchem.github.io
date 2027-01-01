@@ -141,6 +141,21 @@ export function buildKit(ac, opt = {}) {
     nz(B.white,'bandpass',1450,470,1.1,t,.051,.24,d,.001);
     nz(B.brown,'lowpass',640,230,.5,t+.032,.14,.3,d,.003);return .25;
   });
+  def('shutter',{pri:2,gap:.12,send:.08},(t,d)=>{
+    nz(B.white,'bandpass',2700,820,1,t,.061,.32,d);
+    nz(B.white,'bandpass',1300,2300,1,t+.074,.054,.22,d);
+    tone('triangle',350,110,t,.085,.18,d);return .19;
+  });
+  // 부두 두 녹음기의 시차를 압축해 재생한다. 겹치면 한 번의 화음으로 들린다.
+  for(let n=-5;n<=5;n++)def('pier'+n,{pri:2,gap:.21,send:.19},(t,d)=>{
+    for(let side=0;side<2;side++){
+      const at=t+.13*Math.max(0,side?n:-n),f=side?164.8:130.81;
+      tone('triangle',f*.97,f,at,.46,.16,d,.041,.20);
+      tone('sine',f*2,f*1.994,at,.47,.077,d,.04,.19);
+      nz(B.pink,'bandpass',820,310,1.7,at,.37,.084,d,.045,.11);
+    }
+    return .53+Math.abs(n)*.13;
+  });
   def('railbrake',{pri:3,gap:.63,send:.19},(t,d)=>{
     const skid=line(t,[0,0,.08,.26,.36,.58,.515,.48,.623,.9,.65,0],d);
     nz(B.pink,'bandpass',490,2380,1.5,t,.65,.65,skid,.062,.52);

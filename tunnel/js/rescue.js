@@ -11,8 +11,8 @@ export function encounter(day,site){
   const cfg=scenes[day];
   return cfg?.site===site?{...cfg,title:titles[day-1]}:null;
 }
-export function beginWork(cfg){
-  return {state:cfg.start(),past:[]};
+export function beginWork(cfg,facts){
+  return {state:cfg.start(facts),past:[]};
 }
 export function cooperate(cfg,work,i){
   const {state,past}=work,buttons=cfg.view(state).buttons;

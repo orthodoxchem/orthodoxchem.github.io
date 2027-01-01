@@ -95,7 +95,8 @@ export function makeMovement({root,engine,inp,keys,view,ui,guide,calm}){
   }
   function positionCamera(dt,ctx,cam,active){
     ctx.third=false;
-    if(!active||!third){zoom=0;returnDelay=third ? .13 : 0;return;}
+    // 손을 뻗고 한 걸음만 움직여도 이어지는 근접 장면 사이에는 어깨 너머로 튀지 않는다.
+    if(!active||!third){zoom=0;returnDelay=third ? .46 : 0;return;}
     // 경사로에서는 미는 학생 바로 뒤를 피해서 두 사람이 모두 보이는 쪽에서 따라간다.
     const sim=ctx.sim,me=sim.me,ground=engine.heightAt(me.x,me.y);
     const c=ctx.transport ? .48 : view.dirX,s=ctx.transport ? .8773 : view.dirZ;
@@ -112,8 +113,10 @@ export function makeMovement({root,engine,inp,keys,view,ui,guide,calm}){
     }
     zoom=zoom===0?clear:Math.min(clear,zoom+dt*5.8);
     // 벽이 가릴 때는 즉시 당기고, 다시 여유가 생겼을 때만 잠시 기다린다.
-    if(zoom<(prone?1.36:.78)){returnDelay=.13;return;}
+    // 통로와 출입문 사이를 훑는 동안 잠깐 열린 틈으로 카메라가 튀어나오지 않는다.
+    if(zoom<(prone?1.36:.78)){returnDelay=.43;return;}
     if(returnDelay>0&&!ctx.transport){
+      if(clear<(prone?1.62:1.06))return;
       returnDelay=Math.max(0,returnDelay-dt);
       if(returnDelay>0)return;
     }
