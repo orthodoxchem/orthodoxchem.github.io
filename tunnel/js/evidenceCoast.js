@@ -89,14 +89,14 @@ const radio=device('두 배가 비었다고?','경적을 맞추고 잡음 없는
 // 8-4. 선곡기 스위치는 연결된 모든 접점을 뒤집는다.
 // 두 채널에 같은 세기로 같은 음악이 녹음돼 있다. 오른쪽에서 왼쪽을 빼면 음성만 남는다.
 const labels=['번호','전환','재생'],links=[6,3,2];
-const player=device('반복되는 한 곡','26번을 골라 은결의 목소리 찾기','여객선 선곡기',()=>({lights:0,stage:0}),s=>{
+const player=device('반복되는 한 곡','26번을 골라 은결의 목소리 찾기','여객선 선곡기',f=>({lights:0,stage:0,copied:f['8-2']?.fact==='track26'}),s=>{
   const on=i=>!!(s.lights&(4>>i));
   const lamps=repeat(3,i=>{
     const x=88+152*i,hot=on(i);
     return box(x-65,51,130,49,panel,hot?teal:dim)+dot(x-46,75,8,hot?teal:dim)+text(x+10,81,labels[i]+(hot?' 켬':' 끔'),hot?teal:ink,16)+
       box(x-65,138,130,37,panel,sky)+text(x,162,['가','나','다'][i]+' 스위치',sky,16);
   })+repeat(3,k=>repeat(3,i=>links[k]&(4>>i)?path('M'+(88+152*k)+' 138L'+(88+152*i)+' 100',on(i)?teal:dim,3):''));
-  const track=box(36,52,186,121,'#ffdfa0')+text(129,83,'은결이 남긴 쪽지',bg,16)+text(129,115,'다음 곡은',bg,18)+text(129,151,'26번',bg,28)+
+  const track=box(36,52,186,121,'#ffdfa0')+text(129,83,s.copied?'민서가 베낀 두 자리':'은결이 남긴 쪽지',bg,16)+text(129,115,'다음 곡은',bg,18)+text(129,151,'26번',bg,28)+
     repeat(3,i=>box(244,50+i*45,203,36,panel)+text(345,74+i*45,(25+i)+'번  ·  '+['반복 중','미등록','뱃고동'][i],ink));
   const voice=[0,0,1,5,6,0,1,2,0,8,4];
   const mix=repeat(2,i=>text(49,86+i*67,i?'왼쪽':'오른쪽',sky)+box(99,54+i*67,203,49,panel)+
@@ -115,7 +115,7 @@ const player=device('반복되는 한 곡','26번을 골라 은결의 목소리 
   const buttons=[['가 · 번호와 전환','나 · 전환과 재생','다 · 전환','목록 열기'],['25번','26번','27번'],['두 채널 더하기','오른쪽 − 왼쪽','왼쪽만 듣기'],['바닥 · 샛문','벽 · 지도']];
   const descriptions=[labels.map((v,i)=>v+(on(i)?' 켬':' 끔')).join(', '),'은결의 쪽지에 다음 곡 26번이라고 적혔다.','오른쪽은 음악과 목소리, 왼쪽은 같은 음악만 녹음됐다.','바닥 옆문과 벽의 안내도.'];
   return {scene:frame(titles[s.stage],'은결의 쪽지 · 26번',descriptions[s.stage],[lamps,track,mix,drone][s.stage]),
-    line:s.msg||lines[s.stage],goal:goals[s.stage],buttons:buttons[s.stage],
+    line:s.msg||(s.copied&&s.stage===1?'민서 “창가에서 내가 베낀 쪽지 여기 있어. 이 번호로 바꿔 봐.”':lines[s.stage]),goal:goals[s.stage],buttons:buttons[s.stage],
     hint:s.stage===0?'양 끝은 가와 나로 각각 켜고, 가운데만 다로 고치면 돼.':s.stage===1?'쪽지에 26번이라고 쓰여 있어.':s.stage===2?'두 귀에 똑같이 녹음된 노래는 한쪽에서 다른 쪽을 빼면 사라져. 오른쪽의 목소리만 남겨 보자.':'바닥을 찍으면 렌즈가 낮아져. 벽을 찍으면 다음 셔터 앞에서 렌즈를 내려야 해.'};
 },(s,i)=>{
   if(!s.stage){
@@ -132,7 +132,7 @@ const player=device('반복되는 한 곡','26번을 골라 은결의 목소리 
 // 화면은 좌우 대칭인 두 촬영 위치를 위에서 내려다본다.
 const robot=device('셔터 밑 한 뼘','반사광을 피해 학교 쪽지 찍기','점검 로봇',f=>{
   const fromWall=f['8-4']?.fact==='highLens';
-  return {raised:fromWall,fromWall,saved:!!f['8-4'],inside:false,x:0,lamp:0};
+  return {raised:fromWall,fromWall,saved:!!f['8-4'],glass:f['9-5']?.fact==='glassMark',inside:false,x:0,lamp:0};
 },s=>{
   const side=s.x<0?'왼쪽':s.x>0?'오른쪽':'가운데';
   const cam=240+146*s.x;
@@ -158,7 +158,7 @@ const robot=device('셔터 밑 한 뼘','반사광을 피해 학교 쪽지 찍�
     path('M'+cam+' 133L240 79',glare?amber:sky,3)+box(cam-28,131,56,18,sky)+dot(cam,135,6,bg)+
     text(240,182,status,good?teal:amber);
   return {scene:frame('셔터 안 · 위에서 보기','카메라 '+side,(s.lamp?(s.lamp<0?'왼쪽':'오른쪽')+' 등 켬. ':'조명 꺼짐. ')+status,plan),
-    line:s.msg||(good?'민서 “그대로 찍어! 모서리 그림까지 보여.”':'리안 “옆으로 비켜 봐. 코팅에 불빛이 튀면 아무것도 안 보여.”'),
+    line:s.msg||(good?'민서 “그대로 찍어! 모서리 그림까지 보여.”':s.glass?'리안 “아까 유리문에서 봤지? 옆으로 가면 반사된 불빛도 따라 움직여. 렌즈를 비켜 봐.”':'리안 “옆으로 비켜 봐. 코팅에 불빛이 튀면 아무것도 안 보여.”'),
     goal:'옆에서 찍자. 왼쪽은 옆문 암호, 오른쪽은 병원 지도가 보인다.',
     buttons:[s.x>-1?'← 왼쪽 이동':null,s.x<1?'오른쪽 이동 →':null,'왼쪽 등 켜기','오른쪽 등 켜기','확대 촬영'],
     hint:'빛이 코팅에 닿으면 반대편으로 같은 각도만큼 튕겨. 카메라와 같은 편 등을 켜 봐. 가운데에선 접힌 선에 가려서 못 읽어.'};

@@ -2,11 +2,17 @@
 import {floorCart} from './floorCart.js';
 import {floorPier} from './floorPier.js';
 import {floorPulse} from './floorPulse.js';
+import {floorTeam} from './floorTeam.js';
+import {floorLight} from './floorLight.js';
+import {floorGlass} from './floorGlass.js';
+import {floorHeadset} from './floorHeadset.js';
+import {floorCorner} from './floorCorner.js';
+import {floorCrossing} from './floorCrossing.js';
 
-const actions=[floorCart,floorPier,floorPulse];
+const actions=[floorCart,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorTeam,floorCrossing];
 export const floorFor=map=>actions.find(a=>a.key===map.day+'-'+(map.site+1));
 
-export function refreshFloor(map,s,active){
+export function refreshFloor(map,s,active,prior){
   const cfg=floorFor(map);
   if(!cfg||s.solvedFloor||Array.isArray(active.work[cfg.focus])||s.visited.includes(cfg.focus))return;
   // 이전 판의 조작을 중간에 저장한 경우 그 조작을 유지한다.
@@ -19,9 +25,18 @@ export function refreshFloor(map,s,active){
   if(s.focus!==cfg.focus)return;
   let q=s.floor?.q;
   if(!q){
-    q=cfg.start(map,s);
+    const history=prior?.()||active.facts||{};
+    if(cfg.enabled&&!cfg.enabled(s,history))return;
+    q=cfg.start(map,s,history);
   }
   s.floor={focus:cfg.focus,q,...cfg.view(q,map,s)};
+  const names={
+    '10-5':['목록 전원','전환 단자','빈 의자','204번'],
+    '12-1':['도윤','가려진 표지','회전축','고정 줄','도윤'],
+    '14-5':['짐수레','손잡이','정지선']
+  };
+  s.floor.marker??=names[cfg.key]?.[q.stage??q.step]||
+    (q.fixed<4?(q.fixed+1)+'번 걸쇠':cfg.label);
   // 무게중심을 직접 찾아볼 때는 지도와 도움말에서만 정답 칸을 보여 준다.
   if(cfg===floorPier&&(q.stage===1||q.stage===2)){
     const [x,z]=map.marks.F;

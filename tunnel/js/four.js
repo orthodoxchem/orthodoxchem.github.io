@@ -221,9 +221,44 @@ export function fourScript(t){
     yield* focus(50.53,16.35,-.46);
     yield* say(13,'겨울아? 나 여기 있어! 가방끈이 짐 밑에 꼈어. 왼팔이 안 빠져!','fear');
     S.flood.warning='짐 밑까지 물이 차기 전에';
-    snd('creak');api.shake?.(.2);
-    yield* animate(.72,v=>art.lift?.(.55*Math.sin(v*Math.PI)));
-    yield* say(1,'겨울아, 방금 네가 손 펴니까 짐이 떴어. 한 번만 더!');
+    markSafe('lift');
+    S.safePoint.beforePush=true;
+  }
+  // reach의 앞부분은 손가락을 펴고 뻗는 자세다. 밀 때는 손끝에 힘을 주고
+  // 물러설 때는 다시 손바닥을 편다. 같은 왼손 동작을 1인칭과 전신에 쓴다.
+  function palm(phase){
+    sim.gesture(me,'reach');
+    me.gestureT=G.Sim.gestureSeconds.reach*(1-phase);
+  }
+  function* tryPush(clasp){
+    yield* reach(clasp,'민서 옆 짐 밀어내기',['민서 쪽에 쌓인 짐을 옆으로 밀어 보자.'],
+      {r:.91,face:[50.95,16.31],reason:'짐에 눌린 가방끈에서 민서의 팔을 빼야 한다'});
+    const yaw=view.yaw,pitch=view.pitch,aim=Math.atan2(16.31-me.y,50.95-me.x)-yaw;
+    const turn=Math.atan2(Math.sin(aim),Math.cos(aim));
+    yield* animate(.42,v=>{
+      const k=v*v*(3-2*v);
+      view.yaw=yaw+turn*k;view.pitch=pitch+(-.88-pitch)*k;
+      palm(.46*k);
+    });
+    // 짐은 그대로 둔다. 손을 거두기 시작한 뒤에만 손을 따라 들린다.
+    snd('creak');
+    yield* animate(.31,v=>palm(.46+.014*Math.sin(v*Math.PI*4)));
+    snd('whoosh');
+    yield* animate(.54,v=>{
+      const k=v*v*(3-2*v),u=Math.max(0,(v-.13)/.87);
+      palm(.46-.22*k);view.pitch=-.88+.36*k;
+      art.lift?.(.59*u*u*(3-2*u));
+    });
+    yield* animate(.19,()=>palm(.24));
+    yield* animate(.33,v=>{
+      palm(.24*(1-v));view.pitch=-.52-.12*v;
+      art.lift?.(.59*(1-v*v));
+    });
+    me.gesture='';me.gestureT=0;
+    snd('clunk');api.shake?.(.09);
+    yield* animate(.23,()=>{});
+    yield* say(0,'어? 나 손 뗐는데… 왜 짐이 같이 올라와?','fear');
+    yield* say(1,'손 뗄 때 네가 손바닥을 쫙 폈어. 겨울아, 다시 해 봐!');
     markSafe('lift');
   }
   function* signal(){
@@ -235,19 +270,26 @@ export function fourScript(t){
       min.grip='rail';min.dir=0;
     }else yield* findMin();
     const clasp=[51.56,16.27,.29];
+    if(S.safePoint?.beforePush)yield* tryPush(clasp);
     for(let attempt=0;;attempt++){
       const helped=attempt>0,duration=helped?10:6;
-      yield* reach(clasp,helped?'리안과 다시 짐 띄우기':'손을 펴서 짐 띄우기',['민서 앞의 가방에 손을 뻗어.'],
-        {r:.91,face:[50.95,16.31],reason:helped?'리안이 같이 받쳐 준다':'가방 무게에 끈이 눌려 있다'});
+      yield* reach(clasp,helped?'리안과 다시 짐 띄우기':'짐 앞에서 다시 손 펴기',['민서 앞의 짐에 손바닥을 펴 봐.'],
+        {r:.91,face:[50.95,16.31],reason:helped?'리안이 같이 받쳐 준다':'방금 손을 펼 때 짐이 따라 올라왔다'});
       S.keepLow=true;
       yield* focus(50.84,16.35,-.66);snd('whoosh');sim.gesture(me,'reach');
       if(helped)sim.gesture(pal,'reach');
-      yield* animate(.73,v=>art.lift?.(v));
-      if(!attempt)yield* say(1,'떴어! 짐 밑에 노란 고리 보여? 그거 풀어!');
+      yield* animate(.73,v=>{palm(.24);art.lift?.(v);});
+      if(!attempt){
+        // 안내를 읽는 동안에도 손은 편 채 유지한다. 버티는 시간은 대사 뒤부터 센다.
+        for(const frame of say(1,'떴어! 짐 밑에 노란 고리 보여? 그거 풀어!')){
+          palm(.24);yield frame;
+        }
+      }
       const lift=hud.lift={duration,remaining:duration,helped};
       const freed=yield* reach(clasp,'가방끈 고리 풀기',
         ['짐 가까이 붙어 있어.','몸을 낮추고 노란 고리를 풀어.'],{r:.98,low:true,face:[50.97,16.31],reason:'짐이 다시 떨어지기 전에 끈을 빼자',
         tick(g,dt){
+          palm(.24);
           lift.remaining=Math.max(0,lift.remaining-dt);
           if(lift.remaining<2)art.lift?.(.953+.047*Math.cos(lift.remaining*14));
           return lift.remaining>0&&Math.hypot(me.x-clasp[0],me.y-clasp[1])<1.95;

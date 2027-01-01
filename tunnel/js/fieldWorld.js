@@ -42,6 +42,8 @@ export function createFieldWorld(engine,chars){
   const shade=(color,scale)=>new T.Color(color).multiplyScalar(scale);
   const at=(x,z)=>repairs[x+','+z] ? .15 : ((level[z*w+x]??.5)-.5)*.32;
   let platform,actorState;
+  const friends=new Map();
+  let actionGrip=null;
   const walkAt=(x,z)=>{
     const job=actorState?.floor||actorState?.solvedFloor;
     const height=job&&platform?.height?.(x,z,map,actorState,job.q);
@@ -51,6 +53,7 @@ export function createFieldWorld(engine,chars){
   };
   function clear(){
     actorState=platform=null;
+    friends.clear();actionGrip=null;
     for(const a of saved){
       const {node,c,inst}=a;
       node.removeFromParent();a.parent?.add(node);
@@ -940,9 +943,7 @@ export function createFieldWorld(engine,chars){
       const tag=badge(label,color),focus=badge(label,amber,true);
       const hoop=new T.Mesh(shapes.hoop,keep(new T.MeshBasicMaterial({color,toneMapped:false})));
       hoop.rotation.x=-PI/2;scene.add(hoop);
-      const pinsHere=day===13&&site===3&&c==='A'?
-        [1,2,3,4].map(i=>badge(i+'번 걸쇠',amber,true)):null;
-      if(pinsHere)for(const pin of pinsHere)pin.visible=false;
+      const pinsHere=new Map([[label,focus]]);
       markers.push({x,z,c,color,tag,focus,hoop,label,model:null,pinsHere});
     }
     // 장비를 밟으면 그 옆에 서서 보도록 인물과 장비를 나누어 둔다.
@@ -980,7 +981,22 @@ export function createFieldWorld(engine,chars){
   function working(a,motion,amount){
     const q=a.idle.q,model=(a.id===0?chars._hostBody:chars._chars[a.id]).model;
     const scale=a.node.scale.x;
-    if(motion==='cart'){
+    if(motion==='team'||motion==='cover'){
+      const [tx,ty,tz]=a.target;
+      const {position,rotation}=a.node,dx=tx-position.x,dz=tz-position.z;
+      const u=Math.cos(rotation.y),v=Math.sin(rotation.y);
+      const nearX=(dx*u-dz*v)/scale,nearZ=(dx*v+dz*u)/scale;
+      const sides=motion==='cover'?[nearX>0?1:-1]:[-1,1];
+      rotX(q,BI.spine,.19*amount);
+      for(const d of sides)chars._ikArm?.(a.idle,model,d>0?'left':'right',nearX+(motion==='team'?d*.069/scale:0),
+        (ty-position.y)/scale,nearZ-.029,d*.61,-1,-.3,amount);
+    }else if(motion==='listen'||motion==='wave'){
+      const listen=motion==='listen';
+      const upper=BI.rightUpperArm,lower=BI.rightLowerArm;
+      aimBone(q,upper,model.restDir.subarray(upper*3),listen?-.55:-.73,listen?-.65:.57,.41,amount);
+      aimBone(q,lower,model.restDir.subarray(lower*3),listen?.47:.36*Math.sin(7*elapsed),1,listen?-.21:.12,amount);
+      rotZ(q,BI.head,(listen?.145:.08)*amount);
+    }else if(motion==='cart'){
       const row=map.marks.A[1],west=map.marks.A[0];
       const y=Math.max(at(west,row-1),at(west+1,row-1))+.67;
       rotX(q,BI.spine,.26*amount);
@@ -1025,6 +1041,37 @@ export function createFieldWorld(engine,chars){
     const mat=keep(new T.PointsMaterial({size:rainy?.034:.049,color:rainy?0xbfeaff:weather==='leaf'?0xffcc67:0xfff0cc,
       transparent:true,opacity:rainy?.55:.6,depthWrite:false,toneMapped:false}));
     flakes=new T.Points(geometry,mat);flakes.frustumCulled=false;scene.add(flakes);
+  }
+  // 동료의 실제 모델을 현재 장면에 빌려온다. F에서 따라오던 사람이면 그 모델을 그대로 쓴다.
+  function companions(s,e,actors){
+    const seen=new Set();
+    for(const p of actors||[]){
+      let a=friends.get(p.id);
+      if(!a){
+        a=ally.id===p.id?ally:student(p.id);
+        friends.set(p.id,a);
+      }
+      seen.add(p.id);
+      const node=a.node,pos=node.position;
+      const d=Math.hypot(pos.x-p.x,pos.z-p.z);
+      const instant=!a.placed||d>2.6;
+      const u=instant?1:e;
+      const x=lerp(pos.x,p.x,u),z=lerp(pos.z,p.z,u);
+      const y=lerp(pos.y,walkAt(Math.round(p.x),Math.round(p.z)),u);
+      const close=s.mode==='first'&&Math.hypot(px-x,pz-z)<.49;
+      const moving=instant?0:clamp(d*3,0,1);
+      const rotation=instant?p.angle:node.rotation.y+Math.atan2(Math.sin(p.angle-node.rotation.y),Math.cos(p.angle-node.rotation.y))*u;
+      a.target=p.target;
+      const grip=p.id===1&&actionGrip?.partner;
+      if(grip)a.target=grip;
+      pose(a,x,y,z,rotation,!close,moving,grip?'team':p.work||'',1-moving);
+      a.placed=true;
+    }
+    for(const [id,a] of friends)if(!seen.has(id)){
+      if(a!==ally)a.node.visible=false;
+      a.placed=false;
+    }
+    return seen.has(ally.id);
   }
   function set(next){
     clear();map=next;if(!map)return;
@@ -1074,10 +1121,11 @@ export function createFieldWorld(engine,chars){
       }else if(s.floor?.point[0]===s.x&&s.floor.point[1]===s.z&&s.floor.focus==='A'){
         const ease=clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1);
         const panel=platform.key==='13-4'&&s.floor.q.fixed===4;
+        const headset=platform.key==='10-5',mirror=platform.key==='12-1';
         first.fov=Math.max(first.fov,84);
-        const depth=panel?.45:.24;
+        const depth=panel?.45:headset||mirror?.52:.24;
         first.position.x-=Math.sin(yaw)*depth*ease;first.position.z-=Math.cos(yaw)*depth*ease;
-        pitch=lerp(pitch,platform.key==='3-6'?-.39:panel?-.53:-.92,ease);
+        pitch=lerp(pitch,platform.key==='3-6'?-.39:panel?-.53:headset?-.46:mirror?-.34:-.92,ease);
       }else if('FCABP'.includes(stop)&&!s.visited.includes(stop)){
         first.fov=Math.max(first.fov,stop==='F'?88:82);
         const a=PI-(s.entry??s.dir)*PI/2;
@@ -1091,6 +1139,35 @@ export function createFieldWorld(engine,chars){
         pitch=lerp(pitch,Math.atan2(p.y-first.position.y,D)*.63,blend);
       }
       first.rotation.set(pitch,yaw-PI,0,'YXZ');
+      // 판독 위치는 장치에서 옆으로 두 칸 떨어져 있다. 정면으로 돌아왔을 때만
+      // 중앙을 비스듬히 내려다보게 하고, 방향키로 돌아서면 자유롭게 빠져나간다.
+      if(s.floor?.focus==='A'&&s.dir===0&&['8-2','9-5'].includes(platform.key)&&(s.floor.balance||s.x===map.marks.A[0]&&s.z===map.marks.A[1])){
+        const paper=platform.key==='8-2',[cx,cz]=map.marks.A;
+        const dx=clamp((px-cx)*.73,-1.48,1.48);
+        first.position.set(cx+dx,py+(paper?1.79:1.21),pz+(paper?.26:.72));
+        first.lookAt(cx+(paper?dx*.16:0),.73,cz-(paper?.64:.465));
+      }
+      if(!s.lookAway&&s.floor?.focus==='B'&&platform.key==='14-5'&&s.floor.point[0]===s.x&&s.floor.point[1]===s.z){
+        const [a,b]=map.marks.B,q=s.floor.q;
+        const front=q.step===2?q.role==='front':s.z<b;
+        const z=b-(q.step===2?1:0);
+        // 1인칭에서도 양쪽 손잡이와 반대쪽 사람을 동시에 본다.
+        first.position.set(px+.34,py+1.34,pz+(front?-.68:.68));
+        first.lookAt(a-.59,.58,z);
+      }
+      if(!s.lookAway&&s.floor?.focus==='>'&&platform.key==='14-6'){
+        const {q,near}=s.floor;
+        if(near&&q.stage<2){
+          first.position.set(px-.56,py+1.83,pz-.65);
+          first.lookAt(q.front?5:4.96,.49,q.front?3:2.01);
+        }else if(near&&q.stage===3){
+          first.position.set(px+.12,py+1.25,pz-1.02);
+          first.lookAt(5.76,.81,9.04);
+        }else if(!q.front&&q.stage===2&&s.dir===2){
+          first.position.y+=.59;
+          first.rotation.x=-.36;
+        }
+      }
     }else{
       // 북쪽 건물은 보이되 조작 가능한 남쪽 길은 하단 조작부 위에 남긴다.
       const tilt=.909,c=Math.cos(tilt),d=Math.sin(tilt),free=Math.max(64,H-top-bottom);
@@ -1133,9 +1210,10 @@ export function createFieldWorld(engine,chars){
     let goal=null;
     for(const m of markers){
       const {tag,hoop,c}=m,task=s.floor?.focus===c?s.floor:null;
-      m.focus.visible=false;
-      if(m.pinsHere)for(const pin of m.pinsHere)pin.visible=false;
-      const focus=m.pinsHere?.[task?.q?.fixed]||m.focus;
+      (m.aim||m.focus).visible=false;
+      const title=task?.marker||m.label;
+      if(!m.pinsHere.has(title))m.pinsHere.set(title,badge(title,amber,true));
+      const focus=m.pinsHere.get(title);
       m.aim=focus;
       const [x,z]=task?.point||[m.x,m.z],y=task?walkAt(x,z):at(x,z),done=s.visited?.includes(c);
       if(task?.balance){
@@ -1175,7 +1253,7 @@ export function createFieldWorld(engine,chars){
       const behind=fp&&v.copy(sprite.position).applyMatrix4(cam.matrixWorldInverse).z>-.3;
       const p=v.copy(sprite.position).project(cam);
       const visible=!behind&&Math.abs(p.x)<1-(active?2.8:2.4)*pxSize/W&&Math.abs(p.y)<.97;
-      sprite.visible=!done&&visible&&(!fp||active||dist<4.3||c==='>');
+      sprite.visible=!done&&!(fp&&occupy&&task)&&visible&&(!fp||active||dist<4.3||c==='>');
       if(active)goal={x,z,visible:visible&&!occupy&&p.y<.69&&p.y>-.69,label:m.label};
     }
     // 화면 밖의 목표가 어느 방향인지 보여 준다. 1인칭 후방은 돌아서기 표시.
@@ -1201,8 +1279,9 @@ export function createFieldWorld(engine,chars){
     actorState=s;
     const stage=s.floor||s.solvedFloor;
     platform=stage?floorFor(map):null;
+    actionGrip=s.floor?platform?.grip?.(stage.q,map,s):null;
     const rows=s.tiles||map.tiles,stamp=rows.join('')+(s.rescue?'*':'')+
-      (stage?JSON.stringify(stage.q)+(stage.meter||''):'');
+      (stage?JSON.stringify(stage.q)+(stage.meter||'')+(stage.actors&&platform?.key!=='14-6'?s.x+','+s.z:''):'');
     if(layout!==stamp){layout=stamp;level=s.level||map.level||[];repairs=s.repairs||{};board(rows);}
     const step=Math.max(0,Math.min(.09,dt)),e=1-Math.exp(-18*step);
     elapsed+=step;
@@ -1231,27 +1310,32 @@ export function createFieldWorld(engine,chars){
     arrow.position.set(px+.54*Math.sin(yaw),ground+.055,pz+.54*Math.cos(yaw));
     arrow.rotation.set(PI/2,yaw,0,'YXZ');
     ring.visible=arrow.visible=s.mode!=='first';
-    const here=s.tiles[s.z][s.x],atWork=s.floor?.balance?false:'FCABP'.includes(here)&&!s.visited.includes(here);
+    const here=s.tiles[s.z][s.x],atWork=s.floor?.balance||actionGrip?false:'FCABP'.includes(here)&&!s.visited.includes(here);
     const lean=atWork?clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1):0;
     const still=clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1);
     const operating=s.floor&&s.floor.point[0]===s.x&&s.floor.point[1]===s.z;
     const cart=platform?.key==='3-6'&&s.z===map.marks.A[1]&&Math.abs(s.x-1.5)<1;
     const lift=platform?.key==='13-4'&&operating&&stage.q.fixed<4;
-    const work=cart?'cart':lift?'lift':s.floor?.balance?'balance':'';
-    const facing=cart||lift?yaw+Math.atan2(Math.sin(PI-yaw),Math.cos(PI-yaw))*still:yaw+Math.sin(PI/2-yaw)*lean;
+    const work=actionGrip?'team':cart?'cart':lift?'lift':s.floor?.balance&&platform.key==='7-3'?'balance':'';
+    hero.target=actionGrip?.hero;
+    const facing=actionGrip?Math.atan2(hero.target[0]-s.x,hero.target[2]-s.z):
+      cart||lift?yaw+Math.atan2(Math.sin(PI-yaw),Math.cos(PI-yaw))*still:yaw+Math.sin(PI/2-yaw)*lean;
     pose(hero,px-(cart||lift?0:.28*lean),py,pz-(cart?.268*still:lift?-.12*still:.18*lean),
       facing,s.mode!=='first',weight,work,still);
-    if(F){
+    const custom=companions(s,e,s.floor?.actors);
+    if(F&&!custom){
+      if(ally.positioned){previous.ax=ally.node.position.x;previous.az=ally.node.position.z;ally.positioned=false;}
       const x=s.ally?previous.prevX:F.x,z=s.ally?previous.prevZ:F.z;
       const a=PI-(s.entry??s.dir)*PI/2,face=here==='F'&&!s.ally&&s.mode==='first';
-      const tx=x+(s.ally?0:face?.27*Math.sin(a)-.193*Math.cos(a):.25);
-      const tz=z+(s.ally?0:face?.27*Math.cos(a)+.193*Math.sin(a):-.135);
+      const reading=s.ally&&s.floor?.balance&&['8-2','9-5'].includes(platform.key);
+      const tx=reading?map.marks.A[0]+(s.x<map.marks.A[0]?.87:-.87):x+(s.ally?0:face?.27*Math.sin(a)-.193*Math.cos(a):.25);
+      const tz=reading?map.marks.A[1]+.21:z+(s.ally?0:face?.27*Math.cos(a)+.193*Math.sin(a):-.135);
       const walking=Math.hypot(tx-previous.ax,tz-previous.az);
       previous.ax=lerp(previous.ax,tx,e);previous.az=lerp(previous.az,tz,e);
       const d=Math.hypot(px-previous.ax,pz-previous.az);
       const facing=face?a-PI:Math.atan2(px-.28*lean-previous.ax,pz+.06*lean-previous.az);
       pose(ally,previous.ax,walkAt(x,z),previous.az,facing,!s.ally||d>.42,Math.min(1,walking*5));
-    }
+    }else if(custom)ally.positioned=true;
     const pos=flakes.geometry.attributes.position;
     const fall=weather==='rain'?1.26:weather==='spray'?.4:.115;
     for(let i=0;i<drift.length;i++){

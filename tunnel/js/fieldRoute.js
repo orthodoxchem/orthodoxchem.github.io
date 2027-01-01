@@ -255,6 +255,7 @@ export function toolsFor(map,s,c){
 // 이동할 때마다 물이 차므로 지금 말라 있는 칸도 도착할 때의 수위로 계산한다.
 export function crossings(map,s,target=s.focus){
   const point=s.floor?.focus===target?s.floor.point:map.marks[target];
+  const stop=s.floor?.blocked,endDoor=target==='>'&&s.tiles[point[1]][point[0]]==='>';
   const w=map.w,size=w*map.h,start=s.x+s.z*w,[tx,tz]=point,end=tx+tz*w;
   const left=s.limit-s.spent;
   const dist=new Int32Array(2*size).fill(1e7),prev=new Int32Array(2*size),dir=new Int8Array(2*size);
@@ -267,7 +268,7 @@ export function crossings(map,s,target=s.focus){
       if(block[c])gate={x,z,c,tools:toolsFor(map,s,c)};
       steps.push(dir[id]);id=prev[id];
     }
-    return {steps:steps.reverse(),cost,gate,loses:cost>left||cost===left&&target!=='>'};
+    return {steps:steps.reverse(),cost,gate,loses:cost>left||cost===left&&!endDoor};
   }
   let direct=null,fast=null;
   for(let spent=0;spent<queue.length;spent++){
@@ -281,6 +282,7 @@ export function crossings(map,s,target=s.focus){
       }
       for(let d=0;d<4;d++){
         const x=i%w+vec[d][0],z=Math.floor(i/w)+vec[d][1],c=s.tiles[z]?.[x];
+        if(stop?.some(([bx,bz])=>bx===x&&bz===z))continue;
         if(!c||c==='#'||block[c]&&(id>=size||!toolsFor(map,s,c).length))continue;
         const dest=x+z*w+(id>=size||block[c]?size:0),cost=spent+crossingCost(s,x,z,c,water);
         if(cost>=dist[dest])continue;
@@ -311,7 +313,8 @@ export function move(map,s,d,tool=''){
   s.water=Math.min(.96,s.water+(.96-s.water)*cost/(s.limit-s.spent));
   s.x=x;s.z=z;s.step++;s.spent+=cost;s.entry=d;
   if(block[c]||c===s.shortcut)s.shortcut=null;
-  const arrived=c==='>'&&s.focus==='>'&&s.spent===s.limit;
+  const ready=!s.floor||s.floor.point[0]===x&&s.floor.point[1]===z;
+  const arrived=ready&&c==='>'&&s.focus==='>'&&s.spent===s.limit;
   s.lost=s.spent>s.limit||s.spent===s.limit&&!arrived;
   if(arrived){s.detour=false;return '마지막 걸음으로 출구에 닿았다. 지금 나가자!';}
   if(s.lost)return '물이 출구를 덮었다.';

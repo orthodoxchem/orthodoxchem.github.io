@@ -46,7 +46,7 @@ function restore(map,a){
 export function expedition(store){
   let record=getRecord(store),a=record.active,chapter,brief,map,s,lab=null,kind,station;
   function save(){
-    if(a&&s){refreshFloor(map,s,a);const {level,...data}=s;a.field=data;}
+    if(a&&s){record.mode=s.mode;refreshFloor(map,s,a,facts);const {level,...data}=s;a.field=data;}
     record.active=a;store.set('field14',record);
   }
   const key=()=>a.day+'-'+(a.site+1);
@@ -66,6 +66,7 @@ export function expedition(store){
     const field=startField(map,chapter.options[a.pick].effect,a.carry,attempt);
     const previous=a.site?a.day+'-'+a.site:(a.day-1)+'-6';
     followLead(map,field,facts()[previous]);
+    if(record.mode==='first')field.mode='first';
     return field;
   }
   function load(){
@@ -97,7 +98,8 @@ export function expedition(store){
   function retry(){
     const attempt=s.attempt+1;
     if(s.visited.includes('P'))a.pack=Math.max(0,a.pack-1);
-    if(s.visited.includes('A')){a.log.pop();delete a.facts[key()];}
+    if(s.visited.includes('A'))a.log.pop();
+    delete a.facts[key()];
     a.fails++;a.work={};a.checkpoint=null;a.team=null;closeLab();s=fresh(attempt);
     if(evidence())map.labels.A=evidence().instrument;
     save();
@@ -110,7 +112,8 @@ export function expedition(store){
     const old=restore(map,{field:structuredClone(cp.field)});
     if(!old||old.lost||old.done)return false;
     closeLab();a.fails++;a.work={};a.team=null;
-    if(!old.evidence)delete a.facts[key()];
+    if(cp.fact)a.facts[key()]=structuredClone(cp.fact);
+    else if(!old.evidence)delete a.facts[key()];
     old.attempt=s.attempt+1;
     old.limit+=18*(Math.min(3,old.attempt)-Math.min(3,cp.field.attempt));
     old.mode=s.mode;old.detour=false;old.shortcut=null;
@@ -123,9 +126,10 @@ export function expedition(store){
     if(k==='P')a.pack++;
     if(k==='A')a.log.push(s.evidence?.memory||brief.clue);
     if(k!=='P'){
-      refreshFloor(map,s,a);
+      refreshFloor(map,s,a,facts);
       const {level,...field}=s;
-      a.checkpoint={site:a.site,key:k,pack:a.pack,clues:a.log.length,field:structuredClone(field)};
+      a.checkpoint={site:a.site,key:k,pack:a.pack,clues:a.log.length,field:structuredClone(field),
+        fact:a.facts[key()]?structuredClone(a.facts[key()]):null};
     }
     save();return true;
   }
@@ -214,14 +218,25 @@ export function expedition(store){
     save();return false;
   }
   function walk(d,tool){
+    const guard=s.floor&&floorFor(map)?.guard;
+    if(guard&&!s.lost&&Number.isInteger(d)&&d>=0&&d<4){
+      const msg=guard(s.floor.q,s,s.x+[0,1,0,-1][d],s.z+[-1,0,1,0][d]);
+      if(msg)return msg;
+    }
     const msg=move(map,s,d,tool);save();return msg;
   }
   function operate(){
     const k=s.focus,out=playFloor(map,s,a.seconds);
     if(!out)return null;
     if(!out.done){save();return out;}
+    if(k==='>'){save();return out;}
+    if(out.evidence){
+      a.facts[key()]=out.evidence;
+      if(k==='A')s.evidence=out.evidence;
+    }
     if(!collect(k))throw new Error('현장 목표를 저장하지 못했습니다. '+key());
-    const text=k==='A'?brief.clue+'\n'+brief.after:allyLines[a.day-1][a.site];
+    const text=k==='A'?[out.evidence?'':brief.clue,brief.after].filter(Boolean).join('\n'):
+      k==='B'?brief.extra[2]:allyLines[a.day-1][a.site];
     return {...out,msg:[out.msg,text].filter(Boolean).join('\n')};
   }
   function next(){
