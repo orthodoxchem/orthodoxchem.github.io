@@ -1,0 +1,44 @@
+// 걸어 다니며 진행하는 현장. 원래 칸과 충돌 정보는 그대로 두고 현재 조작 위치만 이동한다.
+import {floorCart} from './floorCart.js';
+import {floorPier} from './floorPier.js';
+import {floorPulse} from './floorPulse.js';
+
+const actions=[floorCart,floorPier,floorPulse];
+export const floorFor=map=>actions.find(a=>a.key===map.day+'-'+(map.site+1));
+
+export function refreshFloor(map,s,active){
+  const cfg=floorFor(map);
+  if(!cfg||s.solvedFloor||Array.isArray(active.work[cfg.focus])||s.visited.includes(cfg.focus))return;
+  // 이전 판의 조작을 중간에 저장한 경우 그 조작을 유지한다.
+  map.labels[cfg.focus]=cfg.label;
+  // 추가 이동은 입구부터 반영한다. 해결 중간에 남은 걸음이 갑자기 늘지 않는다.
+  if(!s.floorBudget){
+    if(!s.floor)s.limit+=cfg.extra;
+    s.floorBudget=true;
+  }
+  if(s.focus!==cfg.focus)return;
+  let q=s.floor?.q;
+  if(!q){
+    q=cfg.start(map,s);
+  }
+  s.floor={focus:cfg.focus,q,...cfg.view(q,map,s)};
+  // 무게중심을 직접 찾아볼 때는 지도와 도움말에서만 정답 칸을 보여 준다.
+  if(cfg===floorPier&&(q.stage===1||q.stage===2)){
+    const [x,z]=map.marks.F;
+    s.floor.balance=Math.abs(x-s.x)<=1&&Math.abs(z-s.z)<=1;
+  }
+}
+export const onPoint=(s,k=s.focus)=>s.floor?.focus===k
+  ? s.floor.point[0]===s.x&&s.floor.point[1]===s.z
+  : s.tiles[s.z]?.[s.x]===k;
+export function playFloor(map,s,seconds){
+  const f=s.floor;
+  if(!f||f.focus!==s.focus||s.lost||s.done||(s.detour&&!s.visited.includes('P'))||!onPoint(s))return null;
+  const cfg=floorFor(map),out=cfg.act(f.q,map,s,seconds);
+  if(out.done){
+    s.solvedFloor={focus:f.focus,q:f.q,point:f.point,title:f.title,msg:out.msg};
+    delete s.floor;
+  }
+  s.shortcut=null;
+  return out;
+}

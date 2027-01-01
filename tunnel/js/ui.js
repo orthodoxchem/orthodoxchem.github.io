@@ -185,10 +185,8 @@ function createActionCue(root){
       if(time<=2||!near)tone='urgent';
     }else{
       const {left,ready,miss}=state.tug;
-      // 실패한 회차는 끝까지 기다려야 해도 이미 쓸 수 없는 기회다.
-      const available=left-(miss?1:0);
-      value=left===0?'리안이 받치는 중':available>0?available+'번 남음':'리안이 도우러 온다';
-      message=ready?'지금 밀어 넣어!':miss?(available?'다음 기회에':'잠깐만!'):'바퀴가 뜰 때까지';
+      value=left===0?'리안이 받치는 중':'도윤이 카트를 드는 중';
+      message=ready?'지금 밀어 넣어!':miss?'아직 걸려. 조금 더!':'앞바퀴를 봐!';
       tone=ready?'ready':'wait';
       if(ready)action=touch?'사용':'E';
     }

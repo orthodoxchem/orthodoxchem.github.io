@@ -5,6 +5,7 @@ import {makeMap,startField,move,take,side,goal,items,alternative,followLead} fro
 import {mountain} from './evidenceMountain.js';
 import {coast} from './evidenceCoast.js';
 import {signal} from './evidenceSignal.js';
+import {floorFor,refreshFloor,playFloor} from './fieldFloor.js';
 const investigations={...mountain,...coast,...signal};
 
 // 그날 첫 보급품의 안주머니. 본편의 길찾기에 필요한 사실은 가방 없이도 얻는다.
@@ -38,12 +39,14 @@ function restore(map,a){
   const f=a.field;
   if(!f||!Array.isArray(f.tiles)||f.tiles.length!==map.h||!f.tiles.every(r=>typeof r==='string'&&r.length===map.w)||
      !Array.isArray(f.visited)||!f.tiles[f.z]?.[f.x]||goal(map,f)!==f.focus||!(f.limit>0)||!(f.spent>=0))return null;
-  return {...f,level:map.level};
+  const field={...f,level:map.level};
+  if(field.detour&&field.visited.includes('P'))field.detour=false;
+  return field;
 }
 export function expedition(store){
   let record=getRecord(store),a=record.active,chapter,brief,map,s,lab=null,kind,station;
   function save(){
-    if(a&&s){const {level,...data}=s;a.field=data;}
+    if(a&&s){refreshFloor(map,s,a);const {level,...data}=s;a.field=data;}
     record.active=a;store.set('field14',record);
   }
   const key=()=>a.day+'-'+(a.site+1);
@@ -77,6 +80,8 @@ export function expedition(store){
     }
     s=restore(map,a);
     if(!s||s.done)s=fresh(0);
+    const action=floorFor(map);
+    if(action&&!Array.isArray(a.work[action.focus]))map.labels[action.focus]=action.label;
     if(evidence())map.labels.A=evidence().instrument;
     save();
   }
@@ -118,12 +123,16 @@ export function expedition(store){
     if(k==='P')a.pack++;
     if(k==='A')a.log.push(s.evidence?.memory||brief.clue);
     if(k!=='P'){
+      refreshFloor(map,s,a);
       const {level,...field}=s;
       a.checkpoint={site:a.site,key:k,pack:a.pack,clues:a.log.length,field:structuredClone(field)};
     }
     save();return true;
   }
   function job(k=s.focus){
+    if(s.floor?.focus===k)return [s.floor.title,s.floor.hint,s.floor.meter];
+    if(key()==='13-4'&&k==='F')return ['도윤과 운반대 살피기','운반대가 계속 흔들려서 걸쇠가 맞물리지 않는다. 도윤한테 가자.',allyLines[12][3]+'\n도윤이 흔들리는 발판을 붙잡았다.'];
+    if(s.solvedFloor?.focus===k)return [s.solvedFloor.title,'',s.solvedFloor.msg];
     if(k==='A')return [evidence()?.job||brief.job,brief.why,brief.after];
     if(k==='B')return brief.extra||side[map.aux];
     if(k==='F'){
@@ -179,6 +188,7 @@ export function expedition(store){
   function closeLab(){lab?.dispose();lab=null;kind=station=null;}
   function openLab(reset=false,muted=false){
     closeLab();
+    if(s.floor)return false;
     const k=s.tiles[s.z][s.x];
     if(k!==s.focus||!['A','B'].includes(k)||s.lost||joint())return false;
     station=k;kind=k==='A'?brief.puzzle:map.aux;
@@ -206,6 +216,14 @@ export function expedition(store){
   function walk(d,tool){
     const msg=move(map,s,d,tool);save();return msg;
   }
+  function operate(){
+    const k=s.focus,out=playFloor(map,s,a.seconds);
+    if(!out)return null;
+    if(!out.done){save();return out;}
+    if(!collect(k))throw new Error('현장 목표를 저장하지 못했습니다. '+key());
+    const text=k==='A'?brief.clue+'\n'+brief.after:allyLines[a.day-1][a.site];
+    return {...out,msg:[out.msg,text].filter(Boolean).join('\n')};
+  }
   function next(){
     if(s.focus!=='>'||!take(map,s,'>'))return;
     a.spent+=s.spent;a.carry=s.visited.includes('P')?1:0;
@@ -223,12 +241,12 @@ export function expedition(store){
   function time(dt){if(a){a.seconds+=dt;record.elapsed+=dt;}}
   return {get record(){return record;},get active(){return a;},get map(){return map;},get chapter(){return chapter;},
     get site(){return brief;},get s(){return s;},get lab(){return lab;},get station(){return station;},
-    get joint(){return joint();},openTeam,assist,prioritize,
+    get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
     get instrument(){return items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
-      if(k==='F'&&joint())return '';
+      if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];
       return '';
     }};

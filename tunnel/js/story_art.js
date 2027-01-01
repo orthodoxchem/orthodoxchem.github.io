@@ -5,6 +5,7 @@ import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 
 // 앞뒤 축 간격 1.1, 바닥에서 앞바퀴 밑까지 .005, 누운 가방의 윗면 .234.
 // v=.62일 때 앞바퀴 밑이 가방을 통과한다. 손잡이는 뒷축 바로 위에 있다.
+export const cartStop=(.234-.005)/(1.1*.336),cartBagX=1.16;
 export function cartTilt(v=0){
   const sin=.336*clamp(v,0,1),cos=Math.sqrt(1-sin*sin);
   return {sin,cos,angle:Math.asin(sin),dx:1.015*sin,dy:1.015*(cos-1)};
@@ -39,7 +40,48 @@ export function createFieldArt(engine,sim,view) {
     parent.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
     parent.clear();
   }
-  let gateState=null,released=0,seat=null,levitation=0,ping=null;
+  let gateState=null,released=0,seat=null,levitation=0,ping=null,bag=null;
+  // 고리 중심을 손좌표에 맞춘다. 끈을 뺀 뒤에도 두 줄의 남색 띠로 같은 가방을 알아볼 수 있다.
+  function bagTrim(body){
+    for(const side of [-1,1]){
+      mesh(body,new T.BoxGeometry(.563,.232,.048),0x23394a,0,0,side*.226);
+      mesh(body,new T.BoxGeometry(.025,.067,.088),0xe4d4ab,-.281,.027,side*.226);
+    }
+    mesh(body,new T.BoxGeometry(.459,.006,.028),0x904323,0,.115,0);
+  }
+  function satchel(pose){
+    if(!pose){if(bag){bag.pose=null;bag.root.visible=false;}return;}
+    if(!bag){
+      const root=new T.Group();props.add(root);root.name='민서의 주황 가방';
+      const body=mesh(root,new T.BoxGeometry(.56,.23,.8),0xde853b,0,-.306,0);
+      bagTrim(body);
+      for(const side of [-1,1]){
+        const handle=mesh(root,new T.BoxGeometry(.046,.26,.036),0x343c44,0,-.119,side*.122);
+        handle.rotation.x=-side*.85;
+      }
+      mesh(root,new T.BoxGeometry(.068,.045,.106),0x243346,0,-.054,0);
+      const loop=mesh(root,new T.TorusGeometry(.092,.021,8,28),0xffc43c,0,0,0,true);
+      loop.name='가방끈 노란 고리';loop.rotation.y=Math.PI/2;
+      mesh(loop,new T.BoxGeometry(.036,.064,.031),0xfff2bc,.091,0,0,true);
+      bag={root,loop};
+    }
+    bag.pose=pose;
+  }
+  function moveBag(){
+    if(!bag?.pose)return;
+    const {root,pose,loop}=bag;
+    root.visible=true;loop.visible=!pose.detached;
+    if(pose.back){
+      const e=sim.me,a=e.dir,step=Math.min(1,Math.hypot(e.vx,e.vy)/2);
+      const height=e.stance==='crawl'?.69:e.stance==='sit'?1.28:1.68;
+      root.position.set(e.x-.38*Math.cos(a)-props.position.x,
+        floor(e.x,e.y)-props.position.y+height+.026*step*Math.sin(e.walk*6),e.y-.38*Math.sin(a)-props.position.z);
+      root.rotation.set(0,-a,-1.29,'YXZ');
+    }else{
+      root.position.set(pose.x-props.position.x,pose.y,pose.z-props.position.z);
+      root.rotation.set(0,pose.turn||0,0);
+    }
+  }
   // 좌판 중심이 (x,z)다. 차체는 +X 방향이고 손잡이는 뒤에서 미는 학생 쪽을 향한다.
   // 접힌 천, 프레임, 앞뒤 차축을 각각 한 메시로 묶어 이동 중에는 변환만 갱신한다.
   function buildChair(){
@@ -137,9 +179,9 @@ export function createFieldArt(engine,sim,view) {
     for(const {wheel,r} of wheels)wheel.rotation.z=-root.position.x/r;
   }
 
-  function clear() { empty(props); seat=null; updateProp=nil; graphic=null;gateState=ping=null;card.hidden=true; }
+  function clear() { empty(props); seat=bag=null; updateProp=nil; graphic=null;gateState=ping=null;card.hidden=true; }
   function set(kind,x,z) {
-    empty(props); seat=null; updateProp=nil;gateState=ping=null;
+    empty(props); seat=bag=null; updateProp=nil;gateState=ping=null;
     props.position.set(x,floor(x,z)+.018,z);
     if(kind==='daylight'){
       // 카메라가 덮개 바로 밑까지 올라온다. 뚫린 환기구로 엔딩과 같은 새벽 하늘을 보여 준다.
@@ -192,7 +234,7 @@ export function createFieldArt(engine,sim,view) {
       caseAt(.968,.23,-.3,.47,.44,.78,0x173849,.058);
       caseAt(.955,.35,sim.fourGate?.22:.396,.43,.7,sim.fourGate?.3:.57,0x593638,-.085);
       caseAt(.89,.832,sim.fourGate?-.12:.024,.445,.4,.94,0xb06936,.195);
-      const loop=mesh(props,new T.TorusGeometry(.076,.019,7,24),0xffc43c,1.245,.34,-.13,true);
+      const loop=mesh(props,new T.TorusGeometry(.092,.021,8,28),0xffc43c,1.245,.34,-.13,true);
       loop.rotation.y=Math.PI/2;
       const light=orb(.065,0xffca4e,1.253,.19,-.14,true);
       // 카페칸의 같은 짐받이 양 끝. 3호차에서는 보이지도, 들리지도 않는다.
@@ -240,6 +282,11 @@ export function createFieldArt(engine,sim,view) {
         });
         dot.position.z=clamp((sim.me.y-z-.16)*.5,-1.08,1.08);
         dot.scale.setScalar(.87+.12*Math.sin(6*clock));light.scale.copy(dot.scale);
+        if(sim.fourGate){
+          loop.position.set(1.245+.16*released,.34+.28*released,-.13+.41*released);
+          loop.rotation.y=Math.PI/2-.63*released;
+          light.visible=released<.14;
+        }
         for(const [o,y,z,r]of bags){
           const d=z<0?-1:1;o.position.z=z+released*d*.78;
           o.position.y=y-Math.max(0,y-.38)*released+levitation*(.29+.029*Math.sin(5*clock));o.rotation.x=r-d*released*.35;
@@ -281,6 +328,7 @@ export function createFieldArt(engine,sim,view) {
       const trolley=props.children.map(o=>[o,o.position.x,o.position.z,o.position.y]);
       const state=gateState={slot:0,open:0,tag:0,aside:0,roll:0};
       const pack=box(.56,.23,.8,0xde853b,1.058,.119,-.82);
+      if(sim.fourGate!==undefined)bagTrim(pack);
       // 가방끈을 빌린 경우에만 만든다. 기둥은 5호차 북쪽 옆문의 고정 벽 쪽
       // (65.84,12.81)에 붙이고, 두 손이 닿는 자리보다 바깥쪽에 고리를 건다.
       function tieStrap(){
@@ -294,7 +342,7 @@ export function createFieldArt(engine,sim,view) {
         mesh(gear,mergeGeometries(parts),steel,anchor.x,0,anchor.z);
         parts.forEach(g=>g.dispose());
         mesh(gear,new T.CylinderGeometry(.061,.061,.105,12),orange,anchor.x,anchor.y,anchor.z,true);
-        const loop=mesh(gear,new T.TorusGeometry(.056,.018,8,16),orange,0,0,0,true);
+        const loop=mesh(gear,new T.TorusGeometry(.092,.021,8,28),0xffc43c,0,0,0,true);
         const webbing=mesh(gear,new T.BoxGeometry(.02,.069,1),orange,0,0,0,true);
         const buckle=mesh(gear,new T.BoxGeometry(.037,.089,.085),0x344555,0,0,0);
         const tail=mesh(gear,new T.BoxGeometry(.019,1,.064),orange,anchor.x-.05,0,anchor.z,true);
@@ -336,7 +384,7 @@ export function createFieldArt(engine,sim,view) {
         const {open,slot,aside,roll}=state;
         const {sin,cos,angle}=cartTilt(state.tilt);
         pack.visible=!!state.jammed;
-        pack.position.x=1.058-roll*(1-open)*1.13;
+        pack.position.x=(sim.fourGate!==undefined?cartBagX:1.058)-roll*(1-open)*1.13;
         pack.position.z=-.82*aside;
         for(const [o,ox,oz,oy] of trolley){
           // X가 큰 쪽이 뒷바퀴다. 1번은 통째로 들고 2번은 뒷축에서만 회전한다.
@@ -348,7 +396,8 @@ export function createFieldArt(engine,sim,view) {
         }
         if(state.strap&&!strap)strap=tieStrap();
         strap?.(!!state.strap);
-        for(const [o,oz] of leaf){o.visible=open<.99;o.position.z=oz+open*.985;}
+        const passage=Math.max(open,state.passage||0);
+        for(const [o,oz] of leaf){o.visible=passage<.99;o.position.z=oz+passage*.985;}
         low.position.y=1.15-slot*.47;rim.position.y=.948-slot*.47;latch.position.y=1.28-slot*.47;
         // 장편은 쪽지를 건넨다. 본편에서는 열린 문틈에 같은 주황 끈을 먼저 건다.
         const gap=roll>0&&open>0;
@@ -360,12 +409,11 @@ export function createFieldArt(engine,sim,view) {
           looseEnd=new T.Group();props.add(looseEnd);
           mesh(looseEnd,new T.BoxGeometry(.61,.069,.02),0xff8629,0,0,0,true);
           mesh(looseEnd,new T.BoxGeometry(.02,.226,.067),0xff8629,-.30,-.101,0,true);
-          mesh(looseEnd,new T.TorusGeometry(.037,.011,6,12),steel,-.30,-.233,0).rotation.y=Math.PI/2;
+          mesh(looseEnd,new T.TorusGeometry(.092,.021,8,28),0xffc43c,-.30,-.233,0,true).rotation.y=Math.PI/2;
         }
         if(looseEnd){
           looseEnd.visible=passing;
-          looseEnd.position.set(-.43+.35*state.tag,1.13,-.464+open*.52);
-          looseEnd.rotation.z=.14*(1-state.tag);
+          looseEnd.position.set(-.83+.75*state.tag,1.523-.393*state.tag,-.37-.006*state.tag);
         }
         ball.visible=bottle.visible=graphic?.kind==='slope';
         ball.position.x=-.56-v*.95; bottle.position.x=1.42-v*.68;
@@ -431,7 +479,7 @@ export function createFieldArt(engine,sim,view) {
     return g;
   }
   return {
-    route:guide,hideRoute(){route.visible=false;},set,clear,chair,
+    route:guide,hideRoute(){route.visible=false;},set,clear,chair,satchel,
     release(v){released=v;},lift(v){levitation=v;},
     tap(who){ping?.start(who);},
     gate(values){if(gateState)Object.assign(gateState,values);},
@@ -443,7 +491,7 @@ export function createFieldArt(engine,sim,view) {
         paint(ctx,graphic);
       }
     },
-    update(dt){clock+=dt; updateProp();},
+    update(dt){clock+=dt; updateProp();moveBag();},
     dispose(){clear();empty(route);engine.scene.remove(all);card.remove();}
   };
 }

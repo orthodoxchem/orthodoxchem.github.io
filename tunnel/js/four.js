@@ -1,13 +1,13 @@
 // 기본 본편. 저장점은 낙오자를 발견한 자리와 실제로 도착한 자리 사이에만 둔다.
 import { crash } from './story_book.js';
 import { createFrost, createCollapse } from './frost.js';
-import { cartTilt } from './story_art.js';
+import { cartTilt,cartStop,cartBagX } from './story_art.js';
 import { location as trainLocation } from './minimap.js';
 import { G } from './const.js';
 
 export const fourChapters={
   intro: ['터널에 들어가기 전',39.52,17.5,0],
-  signal:['민서가 간 카페칸',39.52,17.5,0],
+  signal:['옆 칸에서 들린 소리',39.52,17.5,0],
   care:  ['민서의 다친 팔',51.63,16.31,Math.PI],
   door:  ['닫힌 문',51.42,17.38,0],
   run:   ['한 사람의 발소리',63.12,15.5,0],
@@ -42,7 +42,7 @@ export function fourStage({S,F,sim,put,follow},id){
     put(1,far?74.5:gate?61.84:52.38,far?18.62:gate?15.78:17.68);follow();
     put(13,far?73.5:gate?61.45:50.66,far?17.44:gate?16.65:18.36);
     F.aidStage=3;
-    if(far)put(22,67.38,14.68,'crouch',Math.PI);
+    if(far)put(22,67.38+cartTilt(cartStop).dx,14.68,'crouch',Math.PI);
   }
   for(const i of cast.slice(1))sim.ents[i].mood='fear';
 }
@@ -97,16 +97,27 @@ export function fourScript(t){
     const w=S.flood;
     if(w){w.running=w.active=false;F.level=w.level;}
   }
-  function* knock(source,tap){
+  function* knock(source,tap,distant=false){
     // 음소거 상태에서도 같은 박자와 어느 쪽에서 온 응답인지 보인다.
     const prior=S.lock;
     S.lock=true;
     let beat=0;
-    for(const gap of [.19,.52,.62]){
+    for(const gap of distant?[.19,.52]:[.19,.52,.62]){
       hud.knock={source,beat:++beat};
-      tap?.();snd('knock');yield* wait(gap);
+      tap?.();
+      if(distant){
+        // 열린 3호차 옆문 쪽에서 들려온다. 카페칸 안의 난간은 아직 보이지 않는다.
+        const car=sim.cars[2];
+        safe(mods().audio,'play','knock',car.x0+10,car.y0+.5);
+      }else snd('knock');
+      yield* wait(gap,distant);
     }
-    hud.knock=null;S.lock=prior;
+    hud.knock=null;
+    if(distant){
+      // 마지막 박자가 올 자리에 물소리만 남긴다. 자막과 겨울의 말은 겹치지 않는다.
+      snd('hiss');yield* wait(.36,true);
+    }
+    S.lock=prior;
   }
   function* reach(where,label,tips,opts={}){
     S.allowWalkAhead=false;
@@ -183,31 +194,33 @@ export function fourScript(t){
     S.blur=false;pal.pose=null;
     yield* animate(.86,v=>{S.eye=-.79*(1-v);S.power=.152+.33*v;});
     flood(.015,.015,0,'');snd('drip');
-    yield* lines([1,'선생님이 애들 내보내고 우리 데리러 오셨어. 근데 바로 눈앞에서 통로가… 무너졌어.','fear'],
-      [0,'잠깐. 민서는? 나한테 매점 가자고 했는데… 저기 옆문 열려 있어. 카페칸부터 보자!']);
+    yield* say(1,'선생님이 애들 내보내고 우리 데리러 오셨어. 근데 바로 눈앞에서 통로가… 무너졌어.','fear');
+    yield* knock('옆 칸 너머',null,true);
+    yield* say(0,'잠깐, 방금 두 번… 민서야? 아까 내가 매점에 혼자 가랬는데. 리안아, 저 옆문으로 가 보자!');
   }
 
   function* findMin(){
-    flood(.015,.28,39,'짐 밑까지 물이 차기 전에');follow();S.power=.49;
+    flood(.015,.28,39,'카페칸 통로가 잠기기 전에');follow();S.power=.49;
     art.set('glass',49.98,16.4);
     snd('rumble');api.shake?.(.18);
     yield* cross([51.76,16.33,.43],'카페칸에서 민서 찾기',{
       '3호차':['앞쪽 좌석 끝에서 왼쪽 옆문으로 나가.','바닥에 보이는 물빛 고리가 옆문까지 이어져.'],
       outside:['옆 칸이 매점이야. 물빛 고리를 따라 카페칸으로 들어가.','막힌 문을 지나서 고리가 꺾이는 쪽에 열린 문이 있어.'],
-      '카페칸':['안쪽에 주황색 가방이 쌓여 있어. 그쪽으로 가 봐.','노란 난간을 잡은 손 보여? 거기 민서가 있어.']
-    },{r:.78,pass:true,face:[50.7,16.31],reason:'사고 직전 민서가 매점에 갔다'});
+      '카페칸':['안쪽에 주황색 가방이 쌓여 있어. 그쪽으로 가 봐.','주황색 가방 뒤, 노란 난간을 잡은 손이 보여.']
+    },{r:.78,pass:true,face:[50.7,16.31],reason:'매점 쪽에서 두 번 두드리는 소리가 났다'});
     S.framed=true;
     const ox=me.x,oy=me.y;
     yield* animate(.32,v=>shift(me,ox+(51.86-ox)*v,oy+(16.35-oy)*v,view.yaw));
     min.grip='rail';min.dir=0;
     yield* focus(50.95,16.59,-.68);snd('cough');
     yield* knock('짐 뒤쪽 · 금속 난간',()=>{sim.gesture(min,'reach');art.tap?.('min');});
-    yield* say(1,'저 짐 뒤에 민서야! 노란 난간, 방금 또 울렸어.');
-    yield* say(0,'민서야! …물소리 때문에 안 들리나 봐. 나도 이쪽에서 쳐 볼게.');
-    yield* answer([51.14,16.84,.8],'노란 난간 두드리기','노란 난간','민서가 붙잡은 난간에 같은 박자로 답하자',1.18,()=>art.tap?.('me'));
+    yield* say(1,'저 짐 뒤에 손 보여? 노란 난간을 두드리고 있어!');
+    yield* say(0,'한 번 더… 민서야! 내 목소리 안 들려? 나도 두드려 볼게.');
+    yield* answer([51.14,16.84,.8],'노란 난간 두드리기','노란 난간','매점에 같이 가자는 박자로 답하자',1.18,()=>art.tap?.('me'));
     yield* knock('난간 반대쪽 · 민서',()=>{sim.gesture(min,'reach');art.tap?.('min');});
     yield* focus(50.53,16.35,-.46);
     yield* say(13,'겨울아? 나 여기 있어! 가방끈이 짐 밑에 꼈어. 왼팔이 안 빠져!','fear');
+    S.flood.warning='짐 밑까지 물이 차기 전에';
     snd('creak');api.shake?.(.2);
     yield* animate(.72,v=>art.lift?.(.55*Math.sin(v*Math.PI)));
     yield* say(1,'겨울아, 방금 네가 손 펴니까 짐이 떴어. 한 번만 더!');
@@ -251,10 +264,16 @@ export function fourScript(t){
     U('fade',1,.35);yield* wait(.39);
   }
 
+  // 고리의 월드 좌표가 오른손의 목표이기도 하다. y는 객차 바닥 기준이다.
+  function carryBag(x,y,z,weight=0,detached=false,turn=0){
+    min.bagHand=weight>0?{x,y,z,weight}:null;
+    art.satchel?.({x,y,z,turn,detached});
+  }
   function* care(){
     flood(Math.max(.14,F.level||0),.28,0,'');F.aidStage=1;
     S.framed=true;S.power=.55;
     art.set('aidStep',50.66,18.36);
+    carryBag(51.12,.865,18.13,0,false,-.92);
     put(13,50.66,18.36,'sit',-.34);min.lookId=0;min.mood='sorrow';min.grip='sleeve';
     put(1,51.87,18.92,'crouch',Math.PI);pal.lookId=13;pal.mood='fear';
     shift(me,51.63,16.31,2.01);view.yaw=2.01;view.pitch=-.38;
@@ -279,7 +298,21 @@ export function fourScript(t){
       [13,'아까 문에 붙은 대피도 봤어. 5호차 끝에 사다리 있대. 근데… 난 그쪽으론 못 가.'],
       [13,'도윤이가 나랑 눈이 딱 마주쳤는데 문을 잠갔어. 내가 뒤로 뛰다가 짐에 깔린 거야.','sorrow'],
       [1,'밖은 돌더미야. 그 문으로 가야 돼. 이번엔 우리 셋이 같이 가자.']);
-    S.treat=null;F.aidStage=3;S.eye=0;view.pitch=-.1;
+    S.treat=null;F.aidStage=3;S.eye=0;
+    yield* focus(51.14,18.23,-.97,.31);
+    snd('cloth');
+    yield* animate(.65,v=>{
+      const k=v*v*(3-2*v);
+      carryBag(51.12+.08*k,.865+.44*k,18.13+.125*k,Math.min(1,v*2.7),false,-.92);
+    });
+    yield* say(13,'겨울아, 내 가방 좀 들어 줘. …아까 푼 고리, 안 부러졌지?');
+    sim.gesture(me,'reach');snd('cloth');
+    yield* animate(.62,v=>{
+      const k=v*v*(3-2*v);
+      carryBag(51.20+(me.x-51.20)*k,1.305+.13*Math.sin(v*Math.PI)-.44*k,
+        18.255+(me.y-18.255)*k,Math.max(0,1-2*v),false,-.92);
+    });
+    art.satchel?.({back:true});
     yield* focus(60.3,16.4,-.07);
     min.grip=null;S.framed=false;
   }
@@ -292,6 +325,8 @@ export function fourScript(t){
       art.gate?.({roll,open,aside});
     }
     art.set('cart',64.5,15.5);
+    min.bagHand=null;
+    art.satchel?.({back:true});
     flood(Math.max(.25,F.level||0),.54,37,'5호차 입구가 잠기기까지');
     const close={r:1.15,place:'5호차 입구'};
     if(S.resumeCart){
@@ -349,6 +384,15 @@ export function fourScript(t){
     }
     S.cartReady=true;
     const cart=[62.55,15.53,.56];
+    // 물이 차서 선택 직후로 돌아왔을 때도 같은 가방과 손 위치에서 시작한다.
+    yield* frameGate(-.43,-.61);
+    sim.gesture(me,'reach');snd('cloth');
+    const nearX=min.x,nearZ=min.y;
+    yield* animate(.62,v=>{
+      const k=v*v*(3-2*v);
+      shift(min,nearX+(63.49-nearX)*k,nearZ+(14.82-nearZ)*k,1.48);
+      carryBag(62.54+.83*k,.82+.47*k+.17*Math.sin(v*Math.PI),15.74-.61*k,k);
+    });
     let rise=0,tilt=0;
     function lever(v){
       const {dx,dy}=cartTilt(v);
@@ -358,15 +402,32 @@ export function fourScript(t){
     }
     if(F.strap){
       if(!S.resumeCart)yield* lines([13,'내 가방끈 주라고? …쟤가 또 문 닫으면?'],[0,'문은 내가 잡을게. 네가 다 지나갈 때까지.']);
+      min.lookId=22;
+      shift(min,min.x,min.y,1.48);
       yield* reach(cart,'끈이 들어갈 만큼 문 열기',['민서가 끈을 건넬 수 있게 문을 조금만 열어 줘.'],
         {...close,reason:'민서가 도윤에게 가방끈을 건넨다',face:[64.6,15.5]});
-      snd('creak');sim.gesture(me,'reach');sim.gesture(min,'reach');
-      yield* animate(.66,v=>{moveCart(1,.17*v);art.gate?.({slot:v,tag:v});});
+      snd('creak');sim.gesture(me,'reach');min.pose='crouch';
+      // 도윤을 향해 몸을 틀고 문 옆으로 한 뼘 다가가야 오른손이 끈을 놓치지 않는다.
+      const mx=min.x,mz=min.y;
+      yield* animate(.76,v=>{
+        const u=v*v*(3-2*v);
+        shift(min,mx+(63.69-mx)*u,mz+(14.86-mz)*u,1.48-1.32*v);
+        moveCart(1,.17*v);art.gate?.({slot:v,tag:v});
+        // 민서는 풀어낸 끈만 오른손으로 건넨다. 가방 본체는 겨울에게 남는다.
+        const detached=v>.01;
+        carryBag(detached?63.37-.14*v:63.37,detached?1.29-.48*v:1.29,detached?15.13+.57*v:15.13,0,detached);
+        const tag=detached?v:0;
+        min.bagHand={x:63.37+.75*tag,y:1.29-.393*tag,z:15.13-.006*tag,weight:1};
+        view.yaw=-.43+.20*v;
+      });
       if(!S.resumeCart)yield* say(13,'도윤아, 이걸로 카트 손잡이를 기둥에 묶어!');
-      yield* animate(.48,v=>art.gate?.({tag:1-v,strap:true}));
+      // 도윤이 고리를 넘겨받은 뒤에 묶는다. 손이 잡고 있는 동안은 문틈의 고리가 보인다.
+      yield* animate(.22,v=>{min.bagHand.weight=1-v;});
+      yield* animate(.26,v=>{art.gate?.({tag:1-v,strap:true});});
+      min.bagHand=null;min.pose=null;min.lookId=0;
       yield* frameGate(0,-.23);
       yield* animate(.31,v=>moveCart(1,.17+.12*v));
-      yield* say(22,'겨울아, 내가 당길게. 바퀴 들리면 그 밑에 가방 밀어 넣어!');
+      yield* say(22,'묶었어! 내가 카트를 뒤로 당겨 들게. 겨울아, 앞바퀴 밑에 가방 넣어!');
       const tug=hud.tug={left:3,ready:false,miss:false};
       let clock=0;
       const period=3.4;
@@ -380,18 +441,20 @@ export function fourScript(t){
           if(!tug.left)sim.gesture(pal,'reach');
         }
         rise=tug.left?.5-.5*Math.cos(clock*Math.PI*2/period):Math.min(1,clock*1.6);
-        const open=!tug.miss&&rise>=.52;
+        // 끈을 쓰는 쪽은 양쪽 바퀴가 함께 뜬다. 가방이 들어갈 높이가 되면 즉시 재시도할 수 있다.
+        const open=rise>=.52;
+        if(open)tug.miss=false;
         if(open&&!tug.ready){
           snd('creak');
           if(!tug.left)U('toast','홍리안','내가 받쳤어. 이제 넣어!',2);
         }
         tug.ready=open;
         g.atHint=open?'지금이야! 바퀴 밑에 가방을 밀어 넣어!':
-          !tug.left||(tug.miss&&tug.left===1)?'내가 받칠게. 바퀴가 들릴 때까지 기다려!':
-          tug.miss?'걸렸어. 도윤이가 다시 당길 때까지 기다려.':'도윤이가 당기고 있어. 바퀴가 들릴 때까지 기다려.';
-        doyun.gripLift=rise;moveCart(1-.81*rise,.29);art.gate?.({slot:1,lift:rise});
-        art.read('brake',{value:rise,open,title:'배식 카트 앞바퀴',tag:open?'지금 밀어!':tug.miss?'다음 기회에':'바퀴가 뜰 때까지',
-          hint:open?'지금 가방을 밀어 넣어!':tug.miss?'바퀴에 막혔다. 다시 당길 때를 기다려.':'바퀴가 들리면 가방을 밀어 넣어.'});
+          !tug.left?'내가 받칠게. 바퀴가 들릴 때까지 기다려!':
+          tug.miss?'아직 걸려. 바퀴가 더 뜨면 다시 밀어!':'도윤이가 당기고 있어. 바퀴가 들릴 때까지 기다려.';
+        doyun.gripLift=vertical(rise);moveCart(1-.81*rise,.29);art.gate?.({slot:1,lift:doyun.gripLift});
+        art.read('brake',{value:rise,open,title:'배식 카트 앞바퀴',tag:open?'지금 밀어!':tug.miss?'아직 걸려!':'바퀴가 뜰 때까지',
+          hint:open?'지금 가방을 밀어 넣어!':'바퀴 밑에 틈이 생기면 가방을 밀어 넣어.'});
       }
       yield* reach(cart,'바퀴가 뜰 때 가방 밀어 넣기',
         ['카트 앞 유리문으로 돌아가. 바퀴가 보여야 가방을 끼울 수 있어.'],
@@ -403,10 +466,17 @@ export function fourScript(t){
       hud.tug=null;sim.gesture(me,'reach');
     }else{
       snd('clunk');api.shake?.(.34);
-      yield* animate(.5,v=>moveCart(1,.17*Math.sin(v*Math.PI)));
+      min.pose='crouch';
+      min.lookId=22;
+      const mx=min.x,mz=min.y;
+      yield* animate(.5,v=>{
+        shift(min,mx+(63.62-mx)*v,mz+(14.76-mz)*v,1.48-.57*v);
+        moveCart(1,.17*Math.sin(v*Math.PI));
+        carryBag(63.37+.32*v,1.29-.41*v,15.13+.031*v,1);
+      });
       if(!S.resumeCart)yield* lines([1,'내가 문 잡았어! 겨울아, 아까 짐 띄운 것처럼 바퀴만 살짝 들어 봐!'],
         [13,'내가 가방 밀어 넣을게. 너무 들면 위에 짐 쏟아져!']);
-      yield* frameGate(0,-.23);
+      yield* frameGate(0,-.34);
       yield* animate(.43,v=>moveCart(1-.32*v,.29*v));
       sim.gesture(me,'reach');snd('whoosh');
       mission('앞바퀴만 띄워 민서에게 신호하기',['가방 끼우기'],['뒷바퀴를 축으로 앞쪽이 들려.','가방이 들어갈 높이에서 멈춰.']);
@@ -419,26 +489,51 @@ export function fourScript(t){
         },
         v=>v<.72?'아직 가방이 안 들어가. 조금 더 들어!':'위에 실린 짐이 미끄러져. 조금만 낮춰!',
         {place:close.place,guide:'A·D로 높이 조절 · E로 민서에게 신호',reason:'너무 기울이면 짐이 쏟아진다'});
-      step(0);sim.gesture(min,'reach');
+      step(0);
     }
     S.cartReady=false;stop();art.read(null);snd('creak');
-    art.gate?.({jammed:true});
-    if(tilt)yield* animate(.34,v=>lever(tilt*(1-v)));
     const roll=F.strap?1-.81*rise:.68;
-    yield* animate(.84,v=>{doyun.gripLift=rise*(1-v);art.gate?.({slot:1-v,lift:rise*(1-v)});moveCart(roll+(.2-roll)*v,.29+.71*v,v);});
+    const start=F.strap?63.23:63.69,end=64.5+cartBagX-roll*.71*1.13;
+    // 문이 가방 폭만큼 열린 뒤 바닥으로 밀어 준다. 도윤은 바퀴가 내려갈 때까지 받친다.
+    if(F.strap)sim.gesture(me,'reach');
+    const angle=view.yaw,pitch=view.pitch;
+    yield* animate(.95,v=>{
+      const u=Math.min(1,v/.38),p=Math.max(0,(v-.29)/.71),k=p*p*(3-2*p);
+      art.gate?.({passage:.29+.71*u});
+      const z=F.strap?15.70:15.161;
+      carryBag(start+(end-start)*k,.425+(F.strap?.385:.455)*(1-u),z+(15.5-z)*u,
+        F.strap?0:Math.max(0,1-p*3),F.strap);
+      view.yaw=angle*(1-u);view.pitch=pitch+(-.67-pitch)*u+.14*k;
+    });
+    min.pose=null;min.bagHand=null;art.satchel?.(null);
+    art.gate?.({jammed:true});
+    // 뒷바퀴부터 내리고, 앞바퀴가 가방 윗면에 닿으면 더 내리지 않는다.
+    yield* animate(.84,v=>{
+      const progress=v*v*(3-2*v),lift=vertical(rise)*(1-progress),pitch=tilt+(cartStop-tilt)*progress;
+      const {dx,dy}=cartTilt(pitch),r=roll+(.2-roll)*progress,open=.29+.71*progress;
+      doyun.gripLift=lift+dy/.15;
+      shift(doyun,67.38-r*(1-open)*1.13+dx,15.5-.82*progress,Math.PI);
+      art.gate?.({slot:1-progress,lift,tilt:pitch,roll:r,open,aside:progress});
+    });
+    yield* focus(doyun.x,doyun.y,-.10,.28);
     setGate(sim,S,false);
     yield* lines([22,'멈췄어. …민서야, 미안해. 네가 먼저 가.'],[13,'…내가 지나가는 거 보고 있어. 이번엔 눈 돌리지 마.']);
     S.framed=false;
   }
 
+  // lift와 손잡이에 쓰는 1단위는 객차 높이 .15다. 표시 첫 순간은 .24, 최대 .30.
+  function vertical(t){
+    return t<=.52?1.6*t/.52:1.6+.4*(t-.52)/.48;
+  }
   function openDoor(){
     art.set('cart',64.5,15.5);
-    art.gate?.({open:1,aside:1,jammed:true,strap:F.strap});
+    art.gate?.({open:1,aside:1,jammed:true,strap:F.strap,tilt:cartStop});
+    doyun.gripLift=cartTilt(cartStop).dy/.15;
   }
   function* run(){
     openDoor();pipe(1);
     pair();S.power=.52;
-    put(22,67.38,14.68,'crouch',Math.PI);doyun.mood='fear';doyun.grip='cart';
+    put(22,67.38+cartTilt(cartStop).dx,14.68,'crouch',Math.PI);doyun.mood='fear';doyun.grip='cart';
     flood(Math.max(.46,F.level||0),1,36,'비상 사다리가 잠기기까지');
     if(!S.retrying)yield* say(1,'또 흔들려! 얼음 깨진다! 저기 끝에 옆문으로 뛰어!');
     S.allowWalkAhead=true;

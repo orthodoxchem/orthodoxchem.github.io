@@ -1,6 +1,7 @@
 // 지상 14일. 한 칸의 중심이 정수 좌표이며 북쪽은 -Z이다.
 // 재질과 지형은 이 장면이 소유하고 학생의 리그는 현장에 있는 동안만 빌린다.
-import {newPose, sampleClip, poseMix,BI,rotZ,rotY,aimBone} from './charanim.js';
+import {newPose, sampleClip, poseMix,BI,rotZ,rotY,rotX,aimBone} from './charanim.js';
+import {floorFor} from './fieldFloor.js';
 
 const PI=Math.PI, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const lerp=(a,b,f)=>a+(b-a)*f;
@@ -40,11 +41,16 @@ export function createFieldWorld(engine,chars){
   const rand=i=>{const a=Math.sin(i*45.871+(map.seed||0)*.019)*7771.91;return a-Math.floor(a);};
   const shade=(color,scale)=>new T.Color(color).multiplyScalar(scale);
   const at=(x,z)=>repairs[x+','+z] ? .15 : ((level[z*w+x]??.5)-.5)*.32;
+  let platform,actorState;
   const walkAt=(x,z)=>{
+    const job=actorState?.floor||actorState?.solvedFloor;
+    const height=job&&platform?.height?.(x,z,map,actorState,job.q);
+    if(Number.isFinite(height))return height;
     const how=repairs[x+','+z];
     return at(x,z)+(how?(how==='trace'?.023:how==='board'?.102:.076):0);
   };
   function clear(){
+    actorState=platform=null;
     for(const a of saved){
       const {node,c,inst}=a;
       node.removeFromParent();a.parent?.add(node);
@@ -859,6 +865,7 @@ export function createFieldWorld(engine,chars){
   }
   function board(rows){
     terrain?.dispose();
+    const f=actorState?.floor||actorState?.solvedFloor;
     const b=batch(),{box,part,rock,light,rod}=b;
     const pineWall=[1,2,5,11,12,13].includes(day),port=day===7||day===8;
     function blocksDrone(x,z){
@@ -870,7 +877,9 @@ export function createFieldWorld(engine,chars){
       const c=rows[z]?.[x]??'.',old=map.tiles[z]?.[x],id=x+z*w,n=rand(id),y=at(x,z);
       const isPool=c==='~'||c==='=',top=isPool?y-.088:y;
       const dry=c==='.'||c==='@';
-      box(x,top*.5-.19,z,.996,top+.38,.996,shade(floor,.918+n*.14));
+      const custom=f&&platform?.hide(x,z,map,actorState,f.q);
+      if(!(custom&&platform.height))box(x,top*.5-.19,z,.996,top+.38,.996,shade(floor,.918+n*.14));
+      if(custom)continue;
       if(dry&&(repairs[x+','+z]||'~X!='.includes(old))){
         repair(b,rows,x,y,z,old,repairs[x+','+z]);
       }else if(c==='#'){
@@ -920,6 +929,7 @@ export function createFieldWorld(engine,chars){
         }
       }
     }
+    if(f)platform?.draw(b,at,map,actorState,f.q);
     terrain=b.finish();
     built=new Set(Object.keys(repairs));
   }
@@ -930,7 +940,10 @@ export function createFieldWorld(engine,chars){
       const tag=badge(label,color),focus=badge(label,amber,true);
       const hoop=new T.Mesh(shapes.hoop,keep(new T.MeshBasicMaterial({color,toneMapped:false})));
       hoop.rotation.x=-PI/2;scene.add(hoop);
-      markers.push({x,z,c,color,tag,focus,hoop,label,model:null});
+      const pinsHere=day===13&&site===3&&c==='A'?
+        [1,2,3,4].map(i=>badge(i+'번 걸쇠',amber,true)):null;
+      if(pinsHere)for(const pin of pinsHere)pin.visible=false;
+      markers.push({x,z,c,color,tag,focus,hoop,label,model:null,pinsHere});
     }
     // 장비를 밟으면 그 옆에 서서 보도록 인물과 장비를 나누어 둔다.
     for(const pin of markers){
@@ -964,7 +977,30 @@ export function createFieldWorld(engine,chars){
     }
     keep(b.finish());return {node,legs,id};
   }
-  function pose(a,x,y,z,angle,visible,move){
+  function working(a,motion,amount){
+    const q=a.idle.q,model=(a.id===0?chars._hostBody:chars._chars[a.id]).model;
+    const scale=a.node.scale.x;
+    if(motion==='cart'){
+      const row=map.marks.A[1],west=map.marks.A[0];
+      const y=Math.max(at(west,row-1),at(west+1,row-1))+.67;
+      rotX(q,BI.spine,.26*amount);
+      for(const d of [-1,1])chars._ikArm?.(a.idle,model,d>0?'left':'right',d*.146/scale,
+        (y-a.node.position.y)/scale,(a.node.position.z-row+.526)/scale,d*.56,-1,-.2,amount);
+    }else if(motion==='balance'){
+      const [cx,cz]=map.marks.F;
+      const slope=(walkAt(cx+1,cz)-walkAt(cx-1,cz))*.5;
+      rotZ(q,BI.spine,clamp(-slope*2,-.18,.18)*amount);
+      for(const d of [-1,1]){
+        const k=BI[d>0?'leftUpperArm':'rightUpperArm'];
+        aimBone(q,k,model.restDir.subarray(k*3,k*3+3),d,-.33+d*slope,.2,amount);
+      }
+    }else if(motion==='lift'){
+      rotX(q,BI.spine,.29*amount);
+      rotX(q,BI.head,.17*amount);
+      chars._ikArm?.(a.idle,model,'right',-.09,.98,.44,-.5,-1,-.1,amount);
+    }
+  }
+  function pose(a,x,y,z,angle,visible,move,motion='',amount=1){
     const {node,inst,id}=a;node.visible=visible;
     if(!visible)return;
     node.position.set(x,y,z);node.rotation.set(0,angle,0);
@@ -975,6 +1011,7 @@ export function createFieldWorld(engine,chars){
         sampleClip(clips.walk,(pace%1)*clips.walk.duration,a.walk);
         poseMix(a.idle,a.walk,move);
       }
+      if(motion&&amount>0)working(a,motion,amount);
       inst.applyPose(a.idle);inst.commit();
     }else{
       a.legs[0].rotation.x=Math.sin(2*PI*pace)*move*.58;a.legs[1].rotation.x=-a.legs[0].rotation.x;
@@ -1032,7 +1069,16 @@ export function createFieldWorld(engine,chars){
       first.position.set(px,py+1.034+bob,pz);
       let pitch=-.201;
       const stop=s.tiles[s.z][s.x];
-      if('FCABP'.includes(stop)&&!s.visited.includes(stop)){
+      if(s.floor?.balance){
+        pitch=-.65;first.fov=Math.max(first.fov,86);
+      }else if(s.floor?.point[0]===s.x&&s.floor.point[1]===s.z&&s.floor.focus==='A'){
+        const ease=clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1);
+        const panel=platform.key==='13-4'&&s.floor.q.fixed===4;
+        first.fov=Math.max(first.fov,84);
+        const depth=panel?.45:.24;
+        first.position.x-=Math.sin(yaw)*depth*ease;first.position.z-=Math.cos(yaw)*depth*ease;
+        pitch=lerp(pitch,platform.key==='3-6'?-.39:panel?-.53:-.92,ease);
+      }else if('FCABP'.includes(stop)&&!s.visited.includes(stop)){
         first.fov=Math.max(first.fov,stop==='F'?88:82);
         const a=PI-(s.entry??s.dir)*PI/2;
         const aim=Math.max(0,Math.cos(yaw-a)),ease=clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1);
@@ -1086,13 +1132,22 @@ export function createFieldWorld(engine,chars){
     const pxSize=clamp(W/42,23,33),overPx=fp?0:H/scale;
     let goal=null;
     for(const m of markers){
-      const {x,z,tag,focus,hoop,c}=m,y=at(x,z),done=s.visited?.includes(c);
+      const {tag,hoop,c}=m,task=s.floor?.focus===c?s.floor:null;
+      m.focus.visible=false;
+      if(m.pinsHere)for(const pin of m.pinsHere)pin.visible=false;
+      const focus=m.pinsHere?.[task?.q?.fixed]||m.focus;
+      m.aim=focus;
+      const [x,z]=task?.point||[m.x,m.z],y=task?walkAt(x,z):at(x,z),done=s.visited?.includes(c);
+      if(task?.balance){
+        tag.visible=focus.visible=hoop.visible=m.model.visible=false;
+        continue;
+      }
       const active=!done&&c===s.focus,occupy=s.x===x&&s.z===z;
       if(m.model){
         const pair=c==='F',here=occupy&&c!=='>',a=PI-(s.entry??s.dir)*PI/2;
         const dx=here&&fp?.22*Math.sin(a)+(pair?.18:0)*Math.cos(a):pair?-.16:here?.21:0;
         const dz=here&&fp?.22*Math.cos(a)-(pair?.18:0)*Math.sin(a):pair?.21:here?-.04:0;
-        m.model.position.set(x+dx,y,z+dz);m.model.visible=!done;
+        m.model.position.set(x+dx,y,z+dz);m.model.visible=!done&&!task;
         m.model.rotation.y=here&&fp?a-PI:0;
         m.model.scale.setScalar(pair?.56:here?.78:1);
         if(!fp&&c==='>')m.model.scale.y=.65;
@@ -1132,7 +1187,7 @@ export function createFieldWorld(engine,chars){
     // 표식 원점은 아래쪽 화살촉이다. 하단 조작 막대보다 5px 위에 남긴다.
     const nx=dx*k*2/W,ny=(dy*k-9)*2/H;
     const pos=v.set(nx,ny,0).unproject(cam);
-    const active=markers.find(m=>m.c===s.focus)?.focus;
+    const active=markers.find(m=>m.c===s.focus)?.aim;
     if(!active)return;
     active.visible=true;active.position.copy(pos);
     const len=fp?-v.copy(pos).applyMatrix4(cam.matrixWorldInverse).z*2*Math.tan(cam.fov*PI/360):scale;
@@ -1143,7 +1198,11 @@ export function createFieldWorld(engine,chars){
     if(!scene||!s)return;
     R.getSize?.(size);
     const W=R.domElement?.clientWidth||size.x||1280,H=R.domElement?.clientHeight||size.y||720;
-    const rows=s.tiles||map.tiles,stamp=rows.join('')+(s.rescue?'*':'');
+    actorState=s;
+    const stage=s.floor||s.solvedFloor;
+    platform=stage?floorFor(map):null;
+    const rows=s.tiles||map.tiles,stamp=rows.join('')+(s.rescue?'*':'')+
+      (stage?JSON.stringify(stage.q)+(stage.meter||''):'');
     if(layout!==stamp){layout=stamp;level=s.level||map.level||[];repairs=s.repairs||{};board(rows);}
     const step=Math.max(0,Math.min(.09,dt)),e=1-Math.exp(-18*step);
     elapsed+=step;
@@ -1172,9 +1231,16 @@ export function createFieldWorld(engine,chars){
     arrow.position.set(px+.54*Math.sin(yaw),ground+.055,pz+.54*Math.cos(yaw));
     arrow.rotation.set(PI/2,yaw,0,'YXZ');
     ring.visible=arrow.visible=s.mode!=='first';
-    const here=s.tiles[s.z][s.x],atWork='FCABP'.includes(here)&&!s.visited.includes(here);
+    const here=s.tiles[s.z][s.x],atWork=s.floor?.balance?false:'FCABP'.includes(here)&&!s.visited.includes(here);
     const lean=atWork?clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1):0;
-    pose(hero,px-.28*lean,py,pz-.18*lean,yaw+Math.sin(PI/2-yaw)*lean,s.mode!=='first',weight);
+    const still=clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1);
+    const operating=s.floor&&s.floor.point[0]===s.x&&s.floor.point[1]===s.z;
+    const cart=platform?.key==='3-6'&&s.z===map.marks.A[1]&&Math.abs(s.x-1.5)<1;
+    const lift=platform?.key==='13-4'&&operating&&stage.q.fixed<4;
+    const work=cart?'cart':lift?'lift':s.floor?.balance?'balance':'';
+    const facing=cart||lift?yaw+Math.atan2(Math.sin(PI-yaw),Math.cos(PI-yaw))*still:yaw+Math.sin(PI/2-yaw)*lean;
+    pose(hero,px-(cart||lift?0:.28*lean),py,pz-(cart?.268*still:lift?-.12*still:.18*lean),
+      facing,s.mode!=='first',weight,work,still);
     if(F){
       const x=s.ally?previous.prevX:F.x,z=s.ally?previous.prevZ:F.z;
       const a=PI-(s.entry??s.dir)*PI/2,face=here==='F'&&!s.ally&&s.mode==='first';

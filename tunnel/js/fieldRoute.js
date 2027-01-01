@@ -123,6 +123,11 @@ export function makeMap(day,site,brief){
   const partner=day===1&&site===1?['리안과 안내함 앞 상자 옮기기','내가 상자를 띄우면 리안이 넘어지지 않게 받아 준대.','상자가 비켜났다. 안내함 문에 달린 작은 창이 보인다.','X']:pair;
   const aux=support[day-1][site],labels={C:'단서',A:items[brief.puzzle],B:items[aux],P:'물자',F:partner[0].slice(0,2),'>':day===14&&site===5?'중앙 홀':'출구'};
   const map={w,h,day,site,seed,marks,order,tiles,level,place:brief.name,labels,pair:partner,aux};
+  if(day===7&&site===2){
+    // 이 아홉 칸은 수면을 따라 뜬다. 양쪽에 물이 새도 발판 위로 걷는 비용은 한 걸음이다.
+    const [u,v]=marks.F;
+    for(let z=v-1;z<=v+1;z++)for(let x=u-1;x<=u+1;x++)level[z*w+x]=.965;
+  }
   if(!partner[3])map.trail=findTrail(map);
   if(!limits.has(seed))limits.set(seed,fieldLimit(map));
   map.budget=limits.get(seed);
@@ -249,7 +254,8 @@ export function toolsFor(map,s,c){
 // 지도의 두 제안은 각각 도구를 아끼는 길과 장애물 하나를 넘는 길이다.
 // 이동할 때마다 물이 차므로 지금 말라 있는 칸도 도착할 때의 수위로 계산한다.
 export function crossings(map,s,target=s.focus){
-  const w=map.w,size=w*map.h,start=s.x+s.z*w,[tx,tz]=map.marks[target],end=tx+tz*w;
+  const point=s.floor?.focus===target?s.floor.point:map.marks[target];
+  const w=map.w,size=w*map.h,start=s.x+s.z*w,[tx,tz]=point,end=tx+tz*w;
   const left=s.limit-s.spent;
   const dist=new Int32Array(2*size).fill(1e7),prev=new Int32Array(2*size),dir=new Int8Array(2*size);
   const queue=[[start]];
@@ -314,7 +320,8 @@ export function move(map,s,d,tool=''){
   return wet?'발목이 잠겼다. 이 길은 한 칸에 두 걸음이 든다.':'';
 }
 export function take(map,s,c){
-  if(s.done||s.lost||s.visited.includes(c)||c!==s.tiles[s.z][s.x]||(c!==s.focus&&c!=='P'))return false;
+  const worked=s.solvedFloor?.focus===c&&s.solvedFloor.point[0]===s.x&&s.solvedFloor.point[1]===s.z;
+  if(s.done||s.lost||s.visited.includes(c)||s.floor?.focus===c||(!worked&&c!==s.tiles[s.z][s.x])||(c!==s.focus&&c!=='P'))return false;
   s.visited.push(c);
   s.shortcut=null;
   if(c==='F'){
@@ -332,7 +339,7 @@ export function take(map,s,c){
       }
     }
   }
-  if(c==='P'){s.cell++;s.bridge++;}
+  if(c==='P'){s.detour=false;s.cell++;s.bridge++;}
   // 송신에 성공하면 구조대가 중앙 홀로 오는 길에 발판을 놓는다. 모의 예산 계산은 제외한다.
   if(c==='A'&&map.day===14&&map.site===5&&map.budget&&Number.isFinite(map.budget)){
     const route=pathTo(s.tiles,s.x,s.z,'>');

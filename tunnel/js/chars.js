@@ -633,6 +633,18 @@ export async function createChars(engine, sim, opts = {}) {
     motion.signal(c,e,false);
     if(c.recover>.005||c.offer>.001)wakingPose(c,time);
     if(ctx.aftermath&&(c.id===13||c.id===11))firstAidPose(c,e,dt,time,ctx);
+    // 민서가 겨울에게 가방을 건네고 카트에 끈을 걸 때는 다친 왼팔 자세를 유지한다.
+    if(ctx.aftermath&&c.id===13&&e.bagHand){
+      const h=e.bagHand,w=h.weight,k=1/c.scale,dx=h.x-e.x,dz=h.z-e.y;
+      const a=Math.sin(c.yaw),b=Math.cos(c.yaw);
+      const y=h.y+.018-(e.grip==='sleeve'?.452:0);
+      ikArm(P,md,'right',(dx*b-dz*a)*k,(y+.064)*k,(dx*a+dz*b-.071)*k,-.9,-.78,-.3,w);
+      handQuat(careHand,true,.06,-.62,1,-.92,-.33,-.22);
+      setWorldRot(q,BI.rightHand,careHand.x,careHand.y,careHand.z,careHand.w,w);
+      for(const finger of FING.right)for(const i of finger)mixTo(q,i,0,0,0,1,w);
+      curl(q,'right',.81*w,.94*w,.58*w,.39*w);
+      if(c.phone)c.phone.visible=false;
+    }
     if(e.grip==='rail'){
       // 민서는 카페칸의 +X 방향을 본다. 다친 왼팔은 그대로 두고 오른손으로 옆 난간을 친다.
       const k=1/c.scale,beat=e.gesture==='reach'?Math.max(0,1-(.65-e.gestureT)/.24):0;
@@ -1350,6 +1362,6 @@ export async function createChars(engine, sim, opts = {}) {
       for (const d of disposables) d.dispose && d.dispose(); for (const v of fpMats.values()) v.dispose();
     },
     // 디버그 / 시험용
-    _chars: chars, _hostBody: hostBody, _models: models, _clips: clips,
+    _chars: chars, _hostBody: hostBody, _models: models, _clips: clips, _ikArm: ikArm,
   };
 }
