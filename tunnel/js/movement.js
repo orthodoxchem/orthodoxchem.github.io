@@ -6,7 +6,7 @@ const actions=[
 ];
 const bindings=new Map(actions.map(([code,,,id])=>[code,id]));
 export function makeMovement({root,engine,inp,keys,view,ui,guide,calm}){
-  let stance='stand',running=false,third=false,available=false,look=0,zoom=0;
+  let stance='stand',running=false,third=false,available=false,look=0,zoom=0,returnDelay=0;
   try{third=localStorage.getItem('t30.view')==='third';}catch{}
   const pref=root.querySelector?.('.view-pref'),quick=document.createElement('button');
   quick.type='button';quick.className='mv-view';
@@ -54,7 +54,7 @@ export function makeMovement({root,engine,inp,keys,view,ui,guide,calm}){
   }
   function reset(){
     root.classList.remove('third-view');
-    stance='stand';look=zoom=0;running=false;available=false;box.hidden=true;expand(false);closeBag();
+    stance='stand';look=zoom=returnDelay=0;running=false;available=false;box.hidden=true;expand(false);closeBag();
     Object.assign(inp,{jump:false,gesture:'',stance:'stand',sprint:false});
   }
   function input(enabled,battle,me,keepLow=false){
@@ -90,9 +90,12 @@ export function makeMovement({root,engine,inp,keys,view,ui,guide,calm}){
     return look+(me.jumpH||0)-drop+step;
   }
   function camera(dt,ctx,cam,active){
+    positionCamera(dt,ctx,cam,active);
+    root.classList.toggle('third-view',ctx.third);
+  }
+  function positionCamera(dt,ctx,cam,active){
     ctx.third=false;
-    root.classList.toggle('third-view',!!(active&&third));
-    if(!active||!third){zoom=0;return;}
+    if(!active||!third){zoom=0;returnDelay=third ? .13 : 0;return;}
     // 경사로에서는 미는 학생 바로 뒤를 피해서 두 사람이 모두 보이는 쪽에서 따라간다.
     const sim=ctx.sim,me=sim.me,ground=engine.heightAt(me.x,me.y);
     const c=ctx.transport ? .48 : view.dirX,s=ctx.transport ? .8773 : view.dirZ;
@@ -108,7 +111,12 @@ export function makeMovement({root,engine,inp,keys,view,ui,guide,calm}){
       clear=t;
     }
     zoom=zoom===0?clear:Math.min(clear,zoom+dt*5.8);
-    if(zoom<(prone?1.36:.78))return;
+    // 벽이 가릴 때는 즉시 당기고, 다시 여유가 생겼을 때만 잠시 기다린다.
+    if(zoom<(prone?1.36:.78)){returnDelay=.13;return;}
+    if(returnDelay>0&&!ctx.transport){
+      returnDelay=Math.max(0,returnDelay-dt);
+      if(returnDelay>0)return;
+    }
     const rise=Math.min(1.36,Math.max(-.42,.38-view.pitch*.85));
     const y=Math.min(ground+2.92,Math.max(ground+.38,aim+rise*zoom));
     cam.position.set(me.x+dx*zoom,y,me.y+dz*zoom);

@@ -60,7 +60,7 @@ export const side={
 export const pairTasks=[
  ['리안과 급류 막기','리안 혼자서는 물살을 버티기 힘들어. 내가 받쳐 주면 건널 수 있어.','리안이 지름길의 급류를 얼렸다.','~'],
  ['도윤과 발판 고정하기','발을 떼면 받침이 흔들린대. 같이 잡아 주자.','도윤이 흔들리던 길을 고정했다.','!'],
- ['민서와 발자국 조사하기','물에 지워지기 전에 민서가 발견한 흔적을 같이 확인하자.','민서가 돌아가는 길을 찾아냈다. 남은 걸음이 늘었다.',''],
+ ['민서와 발자국 조사하기','물이 닿기 전에 발자국이 어디로 이어지는지 확인하자.','민서가 물이 늦게 차는 길을 짚었다. 14걸음 더 갈 수 있다.',''],
  ['리안과 길목의 짐 옮기기','한꺼번에 띄우면 옆으로 쏟아져. 리안이 반대쪽을 잡아 주기로 했다.','막힌 곳의 파편이 치워졌다.','X']
 ];
 // 현장마다 배치와 순서를 고정해 재도전에서 지형을 기억하고 더 짧게 돌 수 있다.
@@ -120,14 +120,49 @@ export function makeMap(day,site,brief){
   const tiles=grid.map(a=>a.join('')),pair=day===1&&site===0
     ?['리안과 착륙대 아래 급류 얼리기','물이 거세서 착륙대가 흔들려. 먼저 아래 물살을 잡자.','리안이 착륙대 아래로 밀려드는 물을 얼렸다. 이제 받침을 맞출 수 있다.','~']
     :pairTasks[day===6?1+site%2:(day+site*3-1)%4];
-  const aux=support[day-1][site],labels={C:'단서',A:items[brief.puzzle],B:items[aux],P:'물자',F:pair[0].slice(0,2),'>':'출구'};
-  const map={w,h,day,site,seed,marks,order,tiles,level,place:brief.name,labels,pair,aux};
+  const partner=day===1&&site===1?['리안과 안내함 앞 상자 옮기기','내가 상자를 띄우면 리안이 넘어지지 않게 받아 준대.','상자가 비켜났다. 안내함 문에 달린 작은 창이 보인다.','X']:pair;
+  const aux=support[day-1][site],labels={C:'단서',A:items[brief.puzzle],B:items[aux],P:'물자',F:partner[0].slice(0,2),'>':'출구'};
+  const map={w,h,day,site,seed,marks,order,tiles,level,place:brief.name,labels,pair:partner,aux};
+  if(!partner[3])map.trail=findTrail(map);
   if(!limits.has(seed))limits.set(seed,fieldLimit(map));
   map.budget=limits.get(seed);
   return map;
 }
 // 같은 현장은 저장을 불러와도 지형·동료·목표 순서가 같다. 최초 진입 때 한 번만 산정한다.
 const limits=new Map();
+// 발자국은 다음 목적지와 실제로 이어지는 길을 가리킨다. 남은 구간마다 벽 하나를 사이에 둔
+// 양쪽의 거리를 비교해, 다음 구간에서 가장 많이 돌아가는 곳의 샛문을 먼저 고른다.
+function findTrail(map){
+  const {tiles,w,h,marks,order}=map;
+  const distances=new Map();
+  function cost(k){
+    if(distances.has(k))return distances.get(k);
+    const a=new Int16Array(w*h).fill(-1),[sx,sz]=marks[k],q=[sx+sz*w];
+    a[q[0]]=0;
+    for(let i=0;i<q.length;i++)for(const offset of [-w,1,w,-1]){
+      const key=q[i]+offset,c=tiles[Math.floor(key/w)]?.[key%w];
+      if(!c||a[key]>=0||c==='#'||block[c])continue;
+      a[key]=a[q[i]]+1;q.push(key);
+    }
+    distances.set(k,a);return a;
+  }
+  const legs=order.slice(order.indexOf('F'));
+  const links=Array.from(legs.slice(1),(k,i)=>[legs[i],k]);
+  for(const k of legs.slice(0,-1))links.push([k,'P']);
+  for(const [start,end] of links){
+    let best=null;
+    const from=cost(start),to=cost(end),[u,v]=marks[end];
+    for(let z=1;z<h-1;z++)for(let x=1;x<w-1;x++){
+      if(tiles[z][x]!=='#')continue;
+      const around=[-w,1,w,-1].map(d=>x+z*w+d).filter(p=>from[p]>=0);
+      if(around.length<2)continue;
+      const gain=from[u+v*w]-2-Math.min(...around.map(p=>from[p]))-Math.min(...around.map(p=>to[p]));
+      if(gain>(best?.gain||0))best={x,z,gain,from:start,to:end};
+    }
+    if(best)return best;
+  }
+  return null;
+}
 function fieldLimit(map){
   const {order,day}=map;
   function plan(sequence){
@@ -176,8 +211,57 @@ export function goal(map,s){return map.order.split('').find(k=>!s.visited.includ
 export function replace(s,x,z,c){
   const row=s.tiles[z];s.tiles[z]=row.slice(0,x)+c+row.slice(x+1);
 }
+function crossingCost(s,x,z,c,water){
+  return (c==='.'||c==='=')&&!s.repairs?.[x+','+z]&&s.level[z*s.tiles[0].length+x]<water?2:1;
+}
+export function toolsFor(map,s,c){
+  const tools=[];
+  if(block[c]&&s.bridge>0&&c!=='X')tools.push('board');
+  if(block[c]&&s.cell>0&&!(map.day===6&&c==='~'))tools.push('power');
+  return tools;
+}
+// 지도의 두 제안은 각각 도구를 아끼는 길과 장애물 하나를 넘는 길이다.
+// 이동할 때마다 물이 차므로 지금 말라 있는 칸도 도착할 때의 수위로 계산한다.
+export function crossings(map,s,target=s.focus){
+  const w=map.w,size=w*map.h,start=s.x+s.z*w,[tx,tz]=map.marks[target],end=tx+tz*w;
+  const left=s.limit-s.spent;
+  const dist=new Int32Array(2*size).fill(1e7),prev=new Int32Array(2*size),dir=new Int8Array(2*size);
+  const queue=[[start]];
+  dist[start]=0;
+  function route(id){
+    const steps=[],cost=dist[id];let gate;
+    while(id!==start){
+      const i=id%size,x=i%w,z=Math.floor(i/w),c=s.tiles[z][x];
+      if(block[c])gate={x,z,c,tools:toolsFor(map,s,c)};
+      steps.push(dir[id]);id=prev[id];
+    }
+    return {steps:steps.reverse(),cost,gate,loses:cost>left||cost===left&&target!=='>'};
+  }
+  let direct=null,fast=null;
+  for(let spent=0;spent<queue.length;spent++){
+    const water=Math.min(.96,s.water+(.96-s.water)*spent/Math.max(1,left));
+    for(const id of queue[spent]||[]){
+      if(dist[id]!==spent)continue;
+      const i=id%size;
+      if(i===end){
+        if(id<size){direct=route(id);return {direct,fast:fast?.cost<spent?fast:null};}
+        fast=route(id);continue;
+      }
+      for(let d=0;d<4;d++){
+        const x=i%w+vec[d][0],z=Math.floor(i/w)+vec[d][1],c=s.tiles[z]?.[x];
+        if(!c||c==='#'||block[c]&&(id>=size||!toolsFor(map,s,c).length))continue;
+        const dest=x+z*w+(id>=size||block[c]?size:0),cost=spent+crossingCost(s,x,z,c,water);
+        if(cost>=dist[dest])continue;
+        dist[dest]=cost;prev[dest]=id;dir[dest]=d;
+        (queue[cost]??=[]).push(dest);
+      }
+    }
+  }
+  return {direct,fast};
+}
 export function move(map,s,d,tool=''){
   if(s.done||s.lost||!vec[d])return '';
+  if(s.spent===s.limit)return '출구에 도착했다. 지금 나가자!';
   s.dir=d;
   const x=s.x+vec[d][0],z=s.z+vec[d][1],c=s.tiles[z]?.[x];
   if(!c||c==='#')return '앞은 막혀 있다. 다른 길을 찾아보자.';
@@ -190,12 +274,14 @@ export function move(map,s,d,tool=''){
     (s.repairs??={})[x+','+z]=tool;
     replace(s,x,z,'.');
   }
-  const wet=(c==='.'||c==='=')&&!s.repairs?.[x+','+z]&&s.level[z*map.w+x]<s.water;
-  const cost=wet?2:1;
+  const cost=crossingCost(s,x,z,c,s.water),wet=cost===2;
   // 민서가 남은 걸음을 늘려도 이미 잠긴 칸이 갑자기 마르지 않도록 지금 수위에서 이어 간다.
   s.water=Math.min(.96,s.water+(.96-s.water)*cost/(s.limit-s.spent));
-  s.x=x;s.z=z;s.step++;s.spent+=cost;
-  s.lost=s.spent>=s.limit;
+  s.x=x;s.z=z;s.step++;s.spent+=cost;s.entry=d;
+  if(block[c]||c===s.shortcut)s.shortcut=null;
+  const arrived=c==='>'&&s.focus==='>'&&s.spent===s.limit;
+  s.lost=s.spent>s.limit||s.spent===s.limit&&!arrived;
+  if(arrived){s.detour=false;return '마지막 걸음으로 출구에 닿았다. 지금 나가자!';}
   if(s.lost)return '물이 출구를 덮었다.';
   if(block[c])return tool==='board'?'구조판을 걸쳤다.':block[c][1]+'.';
   return wet?'발목이 잠겼다. 이 길은 한 칸에 두 걸음이 든다.':'';
@@ -203,15 +289,37 @@ export function move(map,s,d,tool=''){
 export function take(map,s,c){
   if(s.done||s.lost||s.visited.includes(c)||c!==s.tiles[s.z][s.x]||(c!==s.focus&&c!=='P'))return false;
   s.visited.push(c);
+  s.shortcut=null;
   if(c==='F'){
     s.ally=true;
     if(map.pair[3])s.tiles=s.tiles.map((row,z)=>[...row].map((v,x)=>{
       if(v!==map.pair[3])return v;
       (s.repairs??={})[x+','+z]='power';return '.';
     }).join(''));
-    else s.limit+=14;
+    else {
+      s.limit+=14;
+      if(map.trail){
+        const {x,z}=map.trail;
+        replace(s,x,z,'.');(s.repairs??={})[x+','+z]='trace';
+        s.trail={x,z};
+      }
+    }
   }
   if(c==='P'){s.cell++;s.bridge++;}
+  // 송신에 성공하면 구조대가 중앙 홀로 오는 길에 발판을 놓는다. 모의 예산 계산은 제외한다.
+  if(c==='A'&&map.day===14&&map.site===5&&map.budget&&Number.isFinite(map.budget)){
+    const route=pathTo(s.tiles,s.x,s.z,'>');
+    let x=s.x,z=s.z;
+    for(const d of route){
+      x+=vec[d][0];z+=vec[d][1];
+      if('.='.includes(s.tiles[z][x])){
+        replace(s,x,z,'.');
+        (s.repairs??={})[x+','+z]??='board';
+      }
+    }
+    s.limit=Math.max(s.limit,s.spent+route.length+2);
+    s.rescue=true;
+  }
   s.focus=goal(map,s);s.done=!s.focus;
   return true;
 }

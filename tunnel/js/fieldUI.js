@@ -1,7 +1,7 @@
 import {cases} from './relayCases.js';
 import {createFieldWorld} from './fieldWorld.js';
 import {expedition,pockets} from './fieldGame.js';
-import {vec,dirs,block,effects,pathTo,items} from './fieldRoute.js';
+import {vec,dirs,block,effects,crossings,items} from './fieldRoute.js';
 
 const txt=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const pad=n=>String(n).padStart(2,'0');
@@ -9,23 +9,25 @@ const btn=(id,label,cls='',extra='')=>`<button type="button" data-go="${id}" cla
 const row=(...parts)=>'<div class="flex">'+parts.join('')+'</div>';
 const homeButton=()=>btn('home','여정 보기'),playButton=()=>btn('play','현장으로','primary');
 const arrows=['↑','→','↓','←'];
-function chart(map,s,aim=s.focus){
- const trail=pathTo(s.tiles,s.x,s.z,aim),stops=new Map();
+function chart(map,s,aim,plan){
+ const trail=plan.steps,stops=new Map();
  let x=s.x,z=s.z;
  for(const k of trail||[]){x+=vec[k][0];z+=vec[k][1];stops.set(x+z*map.w,k);}
  let svg=`<svg viewBox="0 0 ${map.w*20} ${map.h*20}" role="img" aria-label="길찾기 지도">`;
  s.tiles.forEach((line,r)=>[...line].forEach((c,i)=>{
    const key=i+r*map.w,me=i===s.x&&r===s.z,route=stops.has(key);
-   const show=s.scan||route||Math.abs(i-s.x)+Math.abs(r-s.z)<=5||map.labels[c];
+   const door=s.trail?.x===i&&s.trail?.z===r;
+   const show=s.scan||route||door||Math.abs(i-s.x)+Math.abs(r-s.z)<=5||map.labels[c];
    if(!show)return;
    const wet=s.level[key]<s.water&&!s.repairs?.[i+','+r];
-   const col=me?'#91eed7':c===aim?'#ffbc71':c==='#'?'#192636':block[c]?'#7b4145':wet?'#275f83':'#355261';
-   const sym=me?arrows[s.dir]:c===aim?'◎':s.visited.includes(c)?'✓':map.labels[c]?txt(c):block[c]?c:route?'•':'';
+   const col=me?'#91eed7':c===aim?'#ffbc71':door?'#22695c':c==='#'?'#192636':block[c]?(route?'#cc5838':'#7b4145'):wet?'#275f83':'#355261';
+   const sym=me?arrows[s.dir]:c===aim?'◎':door?'◇':s.visited.includes(c)?'✓':map.labels[c]?txt(c):block[c]?c:route?'•':'';
    svg+=`<rect x="${20*i}" y="${20*r}" width="19" height="19" rx="2" fill="${col}"/>`;
    if(sym)svg+=`<text x="${20*i+9.5}" y="${20*r+14}" fill="${me||c===aim?'#10212a':'#e6f6ee'}" text-anchor="middle" font-size="14" font-weight="800">${sym}</text>`;
  }));
- return `<div class="mini">${svg}</svg><div class="legend"><b class="amber">◎ ${txt(map.labels[aim])}</b><span>• 추천 경로</span>${Object.entries(map.labels).filter(([c])=>c!==aim&&!s.visited.includes(c)).map(([c,t])=>`<span>${txt(c)} ${txt(t)}</span>`).join('')}</div></div>`;
+ return `<div class="mini">${svg}</svg><div class="legend"><b class="amber">◎ ${txt(map.labels[aim])}</b><span>• ${plan.gate?'지름길':'일반 경로'}</span>${s.trail?'<span class="accent">◇ 민서의 샛문</span>':''}${Object.entries(map.labels).filter(([c])=>c!==aim&&!s.visited.includes(c)).map(([c,t])=>`<span>${txt(c)} ${txt(t)}</span>`).join('')}</div></div>`;
 }
+const viaGate=g=>block[g.c][0]+' · '+(g.tools.includes('board')?'구조판 1개':g.c==='X'?'겨울의 부양 1회':g.c==='~'?'리안의 결빙 1회':'도윤의 진동 억제 1회');
 const pocket=day=>`<p class="clue"><b>가방 속 이야기　·　${txt(pockets[day-1][0])}</b><br>${txt(pockets[day-1][1])}</p>`;
 const target=s=>s.detour&&!s.visited.includes('P')?'P':s.focus;
 export function createFields({root,store,engine,api,chars,onTitle}){
@@ -88,6 +90,7 @@ export function createFields({root,store,engine,api,chars,onTitle}){
    day=game.active.day;
    world.set(game.map);dirty=true;
    if(game.s.lost)return loss();
+   if(game.active.team&&game.openTeam()){showHint=false;return teamView();}
    if(game.active.work[game.s.focus]?.length&&game.openLab(false,api.mute))return labView();
    brief(false);
  }
@@ -99,7 +102,7 @@ export function createFields({root,store,engine,api,chars,onTitle}){
     <div class="tick">${Array.from({length:6},(_,i)=>'<i class="'+(i<=a.site?'on':'')+'"></i>').join('')}</div>
     <h2>${txt(b.name)}</h2><p class="accent">${txt(title)}</p>${reply?'<p>'+txt(reply)+'</p>':''}
     <p class="clue">${s.visited.includes('C')?'<b>'+txt(b.job)+'</b><br>':day===1&&!a.site?'<b>드론이 왜 내려오지 않을까?</b><br>':''}${txt(b.why)}</p>
-    <p>먼저 ${txt(game.map.labels[target(s)])} 표식으로 가서 <b>${txt(game.job(target(s))[0])}</b></p>
+    <p>${s.visited.length?'이제':'먼저'} <b>${txt(game.job(target(s))[0])}</b>　·　지도에서 ${txt(game.map.labels[target(s)])} 찾기</p>
     <small>${first&&day===1?'한 칸 걸을 때마다 물이 찬다. 길에서 멈추거나 장비를 조작할 땐 물도 멈춘다. ':''}${txt(effects[c.options[a.pick].effect])}　·　${s.limit-s.spent}걸음 남음</small>
     ${row(playButton(),btn('guide','조작법'),homeButton())}`);
  }
@@ -114,7 +117,9 @@ export function createFields({root,store,engine,api,chars,onTitle}){
  function hud(){
    if(page!=='walk')return;
    const {s,map,active:a}=game,k=target(s),c=s.tiles[s.z][s.x],rem=s.limit-s.spent;
-   const way=pathTo(s.tiles,s.x,s.z,k),d=way?.[0],next=way?.filter((q,i)=>!i||way.slice(0,i).every(v=>v===q)).length;
+   const {direct,fast}=crossings(map,s,k),plan=(s.shortcut===k&&fast)||direct;
+   const way=plan.steps,d=way[0];let next=0;
+   while(next<way.length&&way[next]===d)next++;
    const ready=c===k||c==='P'&&!s.visited.includes('P');
    const dest=map.labels[k],task=game.job(k)[0];
    $('.cap .kicker').textContent=day+'일차　'+map.place+'　'+(a.site+1)+'/6';
@@ -124,9 +129,11 @@ export function createFields({root,store,engine,api,chars,onTitle}){
    $('[data-go="view"]').textContent=s.mode==='over'?'1인칭':'위에서 보기';
    const relative=(d-s.dir+4)%4;
    const turnHint=s.mode==='first'?['↑ 전진 '+next+'칸','오른쪽으로 돌기','↓ 뒤로 '+next+'칸','왼쪽으로 돌기'][relative]:arrows[d]+' '+dirs[d]+' '+next+'칸';
-   const route=ready&&c===k?game.job(c)[0]:way?.length?turnHint+'　·　'+dest+'까지 '+way.length+'칸':dest+' 표식을 찾아가자';
+   const route=ready?game.job(c)[0]:way.length?turnHint+'　·　'+dest+'까지 '+plan.cost+'걸음':dest+' 표식을 찾아가자';
    const footing=s.deepStep?'물길 · 2걸음　':s.mode==='first'?dirs[s.dir]+'을 보는 중 · ':'';
-   $('.lead').innerHTML=`<b class="${ready?'amber':'accent'}">${txt(notice||route)}</b><small>${footing}능력 ${s.cell}　구조판 ${s.bridge}　침수 ${Math.round(s.water*100)}%</small>`;
+   const preview=plan.gate?viaGate(plan.gate):fast&&fast.cost+4<=direct.cost?'지도에서 '+(direct.cost-fast.cost)+'걸음 단축 가능':'';
+   const pending=!ready&&map.labels[c]&&!s.visited.includes(c)&&c!==k?'여기는 '+map.labels[c]+' · 지금은 '+dest+' 쪽으로':s.rescue?'구조대가 놓은 발판을 따라가자.':'';
+   $('.lead').innerHTML=`<b class="${ready?'amber':'accent'}">${txt(notice||route)}</b><small>${footing}능력 ${s.cell}　구조판 ${s.bridge}　침수 ${Math.round(s.water*100)}%</small>${pending||preview?'<small class="amber">'+txt(pending||preview)+'</small>':''}`;
    const act=ready?btn('use',c==='>'?'나가기 E':c==='P'?'챙기기 E':c==='F'?'돕기 E':c==='C'?'살피기 E':'조작 E','primary'):k==='P'?btn('detour','우회 취소'):btn('why','목표 H');
    $('.cmds').innerHTML=act+(matchMedia('(pointer:coarse),(max-width:680px)').matches?'':btn('guide','조작법'));
    dirty=true;
@@ -154,14 +161,23 @@ export function createFields({root,store,engine,api,chars,onTitle}){
  }
  function loss(){
    sound('rumble');
+   const {active:a,s,map}=game,cp=a.checkpoint;
+   const message=cp?'방금 마친 일은 그대로야. '+map.labels[cp.key]+' 앞에서 '+game.job(cp.field.focus)[0]+'부터 이어가자.':'아직 이 현장의 첫 목표에 닿지 못했어. 지도를 열면 지름길과 물에 잠길 길을 비교할 수 있어.';
    modal('loss',`<div class="kicker">${txt(game.map.place)} / 침수</div><h2>물이 출구를 막았다</h2>
-    <p>지나온 현장은 그대로 남아 있어. 이번 현장에서 ${game.s.step}칸을 걸었어. 다음에는 붉은 길에 능력이나 구조판을 써서 지름길을 만들자.</p>
-    ${row(btn('retry','여기서 다시 출발','primary'),homeButton())}`);
+    <p>${txt(message)}</p>
+    <small>${s.attempt<3?'재도전하면 이 현장에서 18걸음 더 갈 수 있어.':'이 현장에 추가된 54걸음은 그대로 유지돼.'}${cp&&a.pack>cp.pack?' 직전 목표 이후에 챙긴 가방은 다시 찾을 수 있어.':''}</small>
+    ${row(cp?btn('recover','직전 목표에서 계속','primary'):'',btn('retry','현장 입구에서 다시',cp?'':'primary'),homeButton())}`);
  }
  function use(){
    const {s,map}=game,c=s.tiles[s.z][s.x];
    if(target(s)==='P'&&c!=='P')return note('비상 가방으로 안내 중이야. 지도에서 원래 목표로 바꿀 수 있어.');
+   if(c!==s.focus&&map.labels[c]&&!s.visited.includes(c)&&c!=='P'){
+     const next=game.job();
+     return modal('why',`<div class="kicker">${txt(map.place)}　/　${txt(map.labels[c])}</div><h2>${txt(next[0])}</h2>
+       <p>${txt(next[1])}</p><p class="clue">먼저 지도에서 <b>${txt(map.labels[s.focus])}</b> 표시로 가자.</p>${row(playButton(),btn('map','지도'))}`);
+   }
    if(c==='>'&&c===s.focus)return finish();
+   if(game.openTeam()){showHint=false;return teamView();}
    if(game.openLab(false,api.mute)){showHint=false;return labView();}
    const msg=game.inspect(c);
    if(!msg)return note('먼저 '+map.labels[s.focus]+' 표식까지 이동해.');
@@ -169,8 +185,33 @@ export function createFields({root,store,engine,api,chars,onTitle}){
  }
  function found(k,msg){
    const next=game.job(target(game.s))[0];
+   const watch=k==='A'&&(day===13&&game.map.site===4||day===14&&game.map.site===5);
+   const onward=watch?btn('watch',day===13?'건너편 창문 보기':'구조 열차 맞이하기','primary'):playButton();
    modal('found',`<div class="kicker">${txt(game.site.name)}　 /　 ${txt(game.map.labels[k])}</div><h2>${txt(game.job(k)[0])}</h2>
-      <p class="clue">${txt(msg).replaceAll('\n','<br>')}</p>${k==='P'&&game.active.pack===1?pocket(day):''}<p>다음은 <b class="accent">${txt(next)}</b></p>${row(playButton(),btn('map','지도'))}`);
+      <p class="clue">${txt(msg).replaceAll('\n','<br>')}</p>${k==='P'&&game.active.pack===1?pocket(day):''}<p>다음은 <b class="accent">${txt(next)}</b></p>${row(onward,btn('map','지도'))}`);
+ }
+ function teamView(lastButton=null){
+   const cfg=game.joint,work=game.active.team;
+   if(!cfg||!work)return walkUI();
+   const {line,scene,goal,hint,buttons}=cfg.view(work.state);
+   const actions=buttons.map((label,i)=>btn('act-'+i,'<kbd>'+(i+1)+'</kbd>'+txt(label||'—'),'choice-key',label?'':'disabled aria-label="지금은 쓸 수 없는 동작"')).join('');
+   const top=$('.modal')?.scrollTop||0;
+   modal('team',`<div class="kicker">${txt(game.site.name)}　/　${txt(game.map.labels.F)}${game.map.labels.F==='민서'?'와':'과'} 함께</div>
+    <h2>${txt(cfg.title)}</h2><p class="team-speech" role="status">${txt(line)}</p>
+    <div class="stage">${scene}</div><p class="accent">${txt(goal)}</p>
+    <div class="team-keys">${actions}</div>
+    ${showHint?'<p class="clue">'+txt(hint)+'</p>':''}
+    ${row(btn('undo','한 수 뒤로','',work.past.length?'':'disabled'),btn('clue',showHint?'힌트 접기':'힌트 H'),btn('restart','처음부터'),btn('play','현장으로'))}`,'team');
+   if(lastButton!==null)$('[data-go="act-'+lastButton+'"]')?.focus({preventScroll:true});
+   $('.modal').scrollTop=top;
+ }
+ function teamAct(i){
+   if(page!=='team')return;
+   const out=game.assist(i);
+   if(!out){sound('tick');return teamView(i);}
+   sound('solve');
+   const msg=[out.text,game.job('F')[2],out.bonus?'힘을 아꼈다. 이번 현장에서 능력을 한 번 더 쓸 수 있다.':''].filter(Boolean).join('\n');
+   found('F',msg);
  }
  function labView(lastButton=null){
    const {lab,station}=game;
@@ -210,8 +251,9 @@ export function createFields({root,store,engine,api,chars,onTitle}){
  function finalScene(){
    const r=game.record;
    if(r.days.length<14)return home();
-   const count=r.days.reduce((n,d)=>n+d.pack,0),time=Math.round(r.elapsed/60),note=count>=42?
-    '민서가 우리가 모은 가방에서 마른 양말을 꺼냈다. 은결이가 제일 먼저 두 짝을 받아 들었다.':'도윤은 열차 문이 닫힐 때까지 승강장을 봤다. 마지막으로 민서가 도윤의 등을 밀었다. “타. 이번엔 네 자리도 있어.”';
+   const count=r.days.reduce((n,d)=>n+Math.max(d.pack,r.best[d.day]?.pack||0),0),time=Math.round(r.elapsed/60);
+   const note=(count>=42?'민서가 우리가 모은 가방에서 마른 양말을 꺼냈다. 은결이가 제일 먼저 두 짝을 받아 들었다. ':'')+
+    '도윤은 열린 문 앞에 서서 빈 승강장을 돌아봤다. 마지막으로 민서가 도윤의 등을 밀었다. “타. 이번엔 네 자리도 있어.”';
    modal('ending',`<div class="kicker">터널 30　 /　 구조 열차</div><h1>서른 명의 사진</h1>
     <p>${txt(note)}</p><p>열차가 움직였다. 뒷자리에서 내 등받이가 두 번, 잠깐 쉬고 한 번 더 울렸다.</p>
     <p class="clue">“겨울아, 다음 수학여행 때도 매점 갈래?”<br>“응. 그땐 같이 가자.”</p>
@@ -222,7 +264,7 @@ export function createFields({root,store,engine,api,chars,onTitle}){
    modal('guide',`<div class="kicker">지상 생존　 /　 조작법</div><h2>먼저 밝은 고리를 찾아가자</h2>
      <p class="help">위에서 볼 때 W A S D 또는 방향키로 한 칸씩 걷고, 표식 위에서 E로 조작해. 화면의 화살표와 행동 버튼을 눌러도 돼. 다음 갈림길까지의 방향과 거리는 아래에 표시돼.</p>
      <p class="help">V로 1인칭 전환. 앞뒤로 걷고 좌우 키로 돌아본다. M으로 경로를 보고 H로 목표를 확인해. 먼저 회수한 가방은 다음 현장에도 힘을 보태 줘.</p>
-     <p class="help">~ 급류, X 잔해, ! 흔들리는 발판에 다가가면 동료와 능력을 쓸 수 있어. 남은 걸음이 0이 되면 해당 현장에서 다시 시작해. 잠긴 길은 두 걸음이 들어.</p>
+     <p class="help">~ 급류, X 잔해, ! 흔들리는 발판에선 동료와 힘을 합쳐 길을 열 수 있어. 잠긴 길은 두 걸음이 들어. 마지막 걸음에 출구까지 닿아도 돼. 물에 막히면 직전 목표부터 다시 갈 수 있어.</p>
      ${btn('leave-guide','알겠어','primary')}`);
  }
  function menu(){
@@ -232,15 +274,23 @@ export function createFields({root,store,engine,api,chars,onTitle}){
     <small>이동과 장비 진행 상태는 이 브라우저에 저장돼.</small>${row(homeButton(),btn('title','처음 화면'))}`);
  }
  function mapUI(){
-   const {map,s}=game,k=target(s),via=k==='P',opt=!s.visited.includes('P');
-   const distance=(x,z,to)=>pathTo(s.tiles,x,z,to).length;
-   const straight=distance(s.x,s.z,s.focus);
-   const extra=opt?distance(s.x,s.z,'P')+distance(...map.marks.P,s.focus)-straight:0;
+   const {map,s}=game,k=target(s),via=k==='P',opt=s.spent<s.limit&&!s.visited.includes('P');
+   const plain=crossings(map,s),pack=opt?crossings(map,s,'P'):null;
+   const {direct,fast}=via?pack:plain,plan=(s.shortcut===k&&fast)||direct;
+   let extra='';
+   if(opt){
+     const [x,z]=map.marks.P,spent=pack.direct.cost;
+     const water=Math.min(.96,s.water+(.96-s.water)*spent/Math.max(1,s.limit-s.spent));
+     const after=crossings(map,{...s,x,z,spent:s.spent+spent,water}).direct;
+     extra=spent+after.cost;
+   }
    const tag=game.active.pack?'구조판과 능력':'구조판과 능력, 오늘의 짧은 이야기';
    modal('map',`<div class="kicker">${day}일차　 /　 ${txt(map.place)}　·　${s.limit-s.spent}걸음 남음</div>
-    <h2>${txt(game.job(k)[0])}</h2>${chart(map,s,k)}
-    <small>점선은 힘을 쓰지 않는 길이야. 물에 잠긴 길은 한 칸에 두 걸음이 들어.</small>
-    ${opt?`<small>P 비상 가방　·　${tag}<br>다음 목표까지 직행 ${straight}칸 / 가방 경유 ${straight+extra}칸</small>`:''}
+    <h2>${txt(game.job(k)[0])}</h2>${chart(map,s,k,plan)}
+    <div class="route-choices">${btn('regular','일반 경로　'+direct.cost+'걸음',plan.gate?'':'chosen','aria-pressed="'+!plan.gate+'"')}
+      ${fast?btn('shortcut','지름길　'+fast.cost+'걸음<small>'+viaGate(fast.gate)+'</small>',plan.gate?'chosen':'','aria-pressed="'+!!plan.gate+'"'):''}</div>
+    <small>${plan.loses?'<b class="amber">도착하기 전에 길이 잠겨. 다른 길을 찾아보자.</b>':plan.gate?'붉은 칸에서 어떻게 건널지 정해. 지금은 물자를 쓰지 않아.':'물에 잠길 칸은 두 걸음으로 계산했어.'}</small>
+    ${opt?`<small>P 비상 가방　·　${tag}<br>일반 경로로 다음 목표까지 직행 ${plain.direct.cost}걸음 / 가방 경유 ${extra}걸음</small>`:''}
     ${row(playButton(),opt?btn('detour',via?'원래 목표로 안내':'가방까지 안내'):'')}`,'route-panel');
  }
  function command(id){
@@ -257,22 +307,34 @@ export function createFields({root,store,engine,api,chars,onTitle}){
     case 'menu':return menu();
     case 'home':return home();
     case 'play':return walkUI();
+    case 'watch':
+      game.s.mode='over';game.save();walkUI();
+      sound(day===13?'pick':'rumble');
+      return note(day===13?'북쪽 창문에 노란 우산이 움직인다.':'2번 승강장에 열차가 들어온다. 중앙 홀로 가자!');
     case 'title':game.save();return onTitle();
     case 'power':case 'board':{const d=turn;walkUI();return walking(d,k);}
     case 'view':game.s.mode=game.s.mode==='over'?'first':'over';game.save();return note(game.s.mode==='first'?'좌우로 돌기 · 앞으로 걷기':'위에서 보기 · 위쪽이 북쪽이야.');
     case 'map':return mapUI();
-    case 'detour':game.s.detour=!game.s.detour;game.save();return walkUI();
+    case 'regular':case 'shortcut':
+      if(page!=='map')return;
+      game.s.shortcut=k==='shortcut'?target(game.s):null;game.save();return mapUI();
+    case 'detour':game.s.detour=!game.s.detour;game.s.shortcut=null;game.save();return walkUI();
     case 'why':return modal('why',`<div class="kicker">${txt(game.map.place)}　 /　 ${txt(game.map.labels[game.s.focus])}</div><h2>${txt(game.job()[0])}</h2>
      <p>${txt(game.job()[1])}</p>${row(playButton(),btn('map','지도'),btn('journal','모은 단서'))}`);
     case 'journal':return modal('journal',`<div class="kicker">${day}일차　 /　 기록</div><h2>${txt(game.chapter.title)}</h2>
      <div class="notes">${game.active.log.map((v,i)=>'<p class="clue">'+(i+1)+'. '+txt(v)+'</p>').join('')||'<p>장비를 복구하면 단서가 남는다.</p>'}</div>
      ${game.s.visited.includes('C')?'<p>'+txt(game.site.pre)+'</p>':''}${game.active.pack?pocket(day):''}${playButton()}`);
     case 'use':return use();
+    case 'act':return teamAct(n);
+    case 'undo':return teamAct('undo');
+    case 'clue':showHint=!showHint;return teamView();
+    case 'restart':if(page==='team'&&game.openTeam(true))return teamView();break;
     case 'hint':showHint=!showHint;return labView();
     case 'back':return dismiss();
     case 'reset':game.openLab(true,api.mute);return labView();
     case 'check':return modal('check',`<h2>이 현장의 입구로 돌아갈까?</h2><p>여기에서 해결한 장비와 걸음이 초기화돼. 이전 현장에서 모은 단서는 유지돼.</p>${row(btn('retry','다시 시작','warm'),btn('play','계속하기'))}`);
     case 'retry':game.retry();world.set(game.map);return brief(false);
+    case 'recover':if(page==='loss'&&game.recover()){world.set(game.map);return walkUI();}break;
     case 'next':day++;return choice();
     case 'final':return finalScene();
    }
@@ -304,10 +366,15 @@ export function createFields({root,store,engine,api,chars,onTitle}){
    if(e.code==='Escape'){
      e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
      if(page==='walk')menu();else if(page==='guide')command('leave');
-     else if(['menu','map','why','block','lab','check','journal'].includes(page))dismiss();else if(page==='home')onTitle();else home();return;
+     else if(['menu','map','why','block','lab','team','check','journal'].includes(page))dismiss();else if(page==='home')onTitle();else home();return;
+   }
+   if(page==='team'){
+     const k=/^(Digit|Numpad)[1-5]$/.test(e.code)?'act-'+(Number(e.code.at(-1))-1):({KeyH:'clue',Backspace:'undo'})[e.code];
+     if(k){e.preventDefault();if(!e.repeat&&$('[data-go="'+k+'"]:not(:disabled)'))command(k);}
+     return;
    }
    if(page!=='walk'){
-     if(!e.repeat&&e.code==='KeyE'&&['brief','found','link','why','map'].includes(page))command('play');
+     if(!e.repeat&&e.code==='KeyE'&&['brief','found','link','why','map'].includes(page))command($('[data-go="watch"]')?'watch':'play');
      if(e.code==='KeyM'&&page==='map'&&!e.repeat)command('play');
      return;
    }
@@ -325,7 +392,7 @@ export function createFields({root,store,engine,api,chars,onTitle}){
    if(!live)return;
    const elapsed=last?Math.max(0,(now-last)/1000):0,dt=Math.min(.24,elapsed);
    last=now;
-   if(!document.hidden&&['walk','lab','found','brief','map'].includes(page))game.time(Math.min(1,elapsed));
+   if(!document.hidden&&['walk','lab','team','found','brief','map'].includes(page))game.time(Math.min(1,elapsed));
    if(page==='walk'){
      if(hold&&now>=nextMove){nextMove=now+165;step(hold.d);}
      if(noticeAt&&now>noticeAt)note('');

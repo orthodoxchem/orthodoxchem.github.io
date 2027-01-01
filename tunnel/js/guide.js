@@ -66,12 +66,29 @@ export function makeGuide({tale,ui,root,onReach}){
     if(Math.hypot(path[0][0]-x,path[0][1]-y)>.12)return path[0];
     return path[1];
   }
+  // 목적지 중심까지 꺾지 않아도 지금 바라보는 방향으로 조작 거리에 들어서는지 검사한다.
+  function straight(g){
+    const {x,y}=sim.me,dx=Math.cos(view.yaw),dy=Math.sin(view.yaw);
+    const along=(g.x-x)*dx+(g.y-y)*dy;
+    if(along<=0||along>5.5||Math.abs((g.x-x)*dy-(g.y-y)*dx)>g.r-.045)return null;
+    const p={x,y};
+    for(let i=1,n=Math.ceil(along*20);i<=n;i++){
+      // Sim.move와 같은 축 순서로 검사한다. 어깨가 벽을 스쳐도 통로를 따라 전진할 수 있다.
+      const a=p.x,b=p.y;
+      if(!sim.block(a+dx*along/n,b))p.x+=dx*along/n;
+      if(!sim.block(p.x,b+dy*along/n))p.y+=dy*along/n;
+      if((p.x-a)*dx+(p.y-b)*dy<.7*along/n)return null;
+      if(tale.nearGoal(g,p))return [x+dx*along,y+dy*along];
+    }
+    return null;
+  }
   function direction(p,short){
     if(!p)return '지도를 열어 통로 확인';
     const a=wrap(Math.atan2(p[1]-sim.me.y,p[0]-sim.me.x)-view.yaw);
     if(short){
       if(Math.abs(a)>2.56)return '뒤돌기';
-      if(Math.abs(a)>.75)return a>0?'오른쪽으로':'왼쪽으로';
+      if(Math.abs(a)>=Math.PI/8&&Math.abs(a)<3*Math.PI/8)return a>0?'오른쪽 대각선':'왼쪽 대각선';
+      if(Math.abs(a)>=3*Math.PI/8)return a>0?'오른쪽으로':'왼쪽으로';
       // 첫 옆문은 등받이 뒤에서 꺾인다. 좌석을 지나치기 전에 다음 모퉁이를 알려 준다.
       // 한 칸 대각선으로 비켜 가는 움직임은 회전으로 읽지 않는다.
       for(let i=2;i<Math.min(path.length,7);i++){
@@ -107,8 +124,9 @@ export function makeGuide({tale,ui,root,onReach}){
     const tug=four&&here&&h.tug;
     const k=!here?'G':sit?'C':pass||rest||(tug&&!tug.ready)?'':g.act==='pal'?'R':h.hot?.key||'E';
     if(!here)plan(g);
-    const point=here?g.face||[g.x,g.y]:waypoint();
-    const pathHint=here?'':direction(point,four);
+    const direct=four&&!here&&!walking&&path?straight(g):null;
+    const point=here?g.face||[g.x,g.y]:direct||waypoint();
+    const pathHint=here?'':direct?'직진':direction(point,four);
     let arrow='';
     if(point&&Math.hypot(point[0]-sim.me.x,point[1]-sim.me.y)>.18){
       const a=wrap(Math.atan2(point[1]-sim.me.y,point[0]-sim.me.x)-view.yaw);
@@ -134,7 +152,7 @@ export function makeGuide({tale,ui,root,onReach}){
     const arrival=four&&here&&typeof g.arrival==='string'?g.arrival:'';
     if(four){
       if(walking)help=touch?'다시 눌러 멈추기':'G로 멈추기';
-      else if(!here)help=path?pathHint+(touch?' · 자동 이동 버튼':' · G 자동 이동'):pathHint;
+      else if(!here)help=path?pathHint+(touch?' · 자동 이동 버튼':tale.S.id==='signal'&&g.pass?' · WASD 이동':' · G 자동 이동'):pathHint;
       else if(sit)help=touch?'앉기 누르기':'C로 앉기';
       else if(pass)help='그대로 통과하기';
       else if(rest)help='잠깐 기다리기';

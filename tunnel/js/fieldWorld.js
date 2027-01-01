@@ -33,12 +33,17 @@ export function createFieldWorld(engine,chars){
   let map,scene,over,first,day,site,w,h,cx,cz,sky,sun,floor,stone,accent,weather;
   let shapes,mats,terrain,ocean,flakes,ring,arrow,hero,ally,ceiling,drone,elapsed=0,layout='';
   let saved=[],owned=[],markers=[],waves=[],drift=[];
+  let opening=null,flashes=[],built=new Set(),reunion=null;
   let px=0,pz=0,py=0,yaw=0,pace=0,weight=0,previous,water=0,level=[],repairs={},arrived=false;
   const dummy=new T.Object3D(),up=new T.Vector3(0,1,0),v=new T.Vector3(),size=new T.Vector2();
   const keep=o=>(owned.push(o),o);
   const rand=i=>{const a=Math.sin(i*45.871+(map.seed||0)*.019)*7771.91;return a-Math.floor(a);};
   const shade=(color,scale)=>new T.Color(color).multiplyScalar(scale);
   const at=(x,z)=>repairs[x+','+z] ? .15 : ((level[z*w+x]??.5)-.5)*.32;
+  const walkAt=(x,z)=>{
+    const how=repairs[x+','+z];
+    return at(x,z)+(how?(how==='trace'?.023:how==='board'?.102:.076):0);
+  };
   function clear(){
     for(const a of saved){
       const {node,c,inst}=a;
@@ -51,7 +56,7 @@ export function createFieldWorld(engine,chars){
     }
     terrain?.dispose();
     for(const o of owned)o.dispose();
-    saved=[];owned=[];markers=[];waves=[];drift=[];
+    saved=[];owned=[];markers=[];waves=[];drift=[];opening=null;flashes=[];built.clear();reunion=null;
     scene=map=terrain=ocean=first=over=hero=ally=flakes=shapes=mats=ceiling=ring=arrow=drone=previous=null;
     layout='';elapsed=pace=weight=water=0;arrived=false;level=[];repairs={};
   }
@@ -258,7 +263,8 @@ export function createFieldWorld(engine,chars){
       part('dish',x+.59*k,3.12*k,z,.94*k,.37*k,.94*k,white,0,0,1.02);
       rod(x+.59*k,3.12*k,z,x+.59*k,3.38*k,z+.57*k,.07*k,black);
     }
-    function train(x,z,metro){
+    function train(x,z,metro,body=b,doors){
+      const {box}=body;
       box(x,.98,z,11,2.02,2.44,white);
       box(x,1.97,z,10.85,.38,2.08,0x576a77);
       for(let j=-3;j<=3;j++){
@@ -270,8 +276,9 @@ export function createFieldWorld(engine,chars){
       for(const j of [-1,1]){
         box(x+j*2.84,.81,z+1.31,1.27,1.85,.07,steel);
         for(const k of [-1,1]){
-          box(x+j*2.84+k*.32,.81,z+1.38,.605,1.82,.046,0xc7d7dc);
-          box(x+j*2.84+k*.32,1.26,z+1.42,.39,.61,.026,black);
+          const leaf=doors?doors[k===1?1:0].box:box;
+          leaf(x+j*2.84+k*.32,.81,z+1.38,.605,1.82,.046,0xc7d7dc);
+          leaf(x+j*2.84+k*.32,1.26,z+1.42,.39,.61,.026,black);
         }
       }
     }
@@ -473,26 +480,164 @@ export function createFieldWorld(engine,chars){
       for(let j=0;j<22;j++)rock(cx-2.3+rand(j+9)*4.53,.4*rand(j),north+.84,.89,.73,1.05,stone,0,j);
     }else if(day===13){
       for(const x of [west-1,east+1])lodge(x,cz+1,1.21,0x926048);
-      for(let j=-2;j<=2;j++){
-        const x=cx+j*3.44;deck(x,north,3.32,2.8);
+      for(const j of [-3,-2,2,3]){
+        const x=cx+j*3.44+Math.sign(j)*.96;deck(x,north,3.32,2.8);
         for(const s of [-1,1])box(x+s*.76,.96,north,2.44,.12,2.61,j%2?0xcf7447:0xe8c993,-s*.91);
         part('cone',x,.93,north,2.85,1.92,2.8,stone);
         box(x,.62,north+1.2,.81,1.26,.08,black);
       }
-      mast(west,cz,.79);sign('임시 대피소',cx,2.44,north,3.46);
+      mast(west,cz,.79);shelterWindow(cx,north+1.12);
+      sign('서관   /   임시 대피소',cx,2.46,north+.24,3.61);
     }else{
       lodge(west-.94,cz+1,1.02,0x32606e);stop(east+.94,cz-1,-1,0x32606e);
-      train(cx,north-.76,false);
-      box(cx,3.14,north,w+2,.21,4.1,0x367b87,0,0,.11);
-      for(let i=0;i<w;i+=3)box(i,1.14,north+1.53,.14,3.76,.14,steel);
-      box(cx,3.65,north-.51,2.17,2,1.92,0xb8855c);cone(cx,5.14,north-.51,3.51,1.35,3.46,0x367b87);
-      part('disk',cx,3.71,north+.5,1.49,1.49,1,white,0,0,0,'lit');
-      frame(cx,3.71,north+.53,1.55,black);
-      rod(cx,3.71,north+.56,cx-.37,4.04,north+.56,.068,black);
-      rod(cx,3.71,north+.56,cx+.24,4.27,north+.56,.043,black);
-      sign('해솔역   /   승강장',cx,2.49,north+1.8,3.92);
+      // 캐노피 아래로 열차가 들어오는 선로는 비워 둔다.
+      const track=north+.04;
+      box(cx,-.23,track,w+21,.28,2.67,stone);
+      for(let i=-8;i<w+7;i++)box(i,-.052,track,.21,.07,2.42,wood);
+      for(const k of [-1,1]){
+        box(cx,.016,track+k*.72,w+20,.12,.108,steel);
+        box(cx+8.48*k,2.61,north,4.67,.18,2.91,0x367b87,0,0,.1);
+        for(const i of [-1,1])box(cx+(8.48+i*1.87)*k,1.23,north+1.43,.124,2.64,.124,steel);
+      }
+      box(cx,.046,north+1.49,w+2,.135,.374,shade(white,.92));
+      for(let i=0;i<w;i++)light(i,.13,north+1.49,.765,.017,.115,amber);
+      box(cx,1.49,north-2.02,2.17,3.28,1.26,0xb8855c);cone(cx,3.63,north-2.02,3.13,1.25,2.87,0x367b87);
+      const dial=north-1.354;
+      part('disk',cx,2.36,dial,1.33,1.33,1,white,0,0,0,'lit');
+      frame(cx,2.36,dial+.021,1.38,black);
+      rod(cx,2.36,dial+.058,cx-.33,2.6,dial+.058,.068,black);
+      rod(cx,2.36,dial+.058,cx+.16,2.82,dial+.058,.043,black);
+      sign(site>=4?'해솔역   /   2번 승강장':'해솔역   /   역무실',cx+8.51,2.34,north+1.59,4.06);
+      sign('해솔역   /   중앙 홀',cx-8.51,2.34,north+1.59,4.06);
+      if(site===5){
+        const coach=new T.Group();coach.name='rescue-train';scene.add(coach);
+        const body=batch(coach),slide=[new T.Group(),new T.Group()];
+        coach.add(...slide);const leaves=slide.map(g=>batch(g));
+        train(0,0,false,body,leaves);
+        // 전조등과 지붕의 구조 표지, 문이 열리며 비치는 객실 조명.
+        body.box(5.59,1.04,0,.42,1.75,2.22,white,0,0,.08);
+        body.box(5.8,1.36,0,.12,.77,2.08,black,-.14);
+        body.box(5.37,1.26,1.216,.59,.7,.068,black);
+        for(const k of [-1,1]){
+          body.light(5.87,.73,k*.75,.124,.217,.32,0xfff0ad);
+          body.light(k*2.84,.88,1.365,1.08,1.46,.017,0xffcb75);
+          body.light(k*3.53,1.94,1.166,.184,.112,.16,0xffa847);
+        }
+        body.light(0,2.335,0,1.03,.082,.264,0xef5647);
+        body.light(0,2.34,0,.264,.084,1.03,0xef5647);
+        keep(body.finish());for(const leaf of leaves)keep(leaf.finish());
+        const lamp=new T.Mesh(shapes.rock,keep(new T.MeshBasicMaterial({color:0xff5136,toneMapped:false})));
+        lamp.position.set(cx-6.11,1.19,north+1.42);lamp.scale.setScalar(.31);scene.add(lamp);
+        box(cx-6.11,.59,north+1.42,.09,1.26,.09,steel);
+        reunion={coach,slide,lamp,track,t:0};
+      }
       for(let i=0;i<5;i++)lamp(west,i*3,2.49);
     }
+  }
+  // 서관 쪽 창. 평소에는 노란 우산 하나만 보이고, 네 칸을 밝히면 맞은편 학생들이 모인다.
+  function shelterWindow(x,z){
+    const front=new T.Group();scene.add(front);front.name='west-wing';front.position.set(x,.013,z);
+    front.rotation.x=-.33;
+    const b=batch(front),{box,light}=b;
+    box(0,1.128,-.41,12.51,2.54,.72,0x8e4837);
+    for(const y of [.061,1.12,2.2])box(0,y,-.01,12.59,.09,.185,white);
+    for(const y of [.6,1.66]){
+      box(0,y,-.04,12.25,.975,.07,0x203e52);
+      for(let i=-6;i<=6;i++)box(.852*i,y,0,.782,.92,.023,0x2d5664);
+    }
+    box(0,2.313,-.49,12.84,.181,1.31,0x5d3941);
+    const group=new T.Group();group.name='class-at-window';front.add(group);
+    const faces=batch(group),coats=[0x258077,0xc5684e,0x406891,0xe3aa41,0x83668b];
+    const arms=keep(new T.InstancedMesh(shapes.box,mats.lit,54));arms.name='answer-wave';
+    arms.frustumCulled=false;group.add(arms);
+    const kids=[];
+    function person(target,X,Y,i,teacher=false){
+      const tone=[0xffd4a4,0xffbc90,0xe3a370][i%3],hair=[black,0x332332,0x71392a,0x423838][i%4];
+      const c=teacher?white:coats[i%coats.length];
+      target.light(X,Y+.179,.11,.354,.312,.134,c);
+      target.rock(X,Y+.49,.144,.389,.41,.281,hair);
+      target.light(X,Y+.461,.249,.256,.228,.086,tone);
+      target.rock(X-.048,Y+.601,.232,.315,.163,.142,hair,-.14);
+      if(i%4===1)target.rock(X+.162,Y+.412,.169,.178,.306,.19,hair,.11);
+      if(teacher)target.box(X,Y+.209,.195,.058,.23,.04,0x236467);
+      if(target===faces){
+        const k=kids.length;kids.push([X,Y+.264]);
+        for(let side=0;side<2;side++)arms.setColorAt(2*k+side,new T.Color(tone));
+      }
+    }
+    // 은결 한 명, 응답 후 25명의 학생과 교사 한 명.
+    person(b,-4.26,.136,1);
+    for(let i=0;i<26;i++)if(i!==1){
+      person(faces,((i%13)-6)*.852,.143+(i>=13?1.06:0)+.074*rand(i),i);
+    }
+    person(faces,5.76,.18,26,true);arms.count=kids.length*2;
+    const umbrella=new T.Group();umbrella.name='yellow-umbrella';front.add(umbrella);
+    umbrella.position.set(-4.66,1.388,.35);
+    const u=batch(umbrella);u.part('cone',0,0,0,1.05,.45,1.05,0xffb424,0,0,PI/2);
+    for(let j=0;j<7;j++){
+      const a=j*2*PI/7;
+      u.rod(0,0,.24,.508*Math.cos(a),.508*Math.sin(a),-.19,.038,0xffe38b,'lit');
+    }
+    u.rock(0,0,.264,.116,.116,.102,white);keep(u.finish());
+    const signals=[];
+    for(let k=0;k<4;k++){
+      const glow=new T.Mesh(shapes.box,keep(new T.MeshBasicMaterial({color:0x43515b,toneMapped:false})));
+      glow.position.set(-2.38+k*.777,1.105,.327);glow.scale.set(.603,.212,.049);front.add(glow);
+      signals.push(glow);
+    }
+    keep(faces.finish());keep(b.finish());
+    reunion={kids,arms,group,signals,umbrella,t:0};
+  }
+  function drawStage(s,dt){
+    const r=reunion,done=s.visited?.includes('A');
+    const answered=r.coach?!!done:site>4||site===4&&done;
+    if(!answered){
+      r.t=0;r.cue=null;r.span=0;
+    }else{
+      // 재개할 때 이미 보낸 신호와 도착한 열차는 그 상태로 남는다.
+      if(!r.cue){
+        r.cue={x:s.x,z:s.z};
+        if(!arrived||!r.coach&&site!==4)r.t=8;
+      }
+      r.t+=dt;
+      if(s.x!==r.cue.x||s.z!==r.cue.z)r.cue.moved=true;
+      const watching=!r.cue.moved&&r.t<(r.coach?4.25:3.32);
+      r.span=clamp((r.span||0)+(watching?dt/.54:-dt/.52),0,1);
+    }
+    if(r.coach){
+      const {coach,lamp,track,slide}=r;
+      coach.visible=!!done;
+      if(!done){lamp.material.color.setHex(0xff5136);return;}
+      lamp.material.color.setHex(0x7affbb);
+      const q=clamp(r.t/2.32,0,1);
+      coach.position.set(cx-26*(1-q)**2,0,track);
+      const opened=clamp((r.t-2.37)/.68,0,1),u=opened*opened*(3-2*opened);
+      slide[0].position.x=-.566*u;slide[1].position.x=.566*u;return;
+    }
+    const {kids,arms,group,signals,umbrella}=r;
+    const u=clamp((r.t-.42)*1.9,0,1);
+    umbrella.rotation.z=.36*Math.sin(elapsed*2.61)+.43*Math.sin(elapsed*.86);
+    umbrella.position.x=-4.66-1.26*u;
+    umbrella.position.y=1.388+.064*Math.sin(elapsed*2.84);
+    const count=(site>=4||site===3&&done)?4:2;
+    for(let k=0;k<4;k++){
+      const lit=answered&&r.t>.074;
+      signals[k].material.color.setHex(lit?0xffef92:k<count?0x7f948d:0x43515b);
+    }
+    group.visible=u>0;
+    if(!group.visible)return;
+    group.scale.y=.62+.38*u;group.position.y=-.17*(1-u);
+    for(let k=0;k<kids.length;k++){
+      const [X,Y]=kids[k];
+      for(const side of [-1,1]){
+        const a=side*(.31+.28*Math.sin(4.9*elapsed+k*.77)+.086*side*Math.sin(2.25*elapsed+k));
+        dummy.rotation.set(0,0,-a);
+        dummy.position.set(X+side*.149+.225*Math.sin(a),Y+.225*Math.cos(a),.26);
+        dummy.scale.set(.082,.47,.082);dummy.updateMatrix();
+        arms.setMatrixAt(k*2+(side>0?1:0),dummy.matrix);
+      }
+    }
+    arms.instanceMatrix.needsUpdate=true;
   }
   function buildDrone(X,Z){
     const hull=new T.Group(),blades=[];scene.add(hull);
@@ -576,11 +721,30 @@ export function createFieldWorld(engine,chars){
       light(x+.114,y+.542,z+.151,.143,.082,.022,dye);
       rod(x-.207,y+.68,z,x-.29,y+1.01,z,.034,white);
     }else if(c==='F'){
-      tube(x,y+.35,z,.51,.33,.46,0xce593a);b.rock(x,y+.68,z,.43,.48,.46,0xf6bb93);
-      b.rock(x,y+.804,z-.041,.48,.33,.49,0x332936);
-      for(const d of [-1,1]){
-        rod(x+d*.115,y+.18,z,x+d*.149,y+.109,z+.32,.15,steel);
-        rod(x+d*.2,y+.406,z,x+d*.27,y+.16,z+.117,.11,0xf4af69);
+      // 동료 옆에서 손을 댈 물체. 캐릭터와 별개로 남겨 둔다.
+      const code=map.pair?.[3];
+      if(code==='X'){
+        box(x,y+.29,z,.67,.56,.56,0xae6639);
+        for(const d of [-1,1]){
+          box(x+d*.237,y+.29,z,.058,.588,.574,0xe8b177);
+          box(x,y+.28,z+d*.29,.27,.122,.02,white);
+        }
+        box(x,y+.574,z,.67,.026,.095,amber);
+      }else if(code==='!'){
+        for(let i=-1;i<=1;i++)box(x,y+.21,z+i*.221,.85,.09,.2,wood,.09);
+        for(const d of [-1,1]){
+          box(x+.31*d,y+.09,z,.102,.198,.63,steel);
+          light(x+.31*d,y+.28,z,.106,.073,.67,amber);
+        }
+      }else if(code==='~'){
+        box(x,y+.062,z,.76,.11,.79,0x1d7ba5);
+        for(let i=0;i<4;i++){
+          tube(x-.284+i*.19,y+.112,z+(i%2?.08:-.08),.165,.142,.54,0x54cedc);
+          light(x-.284+i*.19,y+.19,z+(i%2?.08:-.08),.043,.015,.225,white);
+        }
+      }else{
+        box(x,y+.019,z,.68,.038,.89,0xc3a379);
+        for(let i=-1;i<=1;i++)tube(x+(i===0?.117:-.117),y+.053,z+i*.267,.139,.032,.234,0x3b3934,0,i*.19);
       }
     }else if(map.labels?.[c]==='반사경'){
       for(const d of [-1,1])rod(x,y+.63,z,x+d*.27,y+.03,z+.16,.049,amber);
@@ -617,6 +781,82 @@ export function createFieldWorld(engine,chars){
       }
     }
   }
+  // 원래 막힌 방향으로 두 줄이 벌어진다. 남는 표면은 수단마다 모양이 달라 색 없이도 읽힌다.
+  function repair(b,rows,x,y,z,old,how){
+    const {box,light,rock,part}=b;
+    const path=c=>c&&!'#~X!'.includes(c);
+    const vertical=path(rows[z-1]?.[x])&&path(rows[z+1]?.[x]);
+    const key=x+','+z,pattern=how==='trace'?'trail':how==='board'?'bridge':old==='!'?'brace':old==='X'?'clear':'ice';
+    const color=({trail:0xffcd71,bridge:0xffdf93,brace:0x92f4ae,clear:0xffcc6c,ice:0x9ffff9})[pattern];
+    if(arrived&&!built.has(key))flashes.push({x,y:walkAt(x,z),z,vertical,color,start:elapsed});
+    const geo=(u,v,h,w,d,th,c,angle=0,lit=false)=>{
+      const a=vertical?u:v,k=vertical?v:-u;
+      (lit?light:box)(x+a,y+h,z+k,w,th,d,c,0,angle+(vertical?0:PI/2));
+    };
+    if(pattern==='trail'){
+      geo(0,0,.009,.91,.99,.017,0xc5b390);
+      for(let j=0;j<3;j++){
+        const s=j%2?1:-1,u=s*.126,v=(j-1)*.323;
+        // 밑창과 뒤축을 나누고 진흙이 번진 가장자리를 남긴다.
+        for(const [offset,w,d] of [[-.05,.172,.181],[.108,.131,.078]]){
+          const X=vertical?u:v+offset,Z=vertical?v+offset:-u;
+          part('tube',x+X,y+.019,z+Z,w*1.24,.005,d*1.21,0x817963,0,(vertical?0:PI/2)-.12*s);
+          part('tube',x+X,y+.024,z+Z,w,.006,d,0x213d49,0,(vertical?0:PI/2)-.12*s);
+        }
+        geo(u,v-.069,.028,.11,.022,.004,0x9bc6bc,-.12*s,true);
+      }
+      for(const s of [-1,1])for(const sign of [-1,1])geo(s*.405,sign*.289,.039,.047,.212,.043,color,0,true);
+    }else if(pattern==='ice'){
+      box(x,y+.035,z,.967,.062,.968,0x59bad3);
+      for(let j=0;j<3;j++)geo(0,0,.074+j*.001,.65,.058,.007,0xf2fff8,PI*j/3,true);
+      for(const i of [-1,1]){
+        geo(i*.422,0,.07,.077,.89,.024,color,0,true);
+        geo(i*.219,.258*i,.073,.083,.17,.008,0xa4edff,.62,true);
+      }
+    }else if(pattern==='bridge'){
+      for(let j=-2;j<=2;j++)geo(0,j*.183,.045,.844,.15,.074,0xd4a76c);
+      for(const s of [-1,1]){
+        geo(s*.28,0,.094,.043,.912,.021,steel);
+        for(const k of [-1,1])geo(s*.28,k*.365,.11,.105,.107,.02,color,0,true);
+      }
+    }else if(pattern==='brace'){
+      geo(0,0,.033,.96,.96,.061,0x296052);
+      for(let j=-2;j<=2;j++)geo(0,j*.175,.064,.837,.127,.007,0x4e8c83);
+      for(const i of [-1,1]){
+        geo(i*.317,0,.071,.068,.916,.023,color,0,true);
+        for(const k of [-1,1])geo(i*.32,k*.35,.091,.132,.078,.026,0xf1f6df);
+      }
+      // 발판의 주황색 진동 파형이 평평한 두 줄로 바뀐다.
+      for(const i of [-1,1])geo(0,i*.09,.08,.416,.079,.009,0xe4fff1,0,true);
+    }else{
+      geo(0,0,.032,.97,.98,.064,0x927058);
+      for(const i of [-1,1]){
+        geo(i*.295,0,.073,.054,.923,.015,color,0,true);
+        for(let j=-1;j<=1;j++){
+          const u=i*.419,v=j*.282;
+          rock(x+(vertical?u:v),y+.11,z+(vertical?v:-u),.14,.17,.208,0x554d48,.47,vertical?.19:1.43);
+        }
+      }
+      for(let i=-1;i<=1;i++)geo(0,i*.235,.07,.302,.037,.01,0xc6986d);
+    }
+  }
+  function showOpenings(){
+    if(!opening||!flashes.length)return;
+    let count=0;
+    for(let j=flashes.length-1;j>=0;j--){
+      const f=flashes[j],t=(elapsed-f.start)/1.06;
+      if(t>=1){flashes.splice(j,1);continue;}
+      const r=.43*(1-(1-t)**3),Y=f.y+.036+.17*Math.sin(PI*t);
+      for(const sign of [-1,1]){
+        dummy.position.set(f.x+(f.vertical?sign*r:0),Y,f.z+(f.vertical?0:sign*r));
+        dummy.rotation.set(0,f.vertical?0:PI/2,0);
+        dummy.scale.set(.093*(1-t*t),.056,.87*(1-t*t));dummy.updateMatrix();
+        opening.setMatrixAt(count,dummy.matrix);opening.setColorAt(count++,new T.Color(f.color));
+      }
+    }
+    opening.count=count;opening.visible=count>0;
+    if(count){opening.instanceMatrix.needsUpdate=true;opening.instanceColor.needsUpdate=true;}
+  }
   function board(rows){
     terrain?.dispose();
     const b=batch(),{box,part,rock,light,rod}=b;
@@ -631,14 +871,8 @@ export function createFieldWorld(engine,chars){
       const isPool=c==='~'||c==='=',top=isPool?y-.088:y;
       const dry=c==='.'||c==='@';
       box(x,top*.5-.19,z,.996,top+.38,.996,shade(floor,.918+n*.14));
-      if(dry&&'~X!='.includes(old)){
-        if((old==='~'||old==='=')&&repairs[x+','+z]!=='board'){
-          box(x,y+.035,z,.967,.062,.968,0x9ddce5);
-          for(let j=-1;j<=1;j++)light(x+j*.193,y+.071,z,.061,.007,.28+rand(id+j)*.37,0xe2f7ec,0,.67);
-        }else{
-          for(let j=-2;j<=2;j++)box(x,y+.045,z+j*.183,.844,.074,.15,0xd4a76c);
-          for(let j=-1;j<=1;j+=2)box(x+j*.28,y+.094,z,.043,.021,.912,steel);
-        }
+      if(dry&&(repairs[x+','+z]||'~X!='.includes(old))){
+        repair(b,rows,x,y,z,old,repairs[x+','+z]);
       }else if(c==='#'){
         const H=.37+n*.18,slab=shade(stone,.85+n*.24);
         b.shadow(x+.076,y+.016,z+.095,1.29,1.23);
@@ -687,6 +921,7 @@ export function createFieldWorld(engine,chars){
       }
     }
     terrain=b.finish();
+    built=new Set(Object.keys(repairs));
   }
   function markersAtStart(){
     for(let z=0;z<h;z++)for(let x=0;x<w;x++){
@@ -697,9 +932,8 @@ export function createFieldWorld(engine,chars){
       hoop.rotation.x=-PI/2;scene.add(hoop);
       markers.push({x,z,c,color,tag,focus,hoop,label,model:null});
     }
-    // 장비 묶음은 종류가 아니라 위치별로 한 덩어리씩 둬서 밟은 칸만 숨긴다.
+    // 장비를 밟으면 그 옆에 서서 보도록 인물과 장비를 나누어 둔다.
     for(const pin of markers){
-      if(pin.c==='F')continue;
       pin.model=new T.Group();scene.add(pin.model);
       const b=batch(pin.model);equipment(b,pin.c,0,0,0);keep(b.finish());
     }
@@ -779,6 +1013,9 @@ export function createFieldWorld(engine,chars){
     scenery();particleLayer();markersAtStart();
     hero=student(0);ally=student(({도윤:22,민서:13,리안:1})[map.labels?.F]||1);
     const halos=keep(new T.MeshBasicMaterial({color:0xfff3ad,toneMapped:false}));
+    opening=keep(new T.InstancedMesh(shapes.box,mats.lit,w*h*2));
+    opening.name='opened-lanes';opening.count=0;opening.visible=false;opening.frustumCulled=false;
+    scene.add(opening);
     ring=new T.Mesh(shapes.hoop,halos);ring.rotation.x=-PI/2;ring.scale.setScalar(.84);scene.add(ring);
     arrow=new T.Mesh(shapes.cone,halos);arrow.scale.set(.33,.34,.16);scene.add(arrow);
     for(let i=0;i<24;i++){
@@ -794,7 +1031,14 @@ export function createFieldWorld(engine,chars){
       first.fov=ratio<.88?85:drone?82:76;first.aspect=ratio;
       first.position.set(px,py+1.034+bob,pz);
       let pitch=-.201;
-      if(drone&&drone.landing<1){
+      const stop=s.tiles[s.z][s.x];
+      if('FCABP'.includes(stop)&&!s.visited.includes(stop)){
+        first.fov=Math.max(first.fov,stop==='F'?88:82);
+        const a=PI-(s.entry??s.dir)*PI/2;
+        const aim=Math.max(0,Math.cos(yaw-a)),ease=clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1);
+        first.position.x-=Math.sin(a)*.49*ease;first.position.z-=Math.cos(a)*.49*ease;
+        pitch=lerp(pitch,stop==='F'?-.46:-.78,ease*aim);
+      }else if(drone&&drone.landing<1){
         const p=drone.hull.position,dx=p.x-px,dz=p.z-pz,D=Math.hypot(dx,dz);
         const facing=(Math.sin(yaw)*dx+Math.cos(yaw)*dz)/Math.max(.001,D);
         const blend=clamp((facing-.44)*2.6,0,1)*clamp((4.1-D)*.72,0,1);
@@ -805,14 +1049,34 @@ export function createFieldWorld(engine,chars){
       // 북쪽 건물은 보이되 조작 가능한 남쪽 길은 하단 조작부 위에 남긴다.
       const tilt=.909,c=Math.cos(tilt),d=Math.sin(tilt),free=Math.max(64,H-top-bottom);
       const fit=Math.min((W-44)/(w+1.76),free/(h*d+3.17));
-      const zoom=drone&&ratio<.87?Math.min((W-15)/(w+1.46),free/(h*d+3.17)):
-        Math.max(fit,Math.min(34,W/9.4,free/5.6)),sw=W/zoom,sh=H/zoom;
+      let zoom=drone&&ratio<.87?Math.min((W-15)/(w+1.46),free/(h*d+3.17)):
+        Math.max(fit,Math.min(34,W/9.4,free/5.6));
       const edgeX=(W-48)/zoom*.5-.62,edgeZ=free/zoom/d*.5-1.32;
-      const X=cx+clamp(px-cx,-Math.max(0,cx-edgeX),Math.max(0,cx-edgeX));
-      const Z=cz+clamp(pz-cz,-Math.max(0,cz-edgeZ),Math.max(0,cz-edgeZ));
-      over.left=-sw/2;over.right=sw/2;over.top=sh/2;over.bottom=-sh/2;
       const offset=Math.min(1.43,Math.max(.06,(free/zoom/d-h)*.48));
-      over.position.set(X,31*d+.17,Z+31*c-offset);over.rotation.set(-tilt,0,0);
+      let X=cx+clamp(px-cx,-Math.max(0,cx-edgeX),Math.max(0,cx-edgeX));
+      let Z=cz+clamp(pz-cz,-Math.max(0,cz-edgeZ),Math.max(0,cz-edgeZ))-offset;
+      if(reunion?.span>0){
+        // 북쪽 전경과 겨울이 동시에 보일 만큼만 넓힌다. 걷는 순간 원래 구도로 복귀.
+        const u=reunion.span,t=u*u*(3-2*u);
+        let l=Math.min(cx-6.56,px-.91),r=Math.max(cx+6.56,px+.91);
+        const a=reunion.coach?-4.12:-3.54;
+        let b=(pz+1.1)*d+.15;
+        const fitX=Math.max(32,W-44),fitY=free-20;
+        const exit=map.marks?.['>'];
+        if(exit){
+          // 화면이 충분히 높으면 출구도 실제 길 위에 놓이게 한다.
+          const L=Math.min(l,exit[0]-1),R=Math.max(r,exit[0]+1),B=Math.max(b,(exit[1]+1.2)*d);
+          if(Math.min(fitX/(R-L),fitY/(B-a))>=16){l=L;r=R;b=B;}
+        }
+        const shot=Math.min(zoom,fitX/(r-l),fitY/(b-a));
+        const dx=fitX/shot*.5,dy=fitY/shot*.5;
+        X=lerp(X,clamp(X,r-dx,l+dx),t);
+        Z=lerp(Z,clamp(Z,(b-dy)/d,(a+dy)/d),t);
+        zoom=lerp(zoom,shot,t);
+      }
+      const sw=W/zoom,sh=H/zoom;
+      over.left=-sw/2;over.right=sw/2;over.top=sh/2;over.bottom=-sh/2;
+      over.position.set(X,31*d+.17,Z+31*c);over.rotation.set(-tilt,0,0);
     }
     cam.setViewOffset(W,H,0,H*.5-center,W,H);cam.updateProjectionMatrix();cam.updateMatrixWorld();
     return cam;
@@ -825,8 +1089,13 @@ export function createFieldWorld(engine,chars){
       const {x,z,tag,focus,hoop,c}=m,y=at(x,z),done=s.visited?.includes(c);
       const active=!done&&c===s.focus,occupy=s.x===x&&s.z===z;
       if(m.model){
-        m.model.position.set(x,y,z);m.model.visible=c==='>'||(!occupy&&!done);
-        m.model.scale.y=fp||c!=='>'?1:.65;
+        const pair=c==='F',here=occupy&&c!=='>',a=PI-(s.entry??s.dir)*PI/2;
+        const dx=here&&fp?.22*Math.sin(a)+(pair?.18:0)*Math.cos(a):pair?-.16:here?.21:0;
+        const dz=here&&fp?.22*Math.cos(a)-(pair?.18:0)*Math.sin(a):pair?.21:here?-.04:0;
+        m.model.position.set(x+dx,y,z+dz);m.model.visible=!done;
+        m.model.rotation.y=here&&fp?a-PI:0;
+        m.model.scale.setScalar(pair?.56:here?.78:1);
+        if(!fp&&c==='>')m.model.scale.y=.65;
       }
       hoop.visible=!done;
       hoop.position.set(x,y+.052,z);
@@ -860,7 +1129,8 @@ export function createFieldWorld(engine,chars){
     const dx=Math.sin(a),dy=Math.cos(a);
     const sx=(W-115)*.5,sy=(H-Math.min(80,H*.24)-Math.min(112,H*.33))*.5-30;
     const k=Math.min(sx/(Math.abs(dx)||.001),Math.max(28,sy)/(Math.abs(dy)||.001));
-    const nx=dx*k*2/W,ny=(dy*k-29)*2/H;
+    // 표식 원점은 아래쪽 화살촉이다. 하단 조작 막대보다 5px 위에 남긴다.
+    const nx=dx*k*2/W,ny=(dy*k-9)*2/H;
     const pos=v.set(nx,ny,0).unproject(cam);
     const active=markers.find(m=>m.c===s.focus)?.focus;
     if(!active)return;
@@ -873,15 +1143,17 @@ export function createFieldWorld(engine,chars){
     if(!scene||!s)return;
     R.getSize?.(size);
     const W=R.domElement?.clientWidth||size.x||1280,H=R.domElement?.clientHeight||size.y||720;
-    const rows=s.tiles||map.tiles,stamp=rows.join('');
+    const rows=s.tiles||map.tiles,stamp=rows.join('')+(s.rescue?'*':'');
     if(layout!==stamp){layout=stamp;level=s.level||map.level||[];repairs=s.repairs||{};board(rows);}
     const step=Math.max(0,Math.min(.09,dt)),e=1-Math.exp(-18*step);
     elapsed+=step;
+    showOpenings();
     if(drone)fly(s,step);
+    if(reunion)drawStage(s,step);
     const angle=PI-(s.dir||0)*PI/2;
     const F=markers.find(m=>m.c==='F');
     if(!arrived){
-      px=s.x;pz=s.z;py=at(px,pz);yaw=angle;water=s.water||0;arrived=true;
+      px=s.x;pz=s.z;py=walkAt(px,pz);yaw=angle;water=s.water||0;arrived=true;
       previous={x:px,z:pz,prevX:px,prevZ:pz,ax:F?.x??px,az:F?.z??pz,active:false};
     }
     if(s.x!==previous.x||s.z!==previous.z){
@@ -890,7 +1162,7 @@ export function createFieldWorld(engine,chars){
     const dist=Math.hypot(px-s.x,pz-s.z);
     if(dist>2.8){px=s.x;pz=s.z;}
     else{px=lerp(px,s.x,e);pz=lerp(pz,s.z,e);}
-    py=lerp(py,at(s.x,s.z),e);
+    py=lerp(py,walkAt(s.x,s.z),e);
     yaw+=Math.atan2(Math.sin(angle-yaw),Math.cos(angle-yaw))*e;
     pace+=Math.min(1,dist)*e;weight=lerp(weight,Math.min(1,dist*6),e);
     water=lerp(water,s.water||0,e);
@@ -900,13 +1172,19 @@ export function createFieldWorld(engine,chars){
     arrow.position.set(px+.54*Math.sin(yaw),ground+.055,pz+.54*Math.cos(yaw));
     arrow.rotation.set(PI/2,yaw,0,'YXZ');
     ring.visible=arrow.visible=s.mode!=='first';
-    pose(hero,px,py,pz,yaw,s.mode!=='first',weight);
+    const here=s.tiles[s.z][s.x],atWork='FCABP'.includes(here)&&!s.visited.includes(here);
+    const lean=atWork?clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1):0;
+    pose(hero,px-.28*lean,py,pz-.18*lean,yaw+Math.sin(PI/2-yaw)*lean,s.mode!=='first',weight);
     if(F){
       const x=s.ally?previous.prevX:F.x,z=s.ally?previous.prevZ:F.z;
-      const walking=Math.hypot(x-previous.ax,z-previous.az);
-      previous.ax=lerp(previous.ax,x,e);previous.az=lerp(previous.az,z,e);
+      const a=PI-(s.entry??s.dir)*PI/2,face=here==='F'&&!s.ally&&s.mode==='first';
+      const tx=x+(s.ally?0:face?.27*Math.sin(a)-.193*Math.cos(a):.25);
+      const tz=z+(s.ally?0:face?.27*Math.cos(a)+.193*Math.sin(a):-.135);
+      const walking=Math.hypot(tx-previous.ax,tz-previous.az);
+      previous.ax=lerp(previous.ax,tx,e);previous.az=lerp(previous.az,tz,e);
       const d=Math.hypot(px-previous.ax,pz-previous.az);
-      pose(ally,previous.ax,at(x,z),previous.az,Math.atan2(px-previous.ax,pz-previous.az),d>.55,Math.min(1,walking*5));
+      const facing=face?a-PI:Math.atan2(px-.28*lean-previous.ax,pz+.06*lean-previous.az);
+      pose(ally,previous.ax,walkAt(x,z),previous.az,facing,!s.ally||d>.42,Math.min(1,walking*5));
     }
     const pos=flakes.geometry.attributes.position;
     const fall=weather==='rain'?1.26:weather==='spray'?.4:.115;

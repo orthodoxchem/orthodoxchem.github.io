@@ -95,7 +95,7 @@ export function createStory(env) {
       if(!g)return; // 장면 전환 중에는 방금 끝낸 행동의 힌트를 다시 띄우지 않는다.
       const here=nearGoal(g),beat=g.rhythm;
       // 힌트는 물어본 순간의 동작에만 유효하다. 박자와 자세는 같은 목표 안에서도 바뀐다.
-      S.hintFor={g,here,tips:S.tips,low:lowered(g),count:beat?.count,rest:beat?.rest};
+      S.hintFor={g,here,tips:S.tips,low:lowered(g),count:beat?.count,rest:beat?.rest,atHint:g.atHint};
       let local=here&&g.atHint;
       if(beat){
         if(!here){
@@ -109,7 +109,7 @@ export function createStory(env) {
       }else if(g.act==='pal'){
         if(!here)local='5호차 유리문 앞으로 돌아가. 문 오른쪽에 물이 새는 관이 있어.';
         else if(n>0&&api?.touch)tip='지원 버튼을 눌러 리안에게 물을 얼려 달라고 해.';
-      }else if(!here&&S.id==='door'&&S.freeze&&g.act==='interact'){
+      }else if(!here&&S.id==='door'&&S.freeze&&g.act==='interact'&&!hud.tug){
         local='리안이 물을 얼린 자리로 돌아가. 거기서 5호차 유리문에 손이 닿아.';
       }else if(g.low){
         if(!here)local='짐에 조금 더 가까이 붙어. 멀어지면 다시 떨어져.';
@@ -295,7 +295,7 @@ export function createStory(env) {
           value=target; onMove(value,attempts); break;
         }
         attempts++; S.dial.attempts=attempts;
-        U('toast',care?'위치 조절':kind==='hatch'?'손 위치 바꾸기':kind==='tow'?'민서가 손을 뺐다':'다시 측정',fail(value),3.5);
+        U('toast',care?'위치 조절':kind==='hatch'?'손 위치 바꾸기':kind==='tow'?'차민서':'다시 측정',fail(value),3.5);
         if(attempts>=2) hint();
       }
       yield;
@@ -382,13 +382,13 @@ export function createStory(env) {
     };
     U('toast',other.name,response[other.name]||'여기 있어, 겨울아.',1.8);
   }
-  function nearGoal(g){
+  function nearGoal(g,from=me){
     if(!g)return false;
-    const d=dist(me,g);
+    const d=dist(from,g);
     if(d>g.r)return false;
     if(d<.39||g.act==='dial')return true;
     const k=1-.38/d;
-    return sim.los(me.x,me.y,me.x+(g.x-me.x)*k,me.y+(g.y-me.y)*k);
+    return sim.los(from.x,from.y,from.x+(g.x-from.x)*k,from.y+(g.y-from.y)*k);
   }
   function update(dt,ctx) {
     if(!live) return;
@@ -428,7 +428,7 @@ export function createStory(env) {
     } else { hud.hot=null; art.hideRoute(); }
     const asked=S.hintFor;
     if(asked&&(!g||asked.g!==g||asked.tips!==S.tips||asked.here!==hud.hot?.near||asked.low!==lowered(g)
-      ||asked.count!==g.rhythm?.count||asked.rest!==g.rhythm?.rest))clearHint();
+      ||asked.count!==g.rhythm?.count||asked.rest!==g.rhythm?.rest||asked.atHint!==g.atHint))clearHint();
     if(!short)greeting(dt);
     art.update(dt);
     S.pipe?.update(dt,S.freeze||0);
@@ -447,7 +447,7 @@ export function createStory(env) {
     if(!nearGoal(g)){if(!g.away?.())U('toast',g.label,'바닥의 표시를 따라 조금 더 가까이 와.',1.5);return;}
     if(g.pass||S.used)return;
     if(g.low&&me.stance!=='sit'&&me.stance!=='crawl'){
-      U('toast','아래 틈을 봐야 해','C로 앉거나 Z로 엎드린 뒤 E를 눌러.',2.6);return;
+      U('toast','아래 틈을 봐야 해',short&&api?.touch?'앉기를 누른 뒤 사용을 눌러.':'C로 앉거나 Z로 엎드린 뒤 E를 눌러.',2.6);return;
     }
     if(g.act==='float'&&!sim.floating(me)){
       // 터치의 행동 버튼도 같은 부양을 실행한다. 스페이스와 동일한 재사용 시간.
@@ -475,6 +475,8 @@ export function createStory(env) {
       if(S.lock||hud.talk) return;
       if(S.dial){S.toggle=true; return;}
       if(S.goal?.act==='pal') interact();
+      // 1부에서는 R과 힌트가 별도 버튼이다. 리안에게 말을 걸어도 힌트를 소모하지 않는다.
+      else if(short&&S.goal) U('toast','리안에게 부탁하기',api?.touch?'목표에 지원이 뜰 때 눌러.':'목표에 R이 뜰 때 눌러.',1.6);
       else if(S.goal) hint();
     },
     onEvent(e){if(e.k==='use'&&e.e===me) S.usedItem=e.id;},

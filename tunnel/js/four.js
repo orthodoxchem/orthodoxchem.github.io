@@ -183,8 +183,8 @@ export function fourScript(t){
     S.blur=false;pal.pose=null;
     yield* animate(.86,v=>{S.eye=-.79*(1-v);S.power=.152+.33*v;});
     flood(.015,.015,0,'');snd('drip');
-    yield* lines([1,'다들 선생님 따라 앞쪽으로 나갔어. 너 깨우고 따라가려고 했는데… 길이 무너졌어.','fear'],
-      [0,'민서가 매점 간다고 카페칸으로 갔어. 저 옆문으로 나가면 돼. 같이 가자!']);
+    yield* lines([1,'선생님이 애들 내보내고 우리 데리러 오셨어. 근데 바로 눈앞에서 통로가… 무너졌어.','fear'],
+      [0,'잠깐. 민서는? 나한테 매점 가자고 했는데… 저기 옆문 열려 있어. 카페칸부터 보자!']);
   }
 
   function* findMin(){
@@ -303,8 +303,20 @@ export function fourScript(t){
       U('toast','홍리안',F.strap?'이번엔 끈부터 건네자!':'문은 내가 잡을게. 바퀴를 들어!',2.8);
     }else{
       snd('creak');
+      const route=['매점에서 5호차 쪽을 봐. 통로 끝에 유리문이 있어.','물빛 고리를 따라 5호차 유리문 앞으로 가.'];
+      const approach='유리문 한가운데로 조금만 다가가. 문 오른쪽에서 물이 새고 있어.';
+      let byDoor=false;
       yield* reach([62.55,15.53,1.1],'5호차 문으로 가기',
-        ['카페칸 끝으로 가.','닫힌 유리문을 살펴봐.'],{r:.84,face:[64.52,15.51],place:'5호차 입구',reason:'사다리로 가는 유일한 길이다',arrival:'문을 막고 있는 것 살피기',atHint:'닫힌 문 오른쪽에서 물소리가 나.'});
+        route,{...close,face:[64.52,15.51],reason:'사다리로 가는 유일한 길이다',
+          arrival:'유리문 오른쪽 살피기',atHint:'문 오른쪽에 물이 튀어. 어디서 새는지 살펴봐.',
+          tick(g){
+            const nearby=Math.hypot(g.x-me.x,g.y-me.y)<3;
+            if(nearby!==byDoor){byDoor=nearby;hints(...(nearby?[approach]:route));}
+          },
+          away(){
+            if(!byDoor)return false;
+            U('toast','5호차 유리문','문 앞 물빛 고리까지 와!',1.3);return true;
+          }});
       S.framed=true;
       put(1,63.41,17.01,null,-.67);pal.mood='fear';pal.grip='frost';
       put(13,63.54,14.63,null,.74);min.mood='sorrow';
@@ -322,7 +334,7 @@ export function fourScript(t){
       yield* say(1,'멎었어. 겨울아, 저기 유리 너머에 도윤이야!');
       yield* frameGate(-.08,-.09);
       U('toast','물줄기가 얼어붙었다','통로가 잠기기까지 6초를 더 벌었다.',2.6);
-      yield* reach([62.55,15.5,1.16],'유리문 두드리기',['도윤이는 물소리 때문에 우리 목소리를 못 들어.'],{...close,reason:'민서 앞에서 닫힌 바로 그 문이다',face:[65.8,15.49]});
+      yield* reach([62.55,15.5,1.16],'유리문 두드리기',['도윤이가 이쪽을 안 봐. 유리문을 두드려 보자.'],{...close,reason:'유리 너머 도윤이에게 신호를 보내자',face:[65.8,15.49]});
       yield* knock('내 앞 유리문');snd('clunk');api.shake?.(.21);
       yield* animate(.52,v=>moveCart(v));
       yield* say(22,'열지 마! 바닥이 기울어서 카트가 너희 쪽으로 밀려!','fear');
@@ -332,7 +344,7 @@ export function fourScript(t){
       yield* frameGate(0,-.11);
       yield* say(22,'잠금은 풀었는데 이게 굴러왔어. 야, 손이 미끄러져!');
       const tie=yield* choose('brace','내리막에서 밀려오는 카트를 어떻게 세울까?',
-        ['민서의 가방끈으로 묶고 틈이 날 때 가방을 끼운다','리안이 문을 잡는 동안 내가 앞바퀴를 띄운다']);
+        ['민서의 가방끈으로 카트를 묶고 내가 가방을 끼운다','리안이 문을 잡는 동안 내가 앞바퀴를 띄운다']);
       F.strap=tie===0;
     }
     S.cartReady=true;
@@ -345,20 +357,23 @@ export function fourScript(t){
       art.gate?.({roll:.68,open:.29,tilt:v,slot:1,lift:0});
     }
     if(F.strap){
-      if(!S.resumeCart)yield* lines([13,'내 가방끈? …쟤가 또 문 닫으면?'],[0,'내가 잡을게. 네가 지나갈 때까지.']);
-      yield* reach(cart,'문틈 벌리기',['손이 들어갈 만큼만 문을 열어 줘.'],
-        {...close,reason:'민서가 도윤에게 끈을 건네야 한다',face:[64.6,15.5]});
+      if(!S.resumeCart)yield* lines([13,'내 가방끈 주라고? …쟤가 또 문 닫으면?'],[0,'문은 내가 잡을게. 네가 다 지나갈 때까지.']);
+      yield* reach(cart,'끈이 들어갈 만큼 문 열기',['민서가 끈을 건넬 수 있게 문을 조금만 열어 줘.'],
+        {...close,reason:'민서가 도윤에게 가방끈을 건넨다',face:[64.6,15.5]});
       snd('creak');sim.gesture(me,'reach');sim.gesture(min,'reach');
       yield* animate(.66,v=>{moveCart(1,.17*v);art.gate?.({slot:v,tag:v});});
-      if(!S.resumeCart)yield* say(13,'도윤아! 손잡이랑 기둥을 같이 묶어. 네가 당기면 겨울이가 바퀴 밑에 가방 넣을 거야.');
+      if(!S.resumeCart)yield* say(13,'도윤아, 이걸로 카트 손잡이를 기둥에 묶어!');
       yield* animate(.48,v=>art.gate?.({tag:1-v,strap:true}));
       yield* frameGate(0,-.23);
       yield* animate(.31,v=>moveCart(1,.17+.12*v));
+      yield* say(22,'겨울아, 내가 당길게. 바퀴 들리면 그 밑에 가방 밀어 넣어!');
       const tug=hud.tug={left:3,ready:false,miss:false};
       let clock=0;
       const period=3.4;
       function pull(g,dt){
-        if(Math.hypot(me.x-cart[0],me.y-cart[1])>1.24)return;
+        if(Math.hypot(me.x-cart[0],me.y-cart[1])>g.r){
+          art.read(null);return;
+        }
         clock+=dt;
         if(tug.left>0&&clock>=period){
           clock-=period;tug.left--;tug.miss=false;
@@ -371,12 +386,15 @@ export function fourScript(t){
           if(!tug.left)U('toast','홍리안','내가 받쳤어. 이제 넣어!',2);
         }
         tug.ready=open;
+        g.atHint=open?'지금이야! 바퀴 밑에 가방을 밀어 넣어!':
+          !tug.left||(tug.miss&&tug.left===1)?'내가 받칠게. 바퀴가 들릴 때까지 기다려!':
+          tug.miss?'걸렸어. 도윤이가 다시 당길 때까지 기다려.':'도윤이가 당기고 있어. 바퀴가 들릴 때까지 기다려.';
         doyun.gripLift=rise;moveCart(1-.81*rise,.29);art.gate?.({slot:1,lift:rise});
         art.read('brake',{value:rise,open,title:'배식 카트 앞바퀴',tag:open?'지금 밀어!':tug.miss?'다음 기회에':'바퀴가 뜰 때까지',
           hint:open?'지금 가방을 밀어 넣어!':tug.miss?'바퀴에 막혔다. 다시 당길 때를 기다려.':'바퀴가 들리면 가방을 밀어 넣어.'});
       }
       yield* reach(cart,'바퀴가 뜰 때 가방 밀어 넣기',
-        ['도윤이가 카트를 당기면 틈이 생겨.','그림에 ‘지금’이 뜰 때 밀어 넣어.'],
+        ['카트 앞 유리문으로 돌아가. 바퀴가 보여야 가방을 끼울 수 있어.'],
         {...close,r:1.24,reason:'끈이 버티는 동안 바퀴에 가방을 끼우자',face:[64.66,15.5],tick:pull,accept(){
           if(tug.ready)return true;
           if(tug.left&&!tug.miss){tug.miss=true;snd('clunk');}
@@ -491,8 +509,11 @@ export function fourScript(t){
     yield* focus(doyun.x,doyun.y,-.4);
     yield* lines([22,'손이 안 펴져. 내가 놓으면 또…','sorrow'],
       [13,F.strap?'봐. 내 가방끈, 아직 묶여 있어. 이제 손 놔도 돼.':'봐. 바퀴 밑에 내 가방 있잖아. 안 굴러가.']);
+    // 민서의 목소리는 옆에서 들린다. 도윤의 손을 보던 시선이 민서에게 되돌아가지 않도록 한다.
+    S.framed=true;
     yield* focus(doyun.x,doyun.y,-.4);
-    yield* say(13,'겨울아, 아까 우리 신호 있잖아. 도윤이 손등에 해 줘. 곁에 있는 거 알게.');
+    yield* say(13,'겨울아, 우리 신호로 도윤이 손등 좀 두드려 줘. 우리 여기 있다고.');
+    S.framed=false;
     yield* answer(22,'도윤의 손등 두드리기','도윤의 손등','겁에 질려 손을 못 놓는다',1.9);
     markSafe('retreat');
   }

@@ -161,6 +161,10 @@ addEventListener('keydown', e => {
   if (state !== 'play' || paused) return; if (/^(Arrow|Space|Tab)/.test(k)) e.preventDefault(); if(mode==='story' && tale.S.dial && (k==='ArrowLeft'||k==='ArrowRight')){
     keys[k]=0;if(!e.repeat)tale.S.nudge+=(k==='ArrowLeft'?-1:1)*(tale.S.dial.fine?.0025:.01);return;
   }
+  // 두 렌더 프레임 사이에 눌렀다 놓아도 첫 동작이 사라지지 않는다. 길게 누르면 기존 연속 조작이 이어진다.
+  if(mode==='story'&&tale.S.four&&tale.S.dial&&!keys[k]&&!e.repeat&&(k==='KeyA'||k==='KeyD')){
+    tale.S.nudge+=(k==='KeyA'?-1:1)*(tale.S.dial.fine?.01:.04);
+  }
   keys[k] = 1; if (e.repeat) return;
   if (story.choice) { if (/^(Digit|Numpad)[1-4]$/.test(k)) { const i = +k[k.length - 1] - 1; if (i < story.choice.n) story.choice.pick(i); } return; }
   if(moves.key(k))return;

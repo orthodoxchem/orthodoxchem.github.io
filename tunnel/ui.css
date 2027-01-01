@@ -122,6 +122,19 @@
 .t30 .st-cd { position: absolute; inset: 0; border-radius: 14px; background: conic-gradient(rgba(0, 0, 0, .66) calc(var(--cd, 0) * 360deg), transparent 0); }
 .t30 .prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); display: flex; gap: 9px; align-items: center; padding: 9px 17px 9px 10px !important; border-radius: 24px; background: var(--cream) !important; color: var(--ink) !important; font-weight: 800 !important; font-size: 16px !important; box-shadow: 0 6px 22px rgba(0, 0, 0, .45); pointer-events: auto; animation: rise .22s ease-out; }
 .t30 .prompt .key { background: var(--red); color: #fff; }
+/* 거즈는 민서 얼굴 바깥에 둔다. 조작 버튼은 그림 바로 아래를 따른다. */
+@media(min-width:760px){
+ #ui .care-instrument{top:clamp(138px,32%,300px)!important;left:21%!important;width:min(36vw,430px,60vh)!important}
+ #ui:has(.care-instrument:not([hidden])) .prompt{left:21%;top:calc(clamp(138px,32%,300px) + min(16vw,191px,26.67vh) + 12px)}
+}
+@media(max-width:759px) and (min-height:580px){
+ #ui .care-instrument{top:auto!important;bottom:calc(14% + 48px);width:min(84vw,390px,46vh)!important}
+ #ui:has(.care-instrument:not([hidden])) .prompt{top:auto;bottom:14%}
+}
+@media(max-height:579px) and (max-width:759px){
+ #ui .care-instrument{top:38%!important;left:23%!important;width:min(43vw,60vh)!important}
+ #ui:has(.care-instrument:not([hidden])) .prompt{left:23%;top:calc(39% + min(19.1vw,26.67vh))}
+}
 @keyframes rise { from { opacity: 0; translate: 0 10px; } }
 @keyframes pop { 0% { transform: scale(.85); } 60% { transform: scale(1.06); } 100% { transform: none; } }
 

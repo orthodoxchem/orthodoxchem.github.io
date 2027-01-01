@@ -1,5 +1,6 @@
 import {cases,allyLines} from './relayCases.js';
-import {createLab} from './fieldLab.js';
+import {createLab,labPreset} from './fieldLab.js';
+import {encounter,beginWork,cooperate} from './rescue.js';
 import {makeMap,startField,move,take,side,goal,items} from './fieldRoute.js';
 
 // 그날 첫 보급품의 안주머니. 본편의 길찾기에 필요한 사실은 가방 없이도 얻는다.
@@ -62,12 +63,30 @@ export function expedition(store){
     const attempt=s.attempt+1;
     if(s.visited.includes('P'))a.pack=Math.max(0,a.pack-1);
     if(s.visited.includes('A'))a.log.pop();
-    a.fails++;a.work={};closeLab();s=startField(map,chapter.options[a.pick].effect,a.carry,attempt);save();
+    a.fails++;a.work={};a.checkpoint=null;a.team=null;closeLab();s=startField(map,chapter.options[a.pick].effect,a.carry,attempt);save();
+  }
+  // 처치나 장치를 해결한 순간의 수위, 능력, 발자국, 물자와 단서를 한 묶음으로 복원한다.
+  // 입구부터 새로 걷는 선택도 남긴다. 여분의 걸음은 현장당 세 번까지만 늘어난다.
+  function recover(){
+    const cp=a?.checkpoint;
+    if(!s?.lost||!cp||cp.site!==a.site)return false;
+    const old=restore(map,{field:structuredClone(cp.field)});
+    if(!old||old.lost||old.done)return false;
+    closeLab();a.fails++;a.work={};
+    old.attempt=s.attempt+1;
+    old.limit+=18*(Math.min(3,old.attempt)-Math.min(3,cp.field.attempt));
+    old.mode=s.mode;old.detour=false;old.shortcut=null;
+    s=old;a.pack=cp.pack;a.log.length=cp.clues;
+    save();return true;
   }
   function collect(k){
     if(!take(map,s,k))return false;
     if(k==='P')a.pack++;
     if(k==='A')a.log.push(brief.clue);
+    if(k!=='P'){
+      const {level,...field}=s;
+      a.checkpoint={site:a.site,key:k,pack:a.pack,clues:a.log.length,field:structuredClone(field)};
+    }
     save();return true;
   }
   function job(k=s.focus){
@@ -75,12 +94,40 @@ export function expedition(store){
     if(k==='B')return brief.extra||side[map.aux];
     if(k==='F'){
       const [job,why,done,obstacle]=map.pair;
-      return [job,why,allyLines[a.day-1][a.site]+'\n'+done,obstacle];
+      const team=encounter(a.day,a.site);
+      const clue=s.trail?'발자국이 끊긴 곳에 샛문이 있었다. 지도에 표시했다. 14걸음 더 갈 수 있다.':done;
+      if(team){
+        const title=['리안에게 상자 건네기','도윤과 내선 잡음 줄이기','도윤과 운반교 발판 걸기','도윤과 수거대 진동 잡기','리안 쪽 물살 줄이기','민서와 물 위 표식 따라가기','도윤과 승선 발판 잇기','민서와 발자국 찾기','리안과 물길 나누기','민서와 밑창 무늬 따라가기','도윤과 수신대 진동 잡기','리안과 지도 수레 멈추기','민서와 젖은 발자국 비추기','도윤과 짐칸 받침 고정하기'][a.day-1];
+        const line=team.view(team.start()).line;
+        const opened=obstacle?'':clue;
+        return [title,line,[allyLines[a.day-1][a.site],opened].filter(Boolean).join('\n'),obstacle];
+      }
+      return [job,why,allyLines[a.day-1][a.site]+'\n'+clue,obstacle];
     }
     if(k==='C')return ['현장 단서 살피기',brief.why,brief.pre||brief.why];
     if(k==='P')return ['비상 가방 챙기기','지도에서 우회 거리를 확인하자.','구조판 한 개와 능력 한 번을 얻었다.'+(a.site<5?' 다음 현장에서도 능력 한 번이 추가된다.':'')];
     if(a.site===5&&a.day===14)return ['중앙 홀에서 우리 반과 합류하기','선생님과 친구들이 2번 승강장 앞에서 기다리고 있다.',''];
     return ['출구로 이동하기',a.site===5?'네 명이 함께 이 구역을 떠나자.':'다음 목적지는 '+chapter.sites[a.site+1].name+'.',''];
+  }
+  function joint(){
+    if(!s||s.lost||s.focus!=='F'||s.tiles[s.z][s.x]!=='F')return null;
+    return encounter(a.day,a.site);
+  }
+  function openTeam(reset=false){
+    const cfg=joint();if(!cfg)return false;
+    if(reset||!a.team?.state||!Array.isArray(a.team.past))a.team=beginWork(cfg);
+    save();return true;
+  }
+  function assist(i){
+    const cfg=joint();if(!cfg||!a.team)return;
+    if(i==='undo'){a.team.state=a.team.past.pop()||a.team.state;save();return;}
+    const out=cooperate(cfg,a.team,i);
+    if(!out){save();return;}
+    // 보상을 먼저 반영해야 침수 뒤에도 똑같은 상태에서 출발한다.
+    if(out.bonus)s.cell++;
+    s.cooperation={text:out.text,bonus:!!out.bonus,title:cfg.title};
+    a.team=null;collect('F');
+    return out;
   }
   function closeLab(){lab?.dispose();lab=null;kind=station=null;}
   function openLab(reset=false,muted=false){
@@ -88,7 +135,13 @@ export function expedition(store){
     const k=s.tiles[s.z][s.x];
     if(k!==s.focus||!['A','B'].includes(k)||s.lost)return false;
     station=k;kind=k==='A'?brief.puzzle:map.aux;
-    lab=createLab(kind,(map.seed+(k==='B'?3967:0))%10000,a.day);
+    // 기존 저장에서 사람이 먼저 움직인 거울은 그 배열 그대로 이어서 풀게 한다.
+    if(a.day===1&&a.site===1&&k==='B'&&a.drone===undefined)a.drone=!a.work[k]?.length;
+    // 구버전에서 열어 봤다면 빈 입력 배열도 유지한다. 현재 판의 변경값은 재개·초기화 때도 같다.
+    const slot=a.site+k;
+    if(!Array.isArray(a.work[k]))a.layout={slot,...labPreset(a.day,a.site,k)};
+    const preset=a.layout?.slot===slot?a.layout:{};
+    lab=createLab(kind,(map.seed+(k==='B'?3967:0))%10000,a.day,{...preset,drone:a.day===1&&a.site===1&&k==='B'&&a.drone===true});
     lab.setMuted(true);
     if(reset||!Array.isArray(a.work[k]))a.work[k]=[];
     for(const i of a.work[k])lab.act(i);
@@ -117,13 +170,15 @@ export function expedition(store){
       if(!best||run.pack>best.pack||run.pack===best.pack&&run.spent<best.spent)record.best[day]=run;
       a=null;s=null;save();return {day,run,fresh};
     }
-    a.site++;a.work={};a.field=null;load();return {site:a.site};
+    a.site++;a.work={};a.field=null;a.checkpoint=null;a.team=null;load();return {site:a.site};
   }
   function time(dt){if(a){a.seconds+=dt;record.elapsed+=dt;}}
   return {get record(){return record;},get active(){return a;},get map(){return map;},get chapter(){return chapter;},
     get site(){return brief;},get s(){return s;},get lab(){return lab;},get station(){return station;},
-    get instrument(){return items[kind];},begin,save,load,walk,retry,job,openLab,closeLab,act,next,time,
+    get joint(){return joint();},openTeam,assist,
+    get instrument(){return items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
+      if(k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];
       return '';
     }};

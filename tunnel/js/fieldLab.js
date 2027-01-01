@@ -52,12 +52,23 @@ const btn=(i,label,cls='',aria='')=>`<button type="button" data-lab="${i}" class
 const arrow=(x,y,dir,c)=>`<path transform="translate(${x} ${y}) rotate(${dir*90})" d="M-5 -5L4 0L-5 5Z" fill="${c}"/>`;
 const dx=[1,0,-1,0],dy=[0,1,0,-1];
 
-export function createLab(kind,seed=0,day=1){
+// qa/play37-b-variants.mjs에서 각 장비의 입력 조합을 비교해 겹치는 판만 교체했다.
+// 게임에서는 해법을 만들며 재추첨하지 않는다. 격자·수조·목표가 모두 같은 시드에서 나온다.
+const offsetBySite={
+  '2-1B':1,'2-5A':1,'2-6A':1,'3-3A':1,'4-4B':1,'6-3B':1,
+  '9-5B':3,'9-6B':3,'10-2B':2,'10-4A':3,'11-2B':11,'11-4B':1,'12-3B':1
+};
+export function labPreset(day,site,station){
+  const key=day+'-'+(site+1)+station;
+  // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
+  return {offset:offsetBySite[key]??0,aligned:key==='11-2B'};
+}
+export function createLab(kind,seed=0,day=1,options={}){
   const factory={power,mirror,balance,echo,pipe,tide,radio,rove}[kind];
   if(typeof factory!=='function')throw new RangeError('알 수 없는 현장 장비');
   const level=day<4?0:day<8?1:day<12?2:3;
-  const rng=random(seed,day,kind);
-  const lab=factory(rng,level);
+  const rng=random(seed+(options.offset??0),day,kind);
+  const lab=factory(rng,level,options);
   let closed=false;
   return {
     title:lab.title,get goal(){return lab.goal;},get hint(){return lab.hint;},
@@ -120,7 +131,7 @@ function power(rng,l){
 }
 
 // 수평선과 수직선을 번갈아 지나는 광로. 반사 규칙은 \ 이면 (x,y) → (y,x), / 이면 (-y,-x).
-function mirror(rng,l){
+function mirror(rng,l,{drone=false,aligned=false}={}){
   const turns=[2,3,3,4][l],cols=turns*2+1,rows=l<2?5:6;
   const pathRows=shuffled(range(rows),rng).slice(0,turns+1);
   const reverse=!!rng(2),cx=x=>reverse?cols-1-x:x;
@@ -139,8 +150,14 @@ function mirror(rng,l){
       {x:cx(x),y:h,correct:Number(down===(cx(next)>cx(x)))});
   }
   const mirrors=shuffled(pieces,rng),ids=range(mirrors.length);
-  const path=shuffled(ids,rng).slice(0,3+l);
+  const path=shuffled(ids,rng).slice(0,3+l-(aligned?1:0));
   mirrors.forEach((m,i)=>m.tilt=m.correct^(path.includes(i)?1:0));
+  // 거울 번호는 섞여 있다. 빛이 닿는 순서로 첫 오차만 드론이 고치고 번호는 보존한다.
+  const fixed=drone?mirrors.indexOf(pieces.find(m=>m.tilt!==m.correct)):-1;
+  if(fixed>=0){
+    mirrors[fixed].tilt=mirrors[fixed].correct;
+    path.splice(path.indexOf(fixed),1);
+  }
   const start=pathRows[0],finish=pathRows[turns],dir=reverse?2:0;
   // 불필요한 지점은 암벽이 아닌 어두운 여유 공간으로 남겨 빗나간 빛도 끝까지 볼 수 있다.
   const rocks=new Set(range(cols*rows).filter(i=>!active.has(i)&&rng(4)===0));
@@ -162,8 +179,10 @@ function mirror(rng,l){
     title:'반사경을 돌려 수광판 비추기',
     goal:'주황빛을 90도로 꺾어 반대편의 마름모 수광판까지 보내자.',
     hint:'주황빛이 마지막으로 닿은 반사경부터 봐. '+(reverse?'처음 빛은 왼쪽으로 가니 ／에서 아래로, ＼에서 위로 꺾여.':'처음 빛은 오른쪽으로 가니 ／에서 위로, ＼에서 아래로 꺾여.'),
-    size:mirrors.length,path,feedback:'버튼을 한 번 누를 때마다 그 반사경이 90도 돌아가.',
+    size:mirrors.length,path,feedback:fixed<0?'버튼을 한 번 누를 때마다 그 반사경이 90도 돌아가.':
+      '드론이 '+ABC[fixed]+' 거울을 돌려 빛을 꺾었어. 빛이 마지막으로 꺾인 곳을 봐.',
     act(i){
+      if(i===fixed)return false;
       mirrors[i].tilt^=1;const tr=trace();
       this.done=tr.ok;
       this.feedback=tr.ok?'수광판이 켜졌다. 빛이 반대편까지 닿았다.':tr.loop?'빛이 같은 길을 돌고 있어.':tr.rock?'바위에 가로막혔다.':(tr.hit>=0?ABC[tr.hit]+'에서 꺾인 ':'')+'빛이 수광판을 빗나갔다.';
@@ -182,10 +201,19 @@ function mirror(rng,l){
       s+=dot(sx,Y(start),11,AMBER)+arrow(sx,Y(start),dir,INK)+`<rect transform="translate(${ex} ${Y(finish)}) rotate(45)" width="17" height="17" x="-8.5" y="-8.5" fill="${tr.ok?MINT:INK}" stroke="${MINT}" stroke-width="3"/>`;
       mirrors.forEach(({x,y,tilt},i)=>{
         const a=X(x),b=Y(y),v=tilt?10:-10;
-        s+=dot(a,b,14,'#142b3e',i===tr.hit?AMBER:EDGE)+line(a-10,b-v,a+10,b+v,PALE,4)+txt(a+17,b+5,ABC[i],PALE,15,'start');
+        const locked=i===fixed;
+        s+=(locked?box(a-14,b-14,28,28,'#153c3e',MINT,4):dot(a,b,14,'#142b3e',i===tr.hit?AMBER:EDGE))+
+          line(a-10,b-v,a+10,b+v,locked?MINT:PALE,4);
+        const caption=txt(a+17,b+5,ABC[i]+(locked?' 고정':''),locked?MINT:PALE,locked?14:15,'start');
+        // 빛이 글자를 가로지를 때도 거울을 구별할 수 있게 한다.
+        s+='<g aria-hidden="true" stroke="#091824" stroke-width="4" stroke-linejoin="round">'+caption+'</g>'+caption;
       });
       return svg(Y(rows-1)+25,s,'빛이 '+(reverse?'오른쪽':'왼쪽')+'에서 들어와 '+(tr.ok?'수광판에 닿았다.':ABC[tr.hit]+'에서 마지막으로 꺾인다.'))+
-        grid(turns,mirrors.map((m,i)=>btn(i,ABC[i]+'　'+(m.tilt?'＼':'／'),i===tr.hit?'fl-warn':'','반사경 '+ABC[i]+' 돌리기')));
+        grid(turns,mirrors.map((m,i)=>{
+          const label=ABC[i]+'　'+(m.tilt?'＼':'／');
+          if(i===fixed)return `<button type="button" disabled data-lab="${i}" class="fl-on" style="cursor:default" aria-label="반사경 ${ABC[i]} 드론 고정">${label} 드론 고정</button>`;
+          return btn(i,label+(fixed<0?'':' 돌리기'),i===tr.hit?'fl-warn':'','반사경 '+ABC[i]+' 돌리기');
+        }));
     }
   };
 }
@@ -408,7 +436,7 @@ function pipe(rng,l){
   }
   return {
     title:'배관을 돌려 물길 잇기',
-    goal:'들어온 물이 모든 칸과 출구에 닿도록 관을 이어 누수를 막자.',
+    goal:l>=2?'모든 칸에 물을 보내고 오른쪽과 아래쪽 두 출구까지 새지 않게 잇자.':'들어온 물이 모든 칸과 출구에 닿도록 관을 이어 누수를 막자.',
     hint:'입구는 왼쪽, 출구는 바깥쪽으로 향한 화살표야. 물방울이 새는 틈부터 맞춰. 끝이 둥근 관은 막힌 감지기라 연결 한 곳이면 돼.',
     size:n,path,feedback:'관을 누르면 시계 방향으로 90도 돌아가. 물이 닿은 관은 밝게 보여.',
     act(i){

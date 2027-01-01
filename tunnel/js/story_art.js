@@ -438,6 +438,7 @@ export function createFieldArt(engine,sim,view) {
     read(kind,data={}){
       graphic=kind?{kind,...data}:null;card.hidden=!graphic;
       if(graphic){
+        card.className=kind==='care'&&!graphic.wind?'care-instrument':'';
         card.style.top=graphic.overhead?'5%':'26%';
         paint(ctx,graphic);
       }
