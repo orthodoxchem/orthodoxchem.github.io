@@ -8,8 +8,10 @@ import {floorGlass} from './floorGlass.js';
 import {floorHeadset} from './floorHeadset.js';
 import {floorCorner} from './floorCorner.js';
 import {floorCrossing} from './floorCrossing.js';
+import {floorBeacon} from './floorBeacon.js';
+import {floorPond} from './floorPond.js';
 
-const actions=[floorCart,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorTeam,floorCrossing];
+const actions=[floorBeacon,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorTeam,floorCrossing];
 export const floorFor=map=>actions.find(a=>a.key===map.day+'-'+(map.site+1));
 
 export function refreshFloor(map,s,active,prior){

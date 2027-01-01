@@ -121,16 +121,25 @@ export async function buildRooms(engine, sim, env) {
     const cg = new THREE.CylinderGeometry(1.0, 1.9, m(8), 28, 8, true), cm = new THREE.ShaderMaterial({ uniforms: { uTime: engine.uniforms.uTime }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying float vH; varying vec3 vN, vV;\nvoid main(){ vH = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }', fragmentShader: 'uniform float uTime; varying float vH; varying vec3 vN, vV;\nvoid main(){ float e = abs(dot(normalize(vN), normalize(vV))); float a = pow(e, 1.7) * (.25 + .75 * vH) * (.9 + .1 * sin(uTime * .7 + vH * 9.)) * .11 * smoothstep(.5, 3., length(vV)) * exp(-.0009 * dot(vV, vV)); gl_FragColor = vec4(vec3(.62, .78, 1.) * a, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
     const cone = new THREE.Mesh(cg, cm); cone.position.set(v.x, m(4), v.z); cone.userData.noBake = true; cone.renderOrder = 4; meshes.push(cone); }
 
-  let on = true, lv = 1, open = false, hv = 0, spin = 0;
+  let on = true, lv = 1, open = 0, hv = 0, spin = 0, byHand=false;
   return {
     meshes, lamps, heightAt: (x, z) => {
       if(z>=2&&z<8)return 0;
       if(x>73.8&&x<76.25&&z>20&&z<22&&pads.some(([u,v])=>Math.abs(x-u)<=.54&&Math.abs(z-v)<=.428))return padHeight;
       return null;
     },
-    setBreaker(v) { on = !!v; }, setHatch(v) { open = !!v; }, reset() { on = true; open = false; },
+    setBreaker(v) { on = !!v; }, setHatch(v) {
+      if(typeof v==='number'){byHand=true;open=hv=Math.min(1,Math.max(0,v));}
+      else {open=v?1:0;if(!v)byHand=false;}
+    }, reset() { on = true; open = hv = 0;byHand=false; },
     update(dt, ctx) {
-      const t = on ? 1 : 0; lv += (t - lv) * Math.min(1, dt * 12); if (lever) lever.rotation.x = (1 - lv) * 2.5 + .12; hv += ((open ? 1 : 0) - hv) * Math.min(1, dt * 3); if (hatch) hatch.rotation.z = hv * 1.6;
+      const t = on ? 1 : 0; lv += (t - lv) * Math.min(1, dt * 12); if (lever) lever.rotation.x = (1 - lv) * 2.5 + .12; hv += (open - hv) * Math.min(1, dt * 3);
+      if(hatch){
+        // 카메라가 +Z를 바라보므로 화면 왼쪽 경첩은 +X에 있다. 구판의 스위치는 원래 방향을 쓴다.
+        const side=byHand?1.15:-1.15;
+        hatch.position.x=A.ladder.x+side;hatch.children[0].position.x=-side;
+        hatch.rotation.z=hv*(byHand?-1.55:1.6);
+      }
       for (let i = 0; i < leds.length; i++) leds[i].color.copy(ledBase[i]).multiplyScalar(on ? 1 : .05); spin += dt * (on ? 2.6 : .25); if (fanBig) fanBig.rotation.z = spin;
     },
   };

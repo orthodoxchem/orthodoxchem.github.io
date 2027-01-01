@@ -8,7 +8,9 @@ export function createAuto(){
     if(story.lock||!g)return;
     if(g.act==='dial'){
       const dial=story.S.dial, d=dial.target-dial.value;
-      if(Math.abs(d)<dial.tolerance*.87) story.interact();
+      const ready=Math.abs(d)<dial.tolerance*.87;
+      if(dial.physics)dial.held=ready;
+      if(ready){if(!dial.physics)story.interact();}
       else {
         const n=Math.sign(d)*Math.min(1,Math.abs(d)/dt);
         inp.mx=-Math.sin(view.yaw)*n;inp.my=Math.cos(view.yaw)*n;

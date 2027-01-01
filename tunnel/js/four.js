@@ -589,6 +589,71 @@ export function fourScript(t){
     yield* focus(66.84,15.46,-.11);
   }
 
+  function* pushHatch(){
+    const x=me.x,z=me.y,home=view.yaw,checkpoint=S.resumeHatch||S.hatchStart;
+    const braced=!!checkpoint.braced;
+    const d=S.dial={kind:'hatch',physics:true,value:checkpoint.hand??.16,target:.94,tolerance:.08,
+      held:false,partner:braced,open:braced?.5:0,attempts:0};
+    S.nudge=0;S.toggle=false;
+    let speed=0,pulse=0,catchTime=0,pressing=false;
+    const guide=api.touch?'좌우로 끌어 손 이동 · 밀기 꾹 누르기':'A·D로 손 이동 · E 꾹 누르기';
+    yield* visit([x,z,1],'도윤과 덮개 밀기',{act:'dial',r:2,place:'사다리 맨 위',reason:'경첩은 왼쪽에 있다',
+      // 짧은 한 번은 틈을 확인하는 동작이다. 길게 누르는 동안에도 반대손으로 위치를 옮길 수 있다.
+      accept(){pulse=.12;return false;},
+      tick(g,dt){
+        const dir=-Math.sin(home)*me.c.mx+Math.cos(home)*me.c.my;
+        if(S.toggle){d.fine=!d.fine;S.toggle=false;}
+        d.value=Math.max(0,Math.min(1,d.value+S.nudge+(d.fine?.22:.68)*(dir*dt+(view.yaw-home)*1.4)));
+        S.nudge=0;view.yaw=home;
+        const press=d.held||pulse>0;
+        pulse=Math.max(0,pulse-dt);
+        if(press&&!pressing){d.attempts++;snd('creak');}
+        pressing=press;
+        if(press)palm(.24);
+        // 손은 덮개를 수직으로 밀어 준다. 자중의 회전 효과는 열릴수록 줄어든다.
+        // 경첩 가까이에서는 유격만 보이고, 손을 떼면 도윤이 받친 곳까지 내려온다.
+        const limit=d.partner?.5:0,angle=1.55*d.open;
+        const torque=press?d.value+(d.partner?.26:0):0;
+        const load=.54*Math.cos(angle)+.035;
+        const slack=press&&!d.partner ? .025+.11*d.value : limit;
+        if(catchTime>0)catchTime-=dt;
+        else{
+          speed=(speed+dt*9*(torque-load))/(1+dt*4);
+          d.open=Math.min(1,d.open+dt*speed);
+          if(d.open<=slack){
+            d.open=Math.max(limit,d.open);
+            d.open+=(slack-d.open)*Math.min(1,dt*13);
+            speed=0;
+          }
+          if(!d.partner&&d.open>=.5){
+            d.open=.5;speed=0;catchTime=.52;d.partner=true;
+            checkpoint.braced=true;checkpoint.hand=d.value;
+            sim.gesture(doyun,'reach');snd('clunk');api.shake?.(.09);
+          }
+        }
+        // 세로 화면에서도 손을 놓은 위치가 보이도록 몸을 함께 기울인다.
+        const reach=1.55*d.open;
+        const handX=1.15-(.11+2.08*d.value)*Math.cos(reach)-.093*Math.sin(reach);
+        const lean=t.engine.camera?.aspect<.8 ? .81 : .51;
+        shift(me,x+handX*lean,z,home);
+        const weak=d.value+(d.partner?.26:0)<=load;
+        const tag=d.partner?'도윤  “잡았어. 같이 밀자!”':
+          !press?(d.attempts?'손을 떼면 다시 닫힌다':'왼쪽에 경첩이 있다'):
+          weak?'틈이 조금만 벌어진다':'빛이 들어온다!';
+        const hint=d.partner?(press&&!weak?'둘이서 끝까지 밀어 올린다.':'도윤이 받치고 있다. 오른쪽 끝에서 다시 밀자.'):
+          weak?(d.attempts?'같은 힘으로 경첩에서 더 먼 곳을 밀어 보자.':'손을 옮겨 가며 살짝 밀어 보자.'):
+          press?'도윤이 받을 때까지 손을 떼지 말자.':'여기서 꾹 누르면 도윤이 받을 수 있겠다.';
+        if(d.partner)g.reason='도윤이 덮개를 받치고 있다';
+        hud.quest.text=guide;
+        art.read('hatch',{value:d.value,open:d.open,partner:d.partner,press,title:'출구 덮개',tag,hint,overhead:true});
+        view.pitch=1.18+.1*d.open;S.power=.43+.55*d.open;
+        safe(mods().world,'setHatch',d.open);
+        if(d.open>=1){S.used=true;S.lock=true;}
+      }});
+    S.dial=null;S.nudge=0;S.toggle=false;
+    ev('measured',{kind:d.kind,value:d.value,attempts:d.attempts});
+  }
+
   function* climb(){
     // 카메라가 실제 환기구의 이음매를 따라 오른다. 여기서부터 플레이어는 두 손으로 덮개를 민다.
     const {x,z}=S.A.ladder,ox=me.x,oy=me.y,yaw=view.yaw,pitch=view.pitch;
@@ -607,19 +672,17 @@ export function fourScript(t){
     else{
       yield* animate(3.35,ascent);
       snd('clunk');api.shake?.(.15);
-      yield* lines([0,'덮개가 안 열려! 아까처럼 띄워도 조금밖에 안 움직여.'],
-        [22,'경첩 바로 옆을 밀고 있잖아. 반대쪽 끝으로 손 옮겨 봐. 내가 같이 밀게!']);
+      yield* lines([0,'위가 막혔어… 너무 무거워!'],
+        [22,'왼쪽에 경첩 보여? 조금만 열어 줘. 내가 받을게.']);
     }
     S.hatchStart={level:S.flood.level,left:S.flood.remaining,prior:failuresHere()};
-    mission('경첩에서 먼 쪽 밀기',['덮개 열기'],['왼쪽 경첩을 중심으로 덮개가 돌아.','같은 힘이라도 경첩에서 멀리 밀면 더 잘 열려.']);
-    yield* dial('hatch','도윤과 덮개 밀기',.16,.9,.12,
-      v=>art.read('hatch',{value:v,title:'출구 덮개',tag:v>=.78-1e-8?'둘이 함께 밀어!':'덮개가 걸려 있다',hint:'경첩에서 멀어질수록 같은 힘으로 더 잘 열린다.'}),
-      ()=> '힘이 모자라. 손을 오른쪽 끝으로 옮겨 봐.',
-      {place:'사다리 맨 위',reason:'덮개가 너무 무겁다',guide:'A·D로 손 이동 · E로 밀기',accept:v=>v>=.78-1e-8});
+    mission('도윤과 덮개 밀기',['덮개 열기'],['손을 오른쪽으로 옮겨 봐. 경첩에서 멀어질수록 잘 열려.','가장자리를 계속 밀면 도윤이 받아 줄 거야.']);
+    yield* pushHatch();
     step(0);art.read(null);snd('whoosh');safe(mods().world,'setHatch',true);
     // 문이 열리면 아래에서 한 발 물러나 다음 친구에게 자리를 내준다.
-    yield* animate(.86,v=>{S.eye=6.74-.62*v;view.pitch=1.18+.10*v;});
-    yield* lines([22,'열렸다! 내가 잡았어. 민서 먼저 올려 보내.'],[13,'도윤아, 나 올라왔어. 이제 네 차례야. 손 줘.'],
+    const lean=me.x-x;
+    yield* animate(.86,v=>{shift(me,x+lean*(1-v),z-.48,view.yaw);S.eye=6.74-.62*v;view.pitch=1.28;});
+    yield* lines([22,'끝까지 잡고 있을게. 민서 먼저 올려 보내.'],[13,'도윤아, 나 올라왔어. 이제 네 차례야. 손 줘.'],
       '민서가 다치지 않은 오른손을 내밀었다. 도윤이 그 손을 잡고 올라갔다.');
   }
   function* fetchDoyun(){

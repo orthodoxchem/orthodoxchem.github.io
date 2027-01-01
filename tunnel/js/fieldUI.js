@@ -34,7 +34,7 @@ const memories=f=>Object.values(f||{}).map(v=>'<p class="clue">'+txt(v.memory)+'
 const viaGate=g=>block[g.c][0]+' · '+(g.tools.includes('board')?'구조판 1개':g.c==='X'?'겨울의 부양 1회':g.c==='~'?'리안의 결빙 1회':'도윤의 진동 억제 1회');
 const pocket=day=>`<p class="clue"><b>가방 속 이야기　·　${txt(pockets[day-1][0])}</b><br>${txt(pockets[day-1][1])}</p>`;
 const target=s=>s.detour&&!s.visited.includes('P')?'P':s.focus;
-export function createFields({root,store,engine,api,chars,onTitle}){
+export function createFields({root,store,engine,api,chars,onTitle,ending}){
  const $=sel=>root.querySelector(sel);
  let game,world,live=false,page='',day=1,raf=0,last=0,dirty=true,under='',showHint=false,hold=null,nextMove=0,notice='',noticeAt=0,turn=0;
  const sounds=new Map();
@@ -51,9 +51,36 @@ export function createFields({root,store,engine,api,chars,onTitle}){
    $('.panel').focus({preventScroll:true});
  }
  function dismiss(){game.closeLab();walkUI();}
+ // 첫날은 목록을 거치지 않고 방금 내려온 무전기에서 이어 간다.
+ let ridge=false;
+ function lowerRadio(){
+   if(ridge)ending.hide();
+   ridge=false;
+ }
+ function ridgeView(called=false){
+   day=1;const c=cases[0];
+   if(!ridge&&ending){
+     ending.show({four:true});
+     ending.drone('ridge');ridge=true;
+   }
+   page=called?'supplies':'ridge';fresh();
+   root.innerHTML=`<div class="summit${ridge?'':' plain'}">
+     <div class="flex split"><div class="kicker">2부　 /　 첫날　·　터널 위 고갯길</div>${btn('title','처음 화면')}</div>
+     <section tabindex="-1" aria-live="polite">
+       <h2>${called?'대답이 없다':'무전기야. …안테나가 부러졌어.'}</h2>
+       ${called?`<p>치지직. 화면에 한 줄만 떠 있다. <strong>산장 무전함은 해가 지면 꺼집니다.</strong></p>
+       <p>민서가 손을 흔들었다. 드론이 멎었다가 다시 멀어진다. 리안이 길가를 가리켰다. “방금 저 거울이 번쩍였어. 따라가 보자!”</p>
+       <p class="supply">물이 바위 위로 올라온다. 하나만 챙겨서 비탈 거울로 가자.</p>
+       <div class="grab">${c.options.map((o,i)=>btn('pick-'+i,'<b>'+(i+1)+'</b> '+txt(o.label)+'<small>'+txt(effects[o.effect])+'</small>','option')).join('')}</div>`:
+       `<p>열차에서 나온 건 우리 넷뿐이다. 민서가 드론을 올려다본다. “겨울아, 우리 여기 있다고 해 봐!”</p>
+         ${btn('radio','송신 버튼 누르기　E','primary')}`}
+     </section></div>`;
+   $('.summit section').focus({preventScroll:true});
+ }
  function home(){
    game.closeLab();game.save();
    const a=game.active,r=game.record,n=r.days.length,d=a?.day||Math.min(n+1,14),c=cases[d-1];
+   if(!a&&!n)return ridgeView();
    const subtitle=a?a.day+'일차 · '+(a.site+1)+'번째 현장부터':n===14?'14일의 기록을 다시 읽거나 다른 선택을 해 볼 수 있어.':'물에 잠긴 열차를 빠져나왔다. 먼저 떠난 스물여섯 명을 찾아야 한다.';
    const list=cases.map((o,i)=>{
      const replay=i<n,on=i===d-1,allowed=on||replay;
@@ -100,7 +127,8 @@ export function createFields({root,store,engine,api,chars,onTitle}){
  }
  function brief(first){
    const a=game.active,c=game.chapter,b=game.site,s=game.s;
-   const reply=first?c.options[a.pick].reply:'';
+   const pond=day===6?game.facts['5-2']?.fact:'';
+   const reply=!first?'':pond==='handle'&&a.pick===1?'겨울 “어제 발판도 내가 들어 올렸잖아. 이번엔 내가 잡을게. 넌 좀 앉아.”':c.options[a.pick].reply;
    const title=!a.site&&!a.field.step&&day===1?'해 지기 전에 산장 무전망에 연결하기':c.title;
    modal('brief',`<div class="kicker">${day}일차　 /　 ${txt(c.place)}　 ·　 ${a.site+1} / 6</div>
     <div class="tick">${Array.from({length:6},(_,i)=>'<i class="'+(i<=a.site?'on':'')+'"></i>').join('')}</div>
@@ -398,7 +426,16 @@ export function createFields({root,store,engine,api,chars,onTitle}){
    if(k==='move')return step(n);
    switch(k){
     case 'day':return choose(n);
-    case 'pick':if(page==='choice'&&game.begin(day,n)){world.set(game.map);brief(true);}break;
+    case 'radio':if(page==='ridge'){if(ridge)ending.drone('called');sound('radioNoise');return ridgeView(true);}break;
+    case 'pick':if(['choice','supplies'].includes(page)&&game.begin(day,n)){
+      const direct=page==='supplies';
+      lowerRadio();world.set(game.map);
+      if(direct){
+        walkUI();sound('pick');
+        return note('밝은 고리가 비탈 거울이야. 걸을 때만 물이 차. M으로 길을 봐.');
+      }
+      brief(true);
+    }break;
     case 'again':return choice();
     case 'guide':return guide();
     case 'leave':return under==='home'?home():under==='brief'?brief(false):under==='menu'?menu():walkUI();
@@ -448,7 +485,10 @@ export function createFields({root,store,engine,api,chars,onTitle}){
  // 장치에 도착한 순간만 손잡이와 숫자판을 본다. 그 다음 회전과 후진은 사용자가 맡는다.
  function faceDevice(s){
    s.lookAway=false;
-   if(s.mode==='first'&&s.floor?.focus==='A'&&onPoint(s))s.dir=0;
+   if(s.mode!=='first'||!s.floor)return;
+   if(day===5&&game.map.site===1&&s.x===1&&s.z>=7&&s.z<=11)s.dir=s.floor.q.stage===4?0:2;
+   else if(day===1&&!game.map.site&&s.floor.focus==='C'&&(s.floor.balance||onPoint(s)))s.dir=1;
+   else if(s.floor.focus==='A'&&onPoint(s))s.dir=0;
  }
  function step(d){
    if(page!=='walk')return;
@@ -457,7 +497,7 @@ export function createFields({root,store,engine,api,chars,onTitle}){
      if(d%2){s.lookAway=true;s.dir=(s.dir+d)%4;game.save();note('');return;}
      const old=s.dir,before=s.step;
      walking((old+d)%4);s.dir=old;
-     if(before!==s.step)faceDevice(s);
+     if(before!==s.step&&(!s.lookAway||onPoint(s)))faceDevice(s);
      game.save();hud();
    }else walking(d);
  }
@@ -479,7 +519,13 @@ export function createFields({root,store,engine,api,chars,onTitle}){
    if(e.code==='Escape'){
      e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
      if(page==='walk')menu();else if(page==='guide')command('leave');
-     else if(['menu','map','why','block','lab','team','check','journal'].includes(page))dismiss();else if(page==='home')onTitle();else home();return;
+     else if(['menu','map','why','block','lab','team','check','journal'].includes(page))dismiss();else if(page==='home'||page==='ridge')onTitle();else home();return;
+   }
+   if(page==='ridge'||page==='supplies'){
+     if(e.repeat)return;
+     if(page==='ridge'&&['KeyE','Space','Enter'].includes(e.code)){e.preventDefault();command('radio');}
+     else if(page==='supplies'&&/^(Digit|Numpad)[12]$/.test(e.code)){e.preventDefault();command('pick-'+(Number(e.code.at(-1))-1));}
+     return;
    }
    if(page==='album'&&['Space','KeyE','Enter'].includes(e.code)){
      e.preventDefault();if(!e.repeat)command(albumPhase==='door'?'group':albumPhase==='class'?'aboard':'answer');return;
@@ -508,6 +554,10 @@ export function createFields({root,store,engine,api,chars,onTitle}){
    if(!live)return;
    const elapsed=last?Math.max(0,(now-last)/1000):0,dt=Math.min(.24,elapsed);
    last=now;
+   if(ridge&&!document.hidden){
+     ending.update(dt);engine.renderer.setRenderTarget(null);
+     engine.renderer.render(ending.scene,ending.camera);
+   }
    if(!document.hidden&&['walk','lab','team','found','brief','map'].includes(page))game.time(Math.min(1,elapsed));
    if(page==='walk'){
      if(hold&&now>=nextMove){nextMove=now+165;step(hold.d);}
@@ -540,6 +590,7 @@ export function createFields({root,store,engine,api,chars,onTitle}){
  }
  function stop(){
    albumPhase='';
+   lowerRadio();
    if(!live)return;live=false;release();game.save();game.closeLab();world.clear();game=world=null;
    cancelAnimationFrame(raf);root.removeEventListener('click',click);root.removeEventListener('pointerdown',down);
    window.removeEventListener('pointerup',release);window.removeEventListener('pointercancel',release);

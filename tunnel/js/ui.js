@@ -201,7 +201,7 @@ export async function createUI(root, api) {
   root.classList.add('t30');
   root.innerHTML = TEMPLATE;
   const $ = s => root.querySelector(s), $$ = s => root.querySelectorAll(s);
-  const input = { mx: 0, my: 0, lookX: 0, lookY: 0, use: -1, pow: false, pal: false, interact: false, next: false, hint: false, pause: false, atk: false };
+  const input = { mx: 0, my: 0, lookX: 0, lookY: 0, use: -1, pow: false, pal: false, interact: false, hatchHeld: false, next: false, hint: false, pause: false, atk: false };
   const ui = { input, lineDone: true, choiceOpen: false, quizOpen: false, notesOpen: false };
   let mode = 'boot', touchOn = false, disposed = false;
   const timers = new Set(), later = (f, ms) => { const id = setTimeout(() => { timers.delete(id); if (!disposed) f(); }, ms); timers.add(id); return id; }, cancel = id => { clearTimeout(id); timers.delete(id); };
@@ -621,7 +621,9 @@ export async function createUI(root, api) {
     if(sim.story){
       // R은 부탁할 일이 있을 때만 보여 준다. 장비를 볼 때는 미세 조절 키로 바뀐다.
       const fine=!!st?.instrument;
-      if(st?.four)setTxt(actButtonText,'actionButton',fine?'확인':'사용');
+      hatchAvailable=fine&&!!st?.nav?.hold;
+      if(!hatchAvailable){input.hatchHeld=false;hatchFinger=null;}
+      if(st?.four)setTxt(actButtonText,'actionButton',hatchAvailable?'밀기':fine?'확인':'사용');
       show(tbPal,fine||!!(st?.hot?.near&&st.hot.key==='R'));
       setTxt(palButtonText,'palButton',fine?'미세 조절':'지원');
       return;
@@ -808,7 +810,8 @@ export async function createUI(root, api) {
   const touchEl = $('.touch'), zMove = $('.tz-move'), zLook = $('.tz-look'), stick = $('.stick'), knob = stick.firstElementChild, tbPow = $('.tb-pow');
   const mv = { id: -1, ox: 0, oy: 0 }, lk = { id: -1, x: 0, y: 0 }, SR = 54;
   function enableTouch() { if (touchOn) return; touchOn = true; root.classList.add('is-touch'); }
-  function resetTouch() { input.atk=input.interact=input.pow=input.hint=input.pal=input.next=false;input.use=-1;mv.id = lk.id = -1; input.mx = input.my = 0; stick.classList.remove('on'); }
+  let hatchFinger=null,hatchAvailable=false;
+  function resetTouch() { hatchFinger=null;hatchAvailable=false;input.hatchHeld=input.atk=input.interact=input.pow=input.hint=input.pal=input.next=false;input.use=-1;mv.id = lk.id = -1; input.mx = input.my = 0; stick.classList.remove('on'); }
   const endMove = e => { if (e.pointerId !== mv.id) return; mv.id = -1; input.mx = input.my = 0; stick.classList.remove('on'); };
   zMove.addEventListener('pointerdown', e => { if (mv.id !== -1) return; mv.id = e.pointerId; mv.ox = e.clientX; mv.oy = e.clientY; try { zMove.setPointerCapture(e.pointerId); } catch { } stick.style.transform = `translate3d(${e.clientX}px,${e.clientY}px,0)`; knob.style.transform = 'translate3d(0,0,0)'; stick.classList.add('on'); e.preventDefault(); });
   zMove.addEventListener('pointermove', e => { if (e.pointerId !== mv.id) return; let dx = e.clientX - mv.ox, dy = e.clientY - mv.oy; const l = Math.hypot(dx, dy); if (l > SR) { dx *= SR / l; dy *= SR / l; } const dead = l < 7; input.mx = dead ? 0 : dx / SR; input.my = dead ? 0 : dy / SR; knob.style.transform = `translate3d(${dx}px,${dy}px,0)`; });
@@ -818,6 +821,14 @@ export async function createUI(root, api) {
   zLook.addEventListener('pointermove', e => { if (e.pointerId !== lk.id) return; input.lookX += e.clientX - lk.x; input.lookY += e.clientY - lk.y; lk.x = e.clientX; lk.y = e.clientY; });
   zLook.addEventListener('pointerup', endLook); zLook.addEventListener('pointercancel', endLook); zLook.addEventListener('lostpointercapture', endLook);
   const press = (b, f) => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (mode !== 'play') return; f(); if (!RM.matches) { b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); } });
+  // 이동 스틱은 다른 손으로 계속 쓸 수 있다. 버튼에서 벗어나거나 터치가 취소돼도 누름을 해제한다.
+  tbAct.addEventListener('pointerdown',e=>{
+    if(mode!=='play'||api.mode==='battle'||!hatchAvailable||input.hatchHeld)return;
+    hatchFinger=e.pointerId;input.hatchHeld=true;
+    try{tbAct.setPointerCapture(e.pointerId);}catch{}
+  });
+  const endHatch=e=>{if(e.pointerId===hatchFinger){input.hatchHeld=false;hatchFinger=null;}};
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])tbAct.addEventListener(type,endHatch);
   press(tbAct, () => { if(api.mode==='battle')input.atk=true;else input.interact = true; }); press(tbPow, () => { input.pow = true; }); press(tbPal, () => { input.pal = true; }); press($('.tb-hint'), () => { input.hint = true; }); press($('.tb-pause'), () => { input.pause = true; });
   press(promptEl, () => { input.interact = true; }); press(stoneEl, () => { input.pow = true; });
   slotEls.forEach((s, i) => press(s.b, () => { if (s.id) input.use = i; }));

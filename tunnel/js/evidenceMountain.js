@@ -13,6 +13,7 @@ const clock=t=>'07:'+String(t).padStart(2,'0');
 const result=(text,fact,route,memory)=>({text,fact,route,memory});
 const ready=(s,line)=>{s.ready=true;s.msg=line;};
 const choose=(s,i,answers)=>i===0||i===1?answers[i]:undefined;
+const lodgeVoice='선생님 “과학고 학생 스물여섯 명과 산장에 도착했습니다. 뒤에 올 네 명을 위해 밤에도 대기실을 열어 둡니다.”';
 
 // 산장 무전함. 싱크 신호의 같은 폭과 같은 위치를 구분한다.
 // 단순 합성파를 보정하는 장면으로, 실제 음성이 이 두 수치로 복원된다는 뜻은 아니다.
@@ -30,19 +31,19 @@ const lodge={
       label(125+i*229,119,clock(30*i),'#203c4c',31))+label(240,167,'옆에 숙직실 안내도가 접혀 있다.',mint);
    else body+=label(240,190,aligned?'기준음 일치':s.cycles===3?'오른쪽으로 '+s.shift+'칸 어긋남':'주기부터 조절',aligned?mint:paper,15);
    return {scene:frame(s.ready?'숙박표 출발 도장 07시와 07시 30분':'녹음은 세 번, 수신기는 '+s.cycles+'번 진동. 오른쪽으로 '+s.shift+'칸 밀림',body),
-    line:s.msg||'민서 “저거 선생님 목소리 맞지? 해 지기 전에 끝까지 들어 보자.”',
-    goal:s.ready?'어두워지기 전에 내일 찾아갈 숙직실까지의 길 하나를 베껴 두자.':aligned?'선이 겹쳤어. 녹음을 재생해 보자.':'먼저 두 줄의 봉우리 수를 맞추고, 노란 선을 왼쪽으로 옮겨 겹치자.',
+    line:s.ready?lodgeVoice:s.msg||'민서 “저거 선생님 목소리 맞지? 해 지기 전에 끝까지 들어 보자.”',
+    goal:s.ready?'우리 반 출발 도장이 두 개다. 내일 숙직실에서 확인할 수 있게 길을 표시해 두자.':aligned?'선이 겹쳤어. 녹음을 재생해 보자.':'먼저 두 줄의 봉우리 수를 맞추고, 노란 선을 왼쪽으로 옮겨 겹치자.',
     buttons:s.ready?['층별 약도 옮기기 · 지도','직원 통로 표시 · 샛문']:['진동 수 바꾸기','노란 선 ←','녹음 재생'],
     hint:s.ready?'약도는 숙직실 전체를 보여 주고, 직원 통로는 막힌 벽에 샛문을 열어.':'진동 수는 2 → 3 → 4 → 2 순서야. 세 번일 때 왼쪽으로 두 칸. 한 바퀴 돌면 다시 같은 선이 돼.'};
  },
  act(s,i){
    if(s.ready)return choose(s,i,[
-    result('숙직실 약도에 전화기 자리를 동그라미 쳤다. 선생님 목소리가 또렷해졌다.','phoneMap','scan','숙박표 출발 도장은 07:00과 07:30. 숙직실 약도에 내선 전화가 있다.'),
-    result('숙직실로 통하는 직원 통로를 수첩에 옮겼다. 선생님 목소리가 또렷해졌다.','phoneDoor','trail','숙박표의 출발 도장은 두 개. 숙직실 쪽에 직원만 쓰는 문이 있다.')]);
+    result('숙직실 약도를 베끼고 전화기 자리에 동그라미를 쳤다.','phoneMap','scan','선생님과 스물여섯 명이 산장에 도착했다. 출발 도장은 07:00과 07:30. 숙직실 약도에 내선 전화가 있다.'),
+    result('숙직실로 통하는 직원 통로를 수첩에 옮겼다.','phoneDoor','trail','선생님과 스물여섯 명이 산장에 도착했다. 출발 도장은 07:00과 07:30. 직원 통로로 숙직실에 갈 수 있다.')]);
    if(i===0)s.cycles=s.cycles===4?2:s.cycles+1;
    if(i===1)s.shift=(s.shift+7)%8;
    const match=s.cycles===3&&s.shift===0;
-   if(i===2&&match){ready(s,'리안 “우리 학교 이름 옆에 찍힌 거 봐. 출발 도장이 왜 두 개야?”');return;}
+   if(i===2&&match){ready(s,lodgeVoice);return;}
    s.msg=match?'잡음이 걷히고 누군가 숨을 고르는 소리가 난다.':s.cycles!==3?'“…고…스…”　같은 시간에 흔들리는 횟수가 달라.':'“과학…스물…”　목소리가 두 겹으로 들린다.';
  }
 };

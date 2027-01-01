@@ -141,9 +141,16 @@ function rescueDeck(engine){
   strut([-.073,.19,0],[-.15,.136,.004],.011,ink,radio).name='bent-aerial';
   strut([-.146,.139,.004],[-.165,.125,.006],.011,amber,radio);
   let flying=false,unroll=false,airtime=0,progress=0,drop=0;
+  let leaving=false,flightTime=0;
   function drone(beat){
+    if(beat==='called'){leaving=true;return;}
     flying=true;flight.visible=true;
-    if(beat==='radio')unroll=true;
+    if(beat==='radio'||beat==='ridge')unroll=true;
+    if(beat==='ridge'){
+      // 2부 첫 입력은 1부에서 무전기가 내려온 바로 그 높이에서 시작한다.
+      leaving=false;flightTime=0;cable.visible=true;
+      progress=drop=1;ctx.answered=true;ctx.wave=1;
+    }
   }
   const ease=x=>x*x*(3-2*x);
   function deliver(dt,z,aperture){
@@ -164,6 +171,18 @@ function rescueDeck(engine){
     const fall=ease(drop),swing=.034*Math.sin(airtime*5.4)*(.46+.54*fall);
     radio.position.set(x+swing,y-.357-(.472+extra)*fall,az+.042+fall*.065);
     radio.rotation.set(.05-.076*fall,-.27+.14*Math.sin(airtime*2.8),-.052+2.2*swing);
+    if(leaving){
+      // 무전기를 받아 든 뒤 기체는 비탈로 돌아간다. 한 번 짧게 멎었다가 떠난다.
+      flightTime+=dt;
+      const a=ease(clamp(flightTime/.63,0,1)),b=ease(clamp((flightTime-1.08)/2.74,0,1));
+      cable.visible=false;
+      radio.position.y-=.51*a;radio.position.z+=a*.48;
+      airframe.position.x-=a*.46+b*2.8;
+      airframe.position.z-=a*.91+b*6.4;
+      airframe.position.y+=a*.36+b*1.56;
+      airframe.rotation.x+=b*.15;
+      beacon.material.opacity=flightTime>.65&&flightTime<1.06?.97:.34;
+    }
     hook.set(0,.15,0).applyQuaternion(radio.quaternion).add(radio.position);
     winch.set(0,-.115,0).applyQuaternion(airframe.quaternion).add(airframe.position);
     cable.position.copy(winch).lerp(hook,.5);
@@ -172,6 +191,7 @@ function rescueDeck(engine){
   }
   const ctx={four:true,aftermath:true,firstAid:true};
   function enter(c,flags){
+    leaving=false;flightTime=0;cable.visible=true;
     flying=unroll=flight.visible=false;airtime=progress=drop=0;
     ctx.aidStage=flags?.aidStage||0;
     ctx.answered=false;ctx.wave=0;
@@ -259,7 +279,7 @@ export async function createEnding(engine) {
     const c = chars(); if (c && c.tickStage) c.tickStage(dt, t);
   }
   const api = { anchors: null, setFire, setStill, get camera() { return four?deck.camera:cam; }, get scene() { return four?deck.scene:scene; },
-    drone(beat){if(four&&on)deck.drone(beat);},
+    drone(beat){if(four&&on){deck.drone(beat);if(beat==='ridge'){t=4;frame(.001);}}},
     // 야영지: 불 건너편에 리안이 앉아 있다
     setCamp() { campOn = true; ct = 0; const c = chars(), a = api.anchors.fire; if (c && c.stage) c.stage(1, scene, a.x - .95, hill(a.x - .95, a.z - .5) + .02, a.z - .5, .42, 'sit'); },
     show(data={}) {

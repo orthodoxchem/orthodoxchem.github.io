@@ -145,6 +145,7 @@ function toTitle() {
   moves?.reset();guide?.cancel();coach?.exit(); mode = 'story'; story = tale; unlock(); safe(ending, 'hide'); ending3d = false; state = 'title'; paused = false; sim = newSim(); T30.sim = sim; story.stage(sim); safe(chars, 'reset', sim); safe(fx, 'reset', sim); safe(world, 'reset', sim); titleView(); safe(ui, 'showTitle', { found: api.notes.filter(n => api.found.has(n.id)).length, total: api.notes.length }); }
 function setPaused(v) { if (state !== 'play') return; paused = v; if (v) {
     for(const k in keys)keys[k]=0;
+    mouse.adjust=null;mouse.down=false;
     Object.assign(inp,{mx:0,my:0,atk:false,pow:false,use:-1});
     if(mode==='battle')battle.takeSwing();
     unlock();
@@ -176,17 +177,17 @@ addEventListener('keydown', e => {
   if (k === 'KeyF' || k === 'KeyE') {if(story.hud?.hot?.near)moves.reach();story.interact();} if (k === 'KeyR') story.pal(); if (k === 'KeyH') story.hint();
 });
 addEventListener('keyup', e => { keys[e.code] = 0; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = 0; mouse.drag = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = 0; mouse.drag = false;mouse.down=false;mouse.adjust=null;if(ui?.input)ui.input.hatchHeld=false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !ending3d) setPaused(true); });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
   if (state !== 'play' || paused || ui?.notesOpen) return; mouse.moved = 0; mouse.down = true;
-  if(mode==='story'&&tale.S.four&&tale.S.dial&&e.button===0){mouse.adjust=tale.S.dial;return;}
+  if(mode==='story'&&tale.S.four&&tale.S.dial&&e.button===0){mouse.adjust=tale.S.dial;mouse.pushed=false;return;}
   if (!mouse.locked && !touchDev && !qs.has('nolock') && !story.choice) { lock(); if (story.lock) story.next(); else if(mode==='battle' && e.button===0)battle.attack(); return; }
   if (e.button === 0) { if (story.choice) return; if (story.lock) story.next(); else if(mode==='battle')battle.attack(); else {if(story.hud?.hot?.near)moves.reach();story.interact();} } else if (e.button === 2) mouse.drag = true;
 });
 addEventListener('mouseup', () => {
-  if(mouse.adjust&&state==='play'&&!paused&&mouse.adjust===tale.S.dial&&mouse.moved<4)story.interact();
+  if(mouse.adjust&&!mouse.pushed&&state==='play'&&!paused&&mouse.adjust===tale.S.dial&&mouse.moved<4)story.interact();
   mouse.adjust=null;mouse.drag=false;mouse.down=false;
 });
 addEventListener('mousemove', e => {
@@ -197,6 +198,12 @@ document.addEventListener('pointerlockchange', () => { const was = mouse.locked;
 
 function readInput(dt) {
   const me = sim.me, ti = (ui && ui.input) || {}, sens = 0.0023, lk = story.lock || !!story.choice;
+  const lid=mode==='story'&&tale.S.dial;
+  if(lid?.physics){
+    const pushing=mouse.down&&mouse.adjust===lid&&mouse.moved<4;
+    if(pushing)mouse.pushed=true;
+    lid.held=!!(keys.KeyE||keys.KeyF||ti.hatchHeld||pushing);
+  }
   if (ti.pause) { ti.pause = false; setPaused(true); return; }
   if (ti.next) { ti.next = false; story.next(); } if (ti.hint) { ti.hint = false; story.hint(); }
   if (ti.atk) { ti.atk=false; if(mode==='battle')battle.attack(); }
@@ -329,7 +336,7 @@ const T30 = window.T30 = { engine, G, view, api, ctx, sim: null, get world() { r
     guide=makeGuide({tale,ui,root:$('#ui'),onReach:()=>moves.reach()});
     moves=makeMovement({root:$('#ui'),engine,inp,keys,view,ui,guide,calm});
     surface=createSurface({root:$('#surface'),store,onTitle:toTitle,engine,api,chars});
-    fields=createFields({root:$('#field'),store,onTitle:toTitle,engine,api,chars});
+    fields=createFields({root:$('#field'),store,onTitle:toTitle,engine,api,chars,ending});
     lobby=createLobby({root:$('#lobby'),G,store,start:startNetwork,unlock:()=>safe(audio,'unlock'),
       packet:(seat,msg)=>match?.receive(seat,msg), drop:seat=>match?.drop(seat),
       disconnect:reason=>{if(state==='play' && mode==='battle' && !sim.over){toTitle();lobby.open('',reason);}}

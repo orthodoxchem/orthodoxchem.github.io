@@ -135,6 +135,16 @@ export function buildKit(ac, opt = {}) {
     return .314;
   });
   // 제동 직전의 바퀴 마찰. 전체 장면의 시간은 프레임이 아니라 오디오 시계에 맞춘다.
+  // 해치 위에서 송신을 눌렀을 때. 두 차례의 잡음 뒤 수신이 끊어진다.
+  def('radioNoise',{pri:3,gap:.6,send:.065},(t,d)=>{
+    tone('triangle',1420,1260,t,.064,.058,d,.001);
+    for(const [at,len] of [[.07,.18],[.31,.46]]){
+      nz(B.white,'bandpass',2420,810,.8,t+at,len,.21,d,.003,.032);
+      nz(B.pink,'highpass',1030,0,.68,t+at,len,.16,d,.008,.035);
+    }
+    nz(B.white,'bandpass',1630,530,1,t+.81,.042,.115,d,.001);
+    return .89;
+  });
   def('knock',{pri:3,gap:.095,send:.31},(t,d)=>{
     tone('sine',205,90,t,.12,.6,d,.002);
     tone('triangle',437,310,t,.062,.16,d,.001);

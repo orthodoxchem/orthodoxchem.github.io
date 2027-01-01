@@ -137,6 +137,8 @@ export function expedition(store){
     if(s.floor?.focus===k)return [s.floor.title,s.floor.hint,s.floor.meter];
     if(key()==='13-4'&&k==='F')return ['도윤과 운반대 살피기','운반대가 계속 흔들려서 걸쇠가 맞물리지 않는다. 도윤한테 가자.',allyLines[12][3]+'\n도윤이 흔들리는 발판을 붙잡았다.'];
     if(s.solvedFloor?.focus===k)return [s.solvedFloor.title,'',s.solvedFloor.msg];
+    if(k==='A'&&key()==='1-1'&&s.solvedFloor?.focus==='C')
+      return [brief.job,'작은 거울로는 잠깐 멈췄을 뿐이야. 정차대 반사경으로 빛을 모아 기체 밑의 마름모에 보내자.',brief.after];
     if(k==='A')return [evidence()?.job||brief.job,brief.why,brief.after];
     if(k==='B')return brief.extra||side[map.aux];
     if(k==='F'){
@@ -235,7 +237,7 @@ export function expedition(store){
       if(k==='A')s.evidence=out.evidence;
     }
     if(!collect(k))throw new Error('현장 목표를 저장하지 못했습니다. '+key());
-    const text=k==='A'?[out.evidence?'':brief.clue,brief.after].filter(Boolean).join('\n'):
+    const text=k==='C'?'':k==='A'?[out.evidence?'':brief.clue,brief.after].filter(Boolean).join('\n'):
       k==='B'?brief.extra[2]:allyLines[a.day-1][a.site];
     return {...out,msg:[out.msg,text].filter(Boolean).join('\n')};
   }

@@ -146,10 +146,10 @@ export function makeGuide({tale,ui,root,onReach}){
       el.hidden=true;cancel();
       const d=tale.S.dial,tow=four&&d?.kind==='tow';
       const range=tow?'카트 기울기':d?.kind==='hatch'?'지레':d?.care?'응급처치':'장비 조절';
-      const help=tow?(touch?'좌우로 끌고 확인해 신호 보내기':'A·D로 조절 · E로 신호'):
+      const help=d?.physics?h.quest?.text:tow?(touch?'좌우로 끌고 확인해 신호 보내기':'A·D로 조절 · E로 신호'):
         four?(touch?'좌우로 끌고 확인':'A·D / ← → 조절 · E 확정'):
         touch?'좌우로 끌어 맞춘 뒤 조사로 고정':h.quest?.text||'A·D 조절  ·  R 미세 조절  ·  E 고정';
-      h.nav={title:g.label,reason:g.reason||range,place:place(g),range,help};
+      h.nav={title:g.label,reason:g.reason||range,place:place(g),range,help,hold:!!d?.physics};
       return;
     }
     const here=near(),walking=!!target&&!here,sit=here&&low(g);

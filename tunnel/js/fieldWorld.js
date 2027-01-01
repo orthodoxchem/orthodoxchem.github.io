@@ -41,7 +41,7 @@ export function createFieldWorld(engine,chars){
   const rand=i=>{const a=Math.sin(i*45.871+(map.seed||0)*.019)*7771.91;return a-Math.floor(a);};
   const shade=(color,scale)=>new T.Color(color).multiplyScalar(scale);
   const at=(x,z)=>repairs[x+','+z] ? .15 : ((level[z*w+x]??.5)-.5)*.32;
-  let platform,actorState;
+  let platform,actorState,prop,propAction;
   const friends=new Map();
   let actionGrip=null;
   const walkAt=(x,z)=>{
@@ -52,7 +52,7 @@ export function createFieldWorld(engine,chars){
     return at(x,z)+(how?(how==='trace'?.023:how==='board'?.102:.076):0);
   };
   function clear(){
-    actorState=platform=null;
+    actorState=platform=prop=propAction=null;
     friends.clear();actionGrip=null;
     for(const a of saved){
       const {node,c,inst}=a;
@@ -695,7 +695,7 @@ export function createFieldWorld(engine,chars){
     const loose=1-drone.fixed;
     pad.rotation.z=loose*(.074+.02*Math.sin(4.3*elapsed));
     const x=lerp(ox,X,u)+.096*drift*Math.sin(elapsed)+u*loose*(.092*Math.sin(elapsed*3)-.093),z=lerp(oz,Z,u);
-    hull.position.set(x,lerp(1.99,.79,u)+drift*.11*Math.sin(elapsed*2.81)+Math.sin(t*PI)*.47,z);
+    hull.position.set(x,lerp(t>0&&drone.signal?1.48:1.99,.79,u)+drift*.11*Math.sin(elapsed*2.81)+Math.sin(t*PI)*.47,z);
     hull.rotation.set(-.085*drift,.14*drift*Math.sin(elapsed*.86),.068*drift*Math.sin(elapsed*1.5)+u*pad.rotation.z);
     shade.position.set(x,.306,z);shade.scale.set(.97+u*.47,.59+u*.38,1);
     for(let i=0;i<blades.length;i++)blades[i].rotation.y+=(i%2?-1:1)*dt*(37*drift+8*u*loose);
@@ -707,6 +707,7 @@ export function createFieldWorld(engine,chars){
       beam.scale.set(.048,v.length(),.048);beam.quaternion.setFromUnitVectors(up,v.normalize());
       beam.material.opacity=1-t/.48;
     }
+    platform?.fly?.(drone,s,dt);
   }
   function equipment(b,c,x,y,z){
     const {box,tube,light,rod,part}=b;
@@ -1095,6 +1096,11 @@ export function createFieldWorld(engine,chars){
     const key=new T.DirectionalLight(sun,2.02);key.position.set(-6,9,3);
     const rim=new T.DirectionalLight(0xa3e6fd,.83);rim.position.set(5,4,-8);scene.add(ambient,key,rim);
     scenery();particleLayer();markersAtStart();
+    propAction=floorFor(map);
+    if(propAction?.build){
+      prop=new T.Group();prop.visible=false;scene.add(prop);
+      const moving=batch(prop);propAction.build(moving);keep(moving.finish());
+    }
     hero=student(0);ally=student(({도윤:22,민서:13,리안:1})[map.labels?.F]||1);
     const halos=keep(new T.MeshBasicMaterial({color:0xfff3ad,toneMapped:false}));
     opening=keep(new T.InstancedMesh(shapes.box,mats.lit,w*h*2));
@@ -1107,7 +1113,7 @@ export function createFieldWorld(engine,chars){
       q.visible=false;scene.add(q);waves.push(q);
     }
   }
-  function camera(s,W,H,bob){
+  function camera(s,W,H,bob,dt){
     const ratio=W/H,top=Math.min(H*.24,80),bottom=Math.min(H*.33,112);
     const firstPerson=s.mode==='first',center=(H+top-bottom)*.5;
     const cam=firstPerson?first:over;
@@ -1139,6 +1145,23 @@ export function createFieldWorld(engine,chars){
         pitch=lerp(pitch,Math.atan2(p.y-first.position.y,D)*.63,blend);
       }
       first.rotation.set(pitch,yaw-PI,0,'YXZ');
+      if(!s.lookAway)platform?.frame?.(first,map,s,ratio);
+      if(platform?.key==='5-2'&&s.floor&&!s.lookAway&&s.x===1&&s.z>=7&&s.z<=11){
+        const back=s.floor.q.stage===4;
+        first.fov=Math.max(first.fov,84);
+        first.position.set(px,py+1.165,pz+(back?.64:-.64));
+        first.rotation.set(-.3,back?0:PI,0,'YXZ');
+      }
+      if(platform?.key==='5-2'&&s.floor){
+        const prev=first.userData.pond;
+        // 손을 감싸러 돌아보거나 직접 방향을 바꿀 때 발판 두 칸이 한 번에 건너뛰지 않도록 한다.
+        if(prev){
+          const mix=1-Math.exp(-11*dt);
+          first.position.lerp(prev.pos,1-mix);
+          first.quaternion.slerp(prev.rot,1-mix);
+          prev.pos.copy(first.position);prev.rot.copy(first.quaternion);
+        }else first.userData.pond={pos:first.position.clone(),rot:first.quaternion.clone()};
+      }else delete first.userData.pond;
       // 판독 위치는 장치에서 옆으로 두 칸 떨어져 있다. 정면으로 돌아왔을 때만
       // 중앙을 비스듬히 내려다보게 하고, 방향키로 돌아서면 자유롭게 빠져나간다.
       if(s.floor?.focus==='A'&&s.dir===0&&['8-2','9-5'].includes(platform.key)&&(s.floor.balance||s.x===map.marks.A[0]&&s.z===map.marks.A[1])){
@@ -1287,6 +1310,7 @@ export function createFieldWorld(engine,chars){
     elapsed+=step;
     showOpenings();
     if(drone)fly(s,step);
+    if(prop)propAction.animate(prop,stage?.q,map,s,elapsed,step);
     if(reunion)drawStage(s,step);
     const angle=PI-(s.dir||0)*PI/2;
     const F=markers.find(m=>m.c==='F');
@@ -1348,7 +1372,8 @@ export function createFieldWorld(engine,chars){
       o.visible=at(x,z)<ocean.position.y;
       if(o.visible){o.position.set(x+.19*Math.cos(j+elapsed*1.2),ocean.position.y+.01,z);o.scale.set(.16+.082*Math.sin(j+elapsed*3),.008,.029);}
     }
-    const cam=camera(s,W,H,weight*.026*Math.sin(4*PI*pace));
+    if(s.mode!=='first')delete first.userData.pond;
+    const cam=camera(s,W,H,weight*.026*Math.sin(4*PI*pace),step);
     if(ceiling)ceiling.visible=cam===first;
     scene.fog.density=cam===first?(day===9?.046:.026):.009;
     labels(s,W,H,cam);

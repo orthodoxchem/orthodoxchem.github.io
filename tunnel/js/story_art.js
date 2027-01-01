@@ -185,19 +185,39 @@ export function createFieldArt(engine,sim,view) {
     props.position.set(x,floor(x,z)+.018,z);
     if(kind==='daylight'){
       // 카메라가 덮개 바로 밑까지 올라온다. 뚫린 환기구로 엔딩과 같은 새벽 하늘을 보여 준다.
-      const sky=new T.CircleGeometry(1.6,64);
+      // 덮개 끝이 하늘 판에 가려지지 않도록 완전히 열리는 높이 너머에 둔다.
+      props.position.y=0;
+      const sky=new T.CircleGeometry(4.45,64);
       const colors=[],p=sky.attributes.position;
       for(let i=0;i<p.count;i++){
-        const u=clamp(.60-.48*p.getY(i),0,1);
+        const u=clamp(.60-.18*p.getY(i),0,1);
         const c=new T.Color(0xfff3da).lerp(new T.Color(0x9bcce5),u);
         colors.push(c.r,c.g,c.b);
       }
       sky.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-      const skyCap=mesh(props,sky,0xffffff,0,m(9.32),0,true);
+      const skyCap=mesh(props,sky,0xffffff,0,m(11.04),0,true);
       skyCap.material.vertexColors=true;skyCap.material.fog=false;
       skyCap.rotation.x=Math.PI/2;
       const rim=mesh(props,new T.TorusGeometry(1.16,.044,8,64),0xb3a796,0,m(9.06),0);
       rim.rotation.x=Math.PI/2;
+      // 아래판에 닿은 자리. 겨울은 노랑, 도윤은 민트색으로 표시한다.
+      const pivot=new T.Group();props.add(pivot);pivot.position.set(1.15,m(9.1),0);
+      const spot=(color,z)=>{
+        const o=mesh(pivot,new T.TorusGeometry(.083,.013,8,28),color,-.5,-.093,z,true);
+        o.rotation.x=Math.PI/2;return o;
+      };
+      const me=spot(0xffc669,0),friend=spot(0x84ebd2,.25);
+      pivot.visible=false;
+      updateProp=()=>{
+        if(graphic?.kind!=='hatch'){pivot.visible=false;return;}
+        pivot.visible=true;pivot.rotation.z=-1.55*graphic.open;
+        me.position.x=-.11-2.08*graphic.value;
+        me.scale.setScalar(graphic.press?.82:1);
+        friend.visible=!!graphic.partner;friend.position.x=-1.26;
+        const k=Math.sqrt(graphic.open);
+        rim.material.emissiveIntensity=.08+.89*k;
+        skyCap.material.color.setRGB(.5+.5*k,.6+.4*k,.8+.2*k);
+      };
       for(let i=0;i<12;i++){
         const a=i*Math.PI/6;
         orb(.042,0x424d57,1.185*Math.cos(a),m(9.03),1.185*Math.sin(a));
@@ -509,15 +529,29 @@ function paint(c,g){
   rect(0,0,5,200,mint);text(g.title||'관측 기록',20,28,17,mint);text(g.tag||'',430,28,14,amber,'right');
   line(18,42,432,42,shade,1);text(g.hint||'',21,182,15,paper);
   if(g.kind==='hatch'){
-    const x=65+316*v,col=v>=.78-1e-8?mint:amber;
-    line(29,100,65,100,grey,12);
-    line(65,100,393,100,shade,23);
-    for(let i=0;i<9;i++)line(83+i*36,90,83+i*36,97,grey,2);
-    dot(65,100,17,grey);dot(65,100,8,shade);
-    text('경첩',42,70,15);text('반대쪽 끝',332,70,14,mint);
-    line(65,100,x,100,col,4);dot(x,100,6,col);
-    line(x,151,x,116,col,5);line(x-11,129,x,116,col,4);line(x+11,129,x,116,col,4);
-    text('손',x+19,149,14,col);
+    const k=g.open||0,dx=314*Math.cos(1.55*k),dy=-66*Math.sin(1.55*k);
+    const x=62+dx*v,y=128+dy*v;
+    // 경첩을 축으로 한 옆모습. 바닥의 손잡이 위치와 실제 올라간 높이를 함께 보여 준다.
+    line(30,128,414,128,shade,4);
+    for(let i=0;i<18;i++){
+      const t=i/18;
+      line(62+314*t,126,62+dx*t,128+dy*t,'rgba(255,223,163,'+(.12+.54*k)+')',10);
+    }
+    line(62,128,62+dx,128+dy,grey,11);
+    dot(62,128,12,paper);dot(62,128,6,shade);
+    text('경첩',16,91,14,grey);
+    const push=(x,y,color,pressed)=>{
+      dot(x,y,6,color);
+      line(x,y+33,x,y+8,color,pressed?5:2);
+      line(x-9,y+19,x,y+8,color,3);line(x+9,y+19,x,y+8,color,3);
+    };
+    if(g.partner){
+      const b=62+dx*.55,h=128+dy*.55;
+      line(b,h,b-20,h-25,mint,2);
+      dot(b,h,7,mint);text('도윤',b-19,h-31,14,mint,'center');
+    }
+    push(x,y,amber,g.press);
+    text('겨울',x+12,y+30,14,amber);
   }else if(g.kind==='tow'){
     const {angle,sin,cos}=cartTilt(v);
     const target=g.target??.72,radius=g.tolerance??.1;
