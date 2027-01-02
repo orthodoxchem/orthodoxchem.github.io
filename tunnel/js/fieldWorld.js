@@ -3,6 +3,7 @@
 import {newPose, sampleClip, poseMix,BI,rotZ,rotY,rotX,aimBone} from './charanim.js';
 import {floorFor} from './fieldFloor.js';
 import {installFountain} from './fountainWorld.js';
+import {modelStand} from './modelWheel.js';
 import {arrivalStage} from './fieldArrival.js';
 import {padWalk} from './mirrorRescue.js';
 import {fishPlayer,packPlayer,playerSleeve,trayPaper} from './floorEarbuds.js';
@@ -884,6 +885,27 @@ export function createFieldWorld(engine,chars){
     const dye=pins[c][0];
     if(station&&'ABF'.includes(c)||map.deskBell&&'ABC'.includes(c))return;
     b.shadow(x+.04,y+.02,z+.07,.92,.72);
+    if(map.wick&&c==='B'){
+      for(const i of [-1,1])box(x+i*.33,y+.29,z,.067,.58,.39,steel);
+      box(x,y+.58,z,.91,.09,.58,0x536570);
+      box(x,y+.488,z+.098,.56,.025,.49,0xffeed4);
+      for(const d of [-1,1])box(x+d*.229,y+.526,z+.343,.076,.135,.038,0xc46647);
+      box(x,y+.415,z+.12,.78,.045,.552,0x7bc1d9);
+      light(x,y+.458,z+.342,.517,.03,.014,0x63d7ff);
+      box(x-.342,y+.426,z+.336,.092,.047,.245,white);
+      return;
+    }
+    if(map.awningRain&&c==='B'){
+      box(x,y+.24,z,.446,.46,.463,steel);
+      for(let i=0;i<4;i++)box(x,y+.14+i*.067,z+.244,.285,.026,.03,black);
+      box(x,y+.49,z,.524,.064,.53,amber);
+      for(const d of [-1,1])box(x+d*.37,y+.462,z-.2,.07,.92,.075,steel);
+      box(x,y+.962,z,.987,.092,.6,0x8caabe,.07);
+      for(let n=0;n<3;n++)light(x,y+.595+n*.121,z+.14,.037,.06,.048,0x6fdfff);
+      box(x,y+.244,z+.344,.82,.057,.121,0xcf9149,0,0,.144);
+      return;
+    }
+    if(map.exhibit&&(c==='A'||site===1&&c==='B'))return;
     if(map.stair&&c==='A'){
       // 물에 가린 마지막 계단과 배수로. 물줄기는 북쪽에 고정한 홈 바로 아래로 온다.
       for(let i=0;i<4;i++){
@@ -1435,6 +1457,7 @@ export function createFieldWorld(engine,chars){
     for(const pin of markers){
       pin.model=new T.Group();scene.add(pin.model);
       const b=batch(pin.model);equipment(b,pin.c,0,0,0);keep(b.finish());
+      if(map.exhibit&&(pin.c==='A'||site===1&&pin.c==='B'))pin.exhibit=modelStand({T,batch,keep},pin,map);
       if(day===1&&site===5&&pin.c==='B'&&map.labels?.B==='안테나'){
         pin.mast=new T.Group();pin.mast.name='산장 · 수신 안테나';
         pin.mast.position.set(.256,.475,0);pin.model.add(pin.mast);
@@ -1899,6 +1922,7 @@ export function createFieldWorld(engine,chars){
         const dz=here&&fp?.22*Math.cos(a)-(pair?.18:0)*Math.sin(a):pair?.21:here?-.04:0;
         m.model.position.set(x+dx,y,z+dz);m.model.visible=!done&&!task;
         if(drone?.card&&c==='B')m.model.visible=false;
+        if(m.exhibit){m.model.visible=!done||!here;m.exhibit(s,done);}
         if(m.outlet){
           const nozzle=s.solvedFloor?.q.nozzle??s.floor?.q.nozzle;
           const offset=nozzle===8?-.128:-.232;

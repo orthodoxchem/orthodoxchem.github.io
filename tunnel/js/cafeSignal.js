@@ -57,6 +57,16 @@ export function cafeSignal(t,markSafe){
     // 머리는 불빛을 따라가도 어깨는 계속 난간에 붙어 있어야 한다.
     min.grip='rail';min.lookId=0;min.dir=0;
     t.npc(13,{aim:{x:min.x+1,y:min.y}});
+    if(F.yellowStraw){
+      // 창턱의 컵에서 난간으로 시선을 옮긴다. 두 박자를 듣지 못해도 빨대의 움직임을 볼 수 있다.
+      const cup=hud.rescueShot={detail:true,eye:[53.50,1.97,12.62],target:[53.51,1.91,13.36]};
+      q.echo={hit:-4,lit:true};
+      tap('첫 창 · 노란 빨대',53.51,13.37);
+      yield* animate(.20,()=>{});
+      tap('첫 창 · 노란 빨대',53.51,13.37);
+      yield* animate(.57,v=>{cup.eye[2]=12.62+.11*smooth(0,1,v);});
+      clear();second=false;
+    }
     // 컵과 병 사이 한 뼘. 두 시점에서 같은 첫 창을 쓰며 시점 환경설정은 건드리지 않는다.
     const shot=hud.rescueShot={eye:[53.77,2.19,13.29],target:[50.64,1.86,16.62]};
     yield* animate(.39,k=>{
@@ -96,7 +106,7 @@ export function cafeSignal(t,markSafe){
     markSafe('step');
     Object.assign(S.safePoint,{phase:'crossed',place:'매점 첫 창'});
     F.stepResume={...S.safePoint};record('signal',true);
-    U('toast','한겨울','손으로 저쪽을 가리켰어. 청록 문으로 돌아가자!',2.65);
+    U('toast','한겨울',F.yellowStraw?'내 컵 뒤에 민서가 있어! 청록 문으로 가자!':'손으로 저쪽을 가리켰어. 청록 문으로 돌아가자!',2.65);
   }
   return {close,tick,reply,clear};
 }

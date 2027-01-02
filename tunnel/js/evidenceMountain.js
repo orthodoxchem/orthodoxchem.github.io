@@ -149,7 +149,7 @@ const levels={
 
 // 인화지. 카메라의 좁은 화각으로 세 구역을 읽고 반사된 부분은 다른 각도에서 다시 본다.
 const photo={
- title:'한 글자 뒤의 경고',job:'로봇으로 쪽지의 나머지 세 조각 읽기',instrument:'접사 카메라',
+ title:'한 글자 뒤의 경고',job:'로봇으로 쪽지의 세 구역 찍기',instrument:'접사 카메라',
  start:()=>({pos:1,beam:0,read:[false,false,false],msg:''}),
  view(s){
    const bands=['마중길로','오지 마','꽃집 뒤'],ok=s.pos===1?s.beam===1:s.beam===0;
@@ -164,7 +164,7 @@ const photo={
      })+seg(16,175,464,175,line,5)+
      box(58+s.pos*153,143,58,27,blue)+circle(87+s.pos*153,143,13,ink)+circle(87+s.pos*153,143,8,mint)+
      times(2,i=>circle(70+s.pos*153+i*34,174,7,paper))+
-     label(240,195,'달라붙은 종이는 그대로 둔다',dim,14);
+     label(240,195,s.edge?(s.edge==='right'?'오른쪽':'왼쪽')+' 틈으로 진입 · 종이는 집게에 그대로':'달라붙은 종이는 그대로 둔다',dim,14);
    return {scene:frame('카메라 '+(s.pos+1)+'구역. '+(s.beam?'옆 조명':'위 조명')+'. '+bands.map((v,i)=>s.read[i]?v:i===s.pos&&ok?v:'안 보임').join(' / '),body),
     line:s.msg||'도윤 “나 종이 안 건드릴게. 로봇 밑에 불빛 보여? 그걸 옆으로 돌려 봐.”',
     goal:s.ready?'마중길은 끊겼다. 꽃집까지 가려면 물골목의 어떤 흔적을 따라갈까?':'조명을 바꿔 반사를 피하고 세 구역의 글씨를 한 번씩 찍자.',
@@ -173,7 +173,7 @@ const photo={
  },
  act(s,i){
    if(s.ready)return choose(s,i,[
-    result('도윤이 꽃집 배달 지도를 폈다. 겨울이 로봇 화면에 찍은 세 칸을 붙였다.','flowerMap','scan','쪽지의 ‘마’는 마중길과 오지 말라는 경고였다. 꽃집 배달 지도를 따라간다.'),
+    result('도윤이 꽃집 배달 지도를 폈다. 겨울이 로봇 화면에 찍은 세 칸을 붙였다.','flowerMap','scan','마중길로 오지 말라는 경고였다. 꽃집 배달 지도로 온실 가는 길을 찾는다.'),
     result('사진관 쪽문 너머에 어시장이 보인다. 도윤이 로봇 화면을 내게 돌렸다.','shopDoor','trail','두 번째 조각에 ‘오지 마’가 적혀 있다. 가게 쪽문으로 물골목을 가로지른다.')]);
    if(i<2){
      const n=s.pos+(i===0?-1:1);
@@ -186,7 +186,7 @@ const photo={
    if(!ok){s.msg='사진에 빛만 찍혔어. 불빛을 돌리면 어떨까?';return;}
    if(s.read[s.pos]){s.msg='찍어 둔 곳이야. 표시 없는 칸을 보자.';return;}
    s.read[s.pos]=true;
-   if(s.read.every(Boolean))ready(s,'도윤 “안 돼! ‘마중길로’ 뒤에 ‘오지 마’야. 여기 끝에 꽃집이라고 쓰여 있어.”');
+   if(s.read.every(Boolean))ready(s,'도윤 “봐, ‘마중길로 오지 마’. 끊어졌대. 꽃집 뒤로 돌아가자.”');
    else s.msg='사진을 저장했다. 빛이 닿는 모서리가 조금씩 다르다.';
  }
 };

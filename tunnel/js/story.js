@@ -41,7 +41,7 @@ export function createStory(env) {
     if(relayed)mood=undefined;
     S.speaker=id;
     if (actor) { actor.talk = clamp(text.length*.07, .65, 3.8); if (mood !== undefined) actor.mood = mood; }
-    U('line',name,text,{mood,wait:true}); ev('line',{who:name,text});
+    U('line',name,text,{mood,wait:true,joinPhoto:short&&S.ride==='classPic'}); ev('line',{who:name,text});
     // 같은 키로 타자 출력을 마치고, 대사를 넘기고, 다음 물건까지 잡지 않도록 한다.
     // 보고 있는 줄에서만 기다린다. 닫은 뒤의 첫 조작에는 지연을 두지 않는다.
     const manual=short&&!auto,reply=manual&&S.afterBeats;

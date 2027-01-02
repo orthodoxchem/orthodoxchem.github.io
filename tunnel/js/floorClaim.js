@@ -49,11 +49,11 @@ function view(q,map,s){
     make('번진 도장 비춰 보기','작업등 옆','비스듬히 비추기','쪽지 뒷면 · 붉은 도장',
       '리안 “비 안 맞은 모서리야. 옆에서 비추면 찍힌 자리가 보일 거야.”');
   if(n===5)return make('광장 방송대로 돌아가기','방송대','녹음함 열기','17번 깃발 반환표',
-    '도윤 “깃발 찾아간 사람이 우리 이름을 남긴 거네. 그 뒤에 나온 방송도 들어 보자.”');
+    '도윤 “우리 이름 쓴 사람도 사진관에 갔겠네. 깃발 찾은 뒤에 방송 또 없었어?”');
   const wrong=point===early;
   return make('쪽지를 남긴 시각의 방송 찾기',wrong?'08:15':'08:50',wrong?'08:15 듣기':'08:50 듣기',
     q.tried?'08:15엔 깃발만':helper,
-    q.tried?'겨울 “쪽지는 반환표에 찍혀 있었지. 나중 방송을 듣자.”':
+    q.tried?'겨울 “저땐 깃발을 돌려주기 전이야. 나중 방송을 듣자.”':
     '민서 “깃발에 쪽지를 묶으려면 먼저 깃발을 찾아야 했겠지?”');
 }
 function act(q,map,s){
@@ -66,17 +66,17 @@ function act(q,map,s){
     }
     q.done=true;
     const msg='“과학고 깃발 찾아가신 분, 안쪽 사진관에 사진 한 장 더 있어요. 마저 찾아가세요.”';
-    const memory='17번은 깃발의 접수번호다. 어제 깃발을 찾아간 사람이 반환표에 쓴 글을 사진관에서 뽑았다.';
+    const memory='17번은 깃발의 접수번호다. 어제 깃발을 찾아간 뒤에 누군가 손글씨를 사진으로 뽑아 깃대에 묶었다.';
     return {done:true,msg,evidence:{fact:q.map?'claimMap':'claimSeal',text:msg,memory,first:q.first}};
   }
   const n=q.stage++;
   if(n===0)return {done:false,msg:'“학교 깃발을 맡았습니다. 접수번호 17번.” 겨울 “그럼 우리가 본 깃발은?”'};
   if(n===1||n===2){
     if(n===1)q.first=point===intake?'in':'out';
-    return {done:false,msg:point===intake?'접수표 17번. 시장 입구에서 주운 학교 깃발 하나. 쪽지는 없다.':
+    return {done:false,msg:point===intake?'08시 10분. 경비원이 시장 입구에서 주운 깃발 하나를 맡겼다. 쪽지는 없다.':
       '08시 45분. 깃발을 찾아간 사람이 서명했다. 옆에 반쪽 해 모양의 도장이 찍혀 있다.'};
   }
-  if(n===3)return {done:false,msg:'민서 “우리 이름 쓴 자리 좀 봐. 펜 자국이 하나도 없어. 글씨를 사진으로 찍은 거야.”'};
+  if(n===3)return {done:false,msg:'민서 “이거 봐. 내 이름 옆에 손가락 끝도 같이 찍혔어. 이 쪽지, 사진이야!”'};
   if(n===4)return {done:false,msg:q.map?'배달 지도 속 사진관 도장이 반쪽 해와 맞닿았다. 반환표에도 같은 해가 있다.':
     '붉은 잉크 아래 반쪽 해가 드러났다. 17번 반환표와 같은 무늬다.'};
   return {done:false,msg:'방송이 두 개 남았다. 깃발을 돌려준 게 8시 45분이었지.'};

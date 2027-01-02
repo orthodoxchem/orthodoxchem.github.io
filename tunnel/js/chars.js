@@ -975,7 +975,7 @@ export async function createChars(engine, sim, opts = {}) {
       root.rotation.set(0, c.yaw, 0);
       // ── 보이는지, 얼마나 자주 갱신할지 ──
       const dx = e.x - cx, dz = e.y - cz, dist = Math.hypot(dx, dz), front = dx * fdx + dz * fdz; c.dist = dist;
-      const hidden = c.player?ctx.state!=='play':dist>far||(front< -2.5&&dist>3)||blocksPlayer(c,e,gy,ctx,close);
+      const hidden = c.player?(ctx.state!=='play'||!!ctx.story?.rescueShot?.detail):dist>far||(front< -2.5&&dist>3)||blocksPlayer(c,e,gy,ctx,close);
       c.hidden = hidden; root.visible = !hidden;
       c.acc += dt;
       if (hidden) { root.updateMatrix(); if (!e.alive && !c.frozen) { c.deadT = 1; } continue; }
@@ -1224,6 +1224,7 @@ export async function createChars(engine, sim, opts = {}) {
       const obj=new THREE.Group();holder.add(obj);
       const fabric=color=>keep(new THREE.MeshStandardMaterial({color,roughness:.74}));
       if(a.pose==='snap'){
+        obj.name='반 친구들을 모으는 휴대폰';
         part(obj,geoBar,phoneBack,0,0,0,.158,.079,.012);
         part(obj,geoBar,screen,0,0,-.0064,.149,.071,.001);
         part(obj,geoBar,badge,0,.037,0,.156,.005,.013);
@@ -1259,7 +1260,7 @@ export async function createChars(engine, sim, opts = {}) {
         bones:inst.bones.map(b=>b?[b.position.clone(),b.quaternion.clone()]:null)};
       const hipDelta=(model.hipsHeight-model.restPos[BI.leftUpperLeg*3+1])*scale;
       const standing=['stow','snap','call','lean'].includes(pose);
-      const a={id,x,z,turn,pose,standing,home:seat.home,inst,model,c,scale,snapshot,rian:pose==='rian'||id===1,chat:pose==='chat',phone:pose==='phone',
+      const a={id,x,z,turn,pose,standing,home:seat.home,photo:seat.photo,inst,model,c,scale,snapshot,rian:pose==='rian'||id===1,chat:pose==='chat',phone:pose==='phone',
         sleep:pose==='sleep',seat:.519+hipDelta,lap:.609,clock:id*2.753,elapsed:0};
       // 발목에서 바닥까지의 실측 길이를 반영한다. 키가 큰 학생은 그만큼 무릎과 손이 위로 온다.
       a.legs=['left','right'].map(side=>{
@@ -1290,12 +1291,14 @@ export async function createChars(engine, sim, opts = {}) {
       const {id,x,z,turn,pose,scale,model:md,inst,held}=a;
       const wave=pose==='call',snap=pose==='snap',stow=pose==='stow',lean=pose==='lean';
       const sideToAisle=x>=0?1:-1,phase=a.clock;
+      // 휴대폰을 든 도윤은 친구들을 모으다가 민서를 가린 걸 알고 옆으로 몸을 뺀다.
+      const gather=snap&&id===22,clear=gather&&cue.beat==='classJoin'?smooth(.08,.97,cue.since):0;
       const nod=Math.sin(t*2.2+phase),sway=Math.sin(t*1.4+.23*phase);
       const lift=.5+.5*Math.sin(1.67*t+phase),shake=Math.sin(t*7.7+phase);
       const eye=md.eyeHeight*scale;
       const camera=cue.look||[0,1.36,-1.72];
       const target=Math.atan2(x-camera[0],z-camera[2]);
-      const yaw=wave||snap?lerp(turn,target,.60):turn;
+      const yaw=gather?-.07:wave||snap?lerp(turn,target,.60):turn;
       const head=wave||snap?clamp(target-yaw,-.65,.65):.055*sway;
       const tilt=wave||snap?clamp(Math.atan2(eye-camera[1],Math.max(.5,z-camera[2])),-.18,.26):stow?-.49:.45;
       const bow=lean?.49+.088*nod:stow?.16+.058*lift:.055+.018*sway;
@@ -1310,13 +1313,19 @@ export async function createChars(engine, sim, opts = {}) {
       jointPos(lap,md,BI.leftFoot,footL);jointPos(lap,md,BI.rightFoot,footR);
       lap.hips[1]+=Math.max(md.restPos[BI.leftFoot*3+1]-footL[1],md.restPos[BI.rightFoot*3+1]-footR[1])/md.hipsHeight;
       rotX(q,BI.spine,bow*.62);rotX(q,BI.chest,bow*.38);
-      rotY(q,BI.chest,.055*sway+head*.26);rotZ(q,BI.spine,.028*nod);
+      rotY(q,BI.chest,.055*sway+head*.26);rotZ(q,BI.spine,.028*nod+.38*clear);
       rotX(q,BI.neck,(tilt-bow)*.44);rotX(q,BI.head,(tilt-bow)*.56+.034*nod);
       rotY(q,BI.head,head*.74);rotZ(q,BI.head,wave?.086+.045*sway:.019*sway);
-      const photoY=eye-.086+.014*nod,photoZ=.32+.018*sway;
+      // 렌즈를 향해 들었을 때 민서와 휴대폰이 포개진다. 세로에서는 한 뼘 더 뻗는다.
+      const photoZ=.32+.018*sway,frame=gather&&cue.beat!=='ride';
+      const depth=frame?1-(photoZ-z+.018)/-camera[2]:0;
+      const photoY=frame?lerp(lerp(camera[1],1.09,depth),eye-.5,clear)+.005*nod:eye-.127+.014*nod;
+      const photoX=frame?lerp(x+.07*photoZ-lerp(camera[0],-.683,depth),-.079,clear):gather?.135:0;
       const bagY=eye+.097+.081*lift,bagZ=.325+.055*lift;
       if(held){
-        if(snap){held.position.set(0,photoY,photoZ);held.rotation.set(tilt,.022*sway,.032*nod);}
+        if(snap){
+          held.position.set(photoX,photoY,photoZ);held.rotation.set(tilt+.62*clear,.022*sway,.032*nod);
+        }
         if(stow){held.position.set(0,bagY,bagZ);held.rotation.set(.11*lift,.095*sway,.037*nod);}
       }
       for(const side of ['left','right']){
@@ -1326,9 +1335,15 @@ export async function createChars(engine, sim, opts = {}) {
         if(stow){
           hx=s*.161;hy=bagY-.083+.014*s*nod;hz=bagZ-.061;
           handQuat(palms,right,-s*.14,.38,.9,-s,.57,0);bend=.40;py=-.4;
+        }else if(gather&&right){
+          // 휴대폰을 잡지 않은 쪽 손으로 가까이 오라는 손짓을 한다.
+          const beckon=.5+.5*Math.sin(t*5.7);
+          hx=lerp(-.32-.045*beckon,-.39,clear);hy=eye+.04-.085*beckon-.56*clear;
+          hz=.16+.12*beckon;handQuat(palms,true,-.2,1-.48*clear,-.61*beckon+clear,0,0,1);
+          bend=.11+.46*beckon*(1-clear);
         }else if(snap){
-          hx=s*.106;hy=photoY-.046+.004*s*nod;hz=photoZ-.015;
-          handQuat(palms,right,-s*.33,.9,.27,-s,-.26,.19);bend=.48;px=s*.58;
+          hx=photoX+s*(gather?.072:.106);hy=photoY-.046+.004*s*nod;hz=photoZ-.015-.026*clear;
+          handQuat(palms,right,-s*.33,.9,.27+.44*clear,-s,-.26,.19);bend=.48;px=s*.58;
         }else if(wave&&s===sideToAisle){
           hx=s*(.304+.061*shake);hy=eye+.079+.024*nod;hz=.146+.034*sway;
           handQuat(palms,right,s*.42*shake,1,.06,0,0,1);bend=.085;px=s*.94;
@@ -1348,7 +1363,7 @@ export async function createChars(engine, sim, opts = {}) {
         jointPos(lap,md,BI.leftHand,footL);
         held.position.set(footL[0]*scale-.011,footL[1]*scale+.049,footL[2]*scale+.068);
       }
-      const blink=(t*.31+id*.381)%1;
+      const blink=cue.beat==='classJoin'?1:(t*.31+id*.381)%1;
       inst.setExpression('blink',blink<.047?Math.sin(Math.PI*blink/.047):0);
       inst.setExpression('aa',(wave?.52:lean?.25:snap?.17:.08)*(.45+.55*Math.sin(t*8.2+phase)**2));
       inst.setExpression('joy',wave?.45+.11*sway:lean?.34:snap?.22:.09);
@@ -1380,15 +1395,19 @@ export async function createChars(engine, sim, opts = {}) {
     function posePassenger(a,t,cue){
       const {id,model:md,scale,inst,rian,phone,sleep,chat,turn}=a;
       const beat=cue.beat||'ride',phase=a.clock;
-      const tap=id===13&&beat.startsWith('backrest');
-      const aisle=(beat==='ride'||beat==='classPic')&&!cue.title,peek=aisle&&a.pose==='peek',sideToAisle=Math.sign(a.x)||1;
+      const reply=beat==='snackReply',tap=id===13&&(beat.startsWith('backrest')||reply);
+      const photo=beat==='classPic'||beat==='classJoin',aisle=(beat==='ride'||photo)&&!cue.title;
+      const winter=a.pose==='winter',minseo=id===13&&aisle,peek=aisle&&a.pose==='peek'&&!minseo;
+      const join=beat==='classJoin'?smooth(.18,1.08,cue.since):0,sideToAisle=Math.sign(a.x)||1;
+      const place=aisle&&a.photo,px=place?place[0]:a.x,pz=place?place[1]:a.z;
       if(a.standing){
         const standing=aisle||!a.home;
         if(a.held)a.held.visible=standing;
         if(standing){standPassenger(a,t,cue);return;}
         inst.root.position.set(a.home[0],0,a.home[1]+.012);inst.root.rotation.set(0,Math.PI,0);
-      }else if(a.pose==='peek'){
-        inst.root.position.set(a.x-(peek?.077*sideToAisle:0),0,a.z+(peek?-.068:.012));
+      }else if(a.pose==='peek'||a.photo){
+        inst.root.position.set(px-(peek?.077*sideToAisle:0),0,pz+(peek?-.068:.012));
+        if(a.cover)a.cover.position.set(px,0,pz-a.z);
       }
       const nod=Math.sin(t*1.64+phase), sway=Math.sin(2.15*t+phase*.24);
       const startle=rian?jolt:smooth(.08+.08*(id%5),.82,jolt);
@@ -1402,9 +1421,11 @@ export async function createChars(engine, sim, opts = {}) {
       }
       const look=cue.look||[.39,1.14,-.49];
       const face=clamp(Math.atan2(a.x-look[0],a.z+.012-look[2]),-.3,1.29);
-      const yaw=tap?-.32:rian?lerp(.21,face,focus)+.032*nod-.10*smile:peek?Math.atan2(a.x-look[0],a.z-look[2]):clamp(a.standing?0:turn,-1.15,1.15)+.038*nod;
-      const lean=tap?.52:rian?.027+.053*reach+.22*jolt:(phone?.10:sleep?.14:.018+.06*speaking)+.19*startle;
-      const pitch=rian?clamp(Math.atan2((a.seat+(md.eyeHeight-md.hipsHeight)*scale)-look[1],.86),-.20,.23)+.11*(1-focus)+.04*smile:
+      const portrait=photo&&(winter||rian||minseo);
+      const angle=Math.atan2(px-look[0],pz-look[2]);
+      const yaw=portrait?lerp(rian?1.04:winter?-.18:.44,angle,join):tap?-.32:rian?lerp(.21,face,focus)+.032*nod-.10*smile:peek?Math.atan2(a.x-look[0],a.z-look[2]):clamp(a.standing?0:turn,-1.15,1.15)+.038*nod;
+      const lean=winter?.052+.82*(1-join):tap?.52:rian?.027+.053*reach+.22*jolt:(phone?.10:sleep?.14:.018+.06*speaking)+.19*startle;
+      const pitch=portrait?lerp(winter?.94:rian?.31:-.14,Math.atan2(a.seat+(md.eyeHeight-md.hipsHeight)*scale-look[1],pz-look[2]),join):rian?clamp(Math.atan2((a.seat+(md.eyeHeight-md.hipsHeight)*scale)-look[1],.86),-.20,.23)+.11*(1-focus)+.04*smile:
         phone?.64-.40*startle:sleep?.49-.31*startle:.044+.042*nod;
       rotY(q,BI.spine,yaw*.19);rotY(q,BI.chest,yaw*.20);
       rotX(q,BI.spine,lean*.57+.009*nod);
@@ -1414,6 +1435,7 @@ export async function createChars(engine, sim, opts = {}) {
       rotX(q,BI.neck,pitch*.42);
       rotX(q,BI.head,pitch*.58-lean*.62+speaking*.036*Math.sin(t*6.4)-.055*brace);
       rotZ(q,BI.head,(rian?.03+.11*smile:sleep?.16*Math.sign(turn||1):.015*nod)-.046*brace);
+      if(winter||rian&&photo)rotZ(q,BI.spine,(winter?1:-1)*.184*join);
       if(peek){
         rotZ(q,BI.spine,-sideToAisle*(.33+.025*nod));rotZ(q,BI.chest,-sideToAisle*.19);
         rotZ(q,BI.head,sideToAisle*.29);rotX(q,BI.head,-.17);
@@ -1425,13 +1447,27 @@ export async function createChars(engine, sim, opts = {}) {
         palms.copy(atRest[side]);
         if(tap&&left){
           // 등받이 윗부분에 손등이 닿는 시각은 노크 효과음과 같다.
-          const tick=cue.tapTime,leave=beat==='backrest3'?smooth(.12,.62,tick):0;
+          const tick=cue.tapTime,leave=reply?1:beat==='backrest3'?smooth(.12,.62,tick):0;
           const next=beat==='backrest1'?.19:beat==='backrest2'?.52:Infinity;
           const gap=Math.min(tick,Math.max(0,next-tick));
           x=lerp(.193,x,leave);y=lerp(1.039,y,leave);
           z=lerp(.534-.119*smooth(.014,.092,gap),z,leave);
           handQuat(palms,false,.13,-.21,1,0,-1,0);
           palms.slerp(atRest.left,leave);roll=.74-.58*leave;
+          if(reply){
+            // 세 번 두드린 손을 들어 매점으로 같이 가자는 손짓을 한다.
+            const lift=smooth(.05,.6,cue.since),come=.5+.5*Math.sin(5.2*t);
+            x=lerp(x,.338,lift);y=lerp(y,.963+.024*come,lift);z=lerp(z,.38,lift);
+            handQuat(palms,false,.05,1,.43-.79*come,0,0,1);
+            palms.slerp(atRest.left,1-lift);roll=.16+lift*(.05+.53*come);
+          }
+        }else if(minseo&&photo&&!left){
+          x=-.215;y=1.281;z=.302;
+          handQuat(palms,true,0,-.94,.28,1,0,0);roll=1;
+        }else if(rian&&photo&&left){
+          // 촬영 직전 겨울의 소매를 당겨 렌즈 쪽을 보게 한다.
+          x=.34-.073*join;y=.806+.05*join;z=.197-.126*join;
+          handQuat(palms,false,1,.04,-.21,0,-1,0);roll=.44;
         }else if(peek&&sign===sideToAisle){
           const wave=Math.sin(t*6.5+phase);
           x=sign*(.409+.043*wave);y=1.119+.024*nod;z=.14;
@@ -1451,10 +1487,10 @@ export async function createChars(engine, sim, opts = {}) {
         curl(q,side,roll,roll*.88,roll*.54,roll*.65);
       }
       if(a.ear)a.ear.visible=beat==='ear'&&reach>.5;
-      const blink=(t*.32+id*.381)%1;
+      const blink=beat==='classJoin'?1:(t*.32+id*.381)%1;
       inst.setExpression('blink',sleep?1-startle:blink<.046?Math.sin(Math.PI*blink/.046):0);
       inst.setExpression('aa',peek?.25+.13*nod:speaking*(.18+.32*Math.abs(Math.sin(t*12.6+phase)))+.15*brace);
-      inst.setExpression('joy',beat==='impact'||beat==='palm'?0:rian?smile*.42:peek?.48:chat?.26:.04);
+      inst.setExpression('joy',beat==='impact'||beat==='palm'?0:reply&&tap?.46:portrait?.12+join*.49:rian?smile*.42:peek?.48:chat?.26:.04);
       inst.setExpression('surprised',.7*brace);inst.setExpression('sorrow',0);inst.setExpression('angry',0);
       inst.applyPose(lap);inst.commit();inst.flushExpressions();
     }
@@ -1463,10 +1499,14 @@ export async function createChars(engine, sim, opts = {}) {
       const beat=cue.beat||'ride';
       const mix=(a,b,speed)=>first?b:lerp(a,b,1-Math.exp(-Math.max(0,dt)*speed));
       reach=mix(reach,beat==='ear'?1:0,6); brace=mix(brace,beat==='palm'||beat==='impact'?1:0,8);
-      jolt=mix(jolt,beat==='impact'?1:0,10);focus=mix(focus,beat==='ride'||beat==='classPic'?0:1,5.5);
+      jolt=mix(jolt,beat==='impact'?1:0,10);focus=mix(focus,beat==='ride'||beat==='classPic'||beat==='classJoin'?0:1,5.5);
       smile=mix(smile,cue.mood==='joy'&&beat==='ear'?1:0,6);
       voiced=mix(voiced,cue.talk?1:0,14);
       for(const a of people.values()){
+        if(a.pose==='winter'){
+          a.inst.root.visible=beat==='classPic'||beat==='classJoin';
+          if(!a.inst.root.visible)continue;
+        }
         if(a.id===13){
           const out=cue.leftSeat&&beat!=='satchel';
           if(a.cover)a.cover.visible=!cue.leftSeat;
@@ -1475,7 +1515,7 @@ export async function createChars(engine, sim, opts = {}) {
           if(beat==='satchel'){leaveSeat(a,cue.since,dt);continue;}
         }
         a.elapsed+=dt;
-        if(beat!=='impact'&&beat!=='palm'&&!a.rian&&!a.standing&&a.pose!=='peek'&&!first&&a.elapsed<(Math.abs(a.z)>3?.10:.055))continue;
+        if(beat!=='impact'&&beat!=='palm'&&!a.rian&&!a.standing&&!a.photo&&a.pose!=='winter'&&a.pose!=='peek'&&!first&&a.elapsed<(Math.abs(a.z)>3?.10:.055))continue;
         a.elapsed=0;
         posePassenger(a,time,cue);
       }

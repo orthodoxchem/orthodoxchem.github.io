@@ -4,7 +4,10 @@ import {deskBell} from './deskBell.js';
 import {dynamo} from './ridgePost.js';
 import {lodgeCall} from './lodgeCall.js';
 import {stairDrain} from './stairDrain.js';
+import {modelWheel} from './modelWheel.js';
 import {postFilm} from './postFilm.js';
+import {photoWick} from './photoWick.js';
+import {awningRain} from './awningRain.js';
 import {printShop} from './printShop.js';
 import {landingTray} from './landingTray.js';
 import {signFilm} from './signFilm.js';
@@ -112,6 +115,8 @@ export function labPreset(day,site,station){
   return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',boothScan:key==='8-4B',bridgeScan:key==='3-6B',pondScan:key==='5-2B',...(key==='8-6A'?{deckScan:true}:{}),...(key==='13-2A'?{foldScan:true}:{}),flowerScan:key==='4-5B',flowerCall:key==='4-5A',
     ...(key==='3-4A'?{ticketScan:true}:{}),
     ...(key==='2-3A'||key==='2-3B'?{atticPhoto:station}:{}),
+    ...(key==='4-1B'?{awningRain:true}:{}),
+    ...(key==='4-3B'?{wick:true}:{}),
     ...(key==='4-2A'||key==='4-2B'?{printShop:station}:{}),
     ...(key==='1-2B'?{trailLight:true}:{}),
     ...(key==='1-3A'?{wetRail:true}:{}),
@@ -131,6 +136,7 @@ export function labPreset(day,site,station){
     ...(key==='1-1B'?{landing:true}:{}),
     ...(key==='5-3A'||key==='5-3B'?{seedTray:station}:{}),
     ...(key==='5-1B'||key==='5-1A'?{storm:true}:{}),
+    ...(key==='6-1A'?{exhibit:'rain'}:key==='6-2B'?{exhibit:'jet'}:key==='6-2A'?{exhibit:'belt'}:{}),
     ...(key==='11-1B'?{shutterScan:true}:{}),
     ...(key==='9-4B'?{fountainScan:true}:key==='9-4A'?{fountain:true}:{}),
     ...(key==='10-5B'?{earLead:true}:{}),
@@ -156,6 +162,8 @@ export function createLab(kind,seed=0,day=1,options={}){
     options.sign==='B'?signFlow({svg,box,line,txt,dot,grid,btn},options):
     options.roofRadio?roofRadio({svg,line,box,dot,txt,grid,btn},options.westTower):
     options.atticPhoto?atticPhoto({svg,line,box,dot,txt,grid,btn,note},options.atticPhoto==='B',options.photoClip):
+    options.awningRain?awningRain({svg,line,box,dot,txt,grid,btn},options):
+    options.wick?photoWick({svg,line,box,dot,txt,grid,btn},options):
     options.printShop?printShop({svg,line,box,dot,txt,grid,btn},options):
     options.dawn&&kind==='echo'?gateDawn({svg,line,box,dot,txt,grid,btn},options.pair):
     options.dawn&&kind==='pipe'?railSpout({svg,line,box,dot,txt,grid,btn}):
@@ -190,6 +198,7 @@ export function createLab(kind,seed=0,day=1,options={}){
     kind==='rove'&&options.shutterScan?shutterScout({svg,line,txt,box,dot,grid,btn},options.footSteps):
     kind==='rove'&&options.foldScan?foldScout({svg,line,txt,box,dot,grid,btn},options):
     kind==='pipe'&&options.stairDrain?stairDrain({svg,line,txt,box,dot,grid,btn},options.nozzle):
+    options.exhibit?modelWheel({svg,line,txt,box,dot,grid,btn},options):
     kind==='rove'&&options.deckScan?deckScout({svg,line,txt,box,dot,grid,btn},options.lens):
     kind==='rove'&&scout?scout({svg,line,txt,box,dot,note,grid,btn,dx,dy},scout===pondScan?!!options.rimClear:lead):factory(rng,level,options);
   let closed=false;

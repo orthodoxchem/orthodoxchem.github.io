@@ -1124,7 +1124,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
    }
-   if(page==='lab'&&['두 줄의 안내','식당의 손 그림자','빗물통 아래 시간표','내일의 두 문','송신실 미닫이문','사라진 두 줄','역 광장 물받이','지붕 위 수신기','온실 물받이','창 너머 우산','드론 착륙대','산장 안테나','야간 당직의 전화'].includes(game.lab?.title)){
+   if(page==='lab'&&['방송함 빗소리','사진 밑 물막','두 줄의 안내','식당의 손 그림자','빗물통 아래 시간표','내일의 두 문','송신실 미닫이문','사라진 두 줄','역 광장 물받이','지붕 위 수신기','온실 물받이','창 너머 우산','드론 착륙대','산장 안테나','야간 당직의 전화'].includes(game.lab?.title)){
      const i=({KeyA:2,ArrowLeft:2,KeyD:0,ArrowRight:0,KeyW:3,ArrowUp:3,KeyS:1,ArrowDown:1,Backspace:4,KeyE:5,Enter:5})[e.code];
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
@@ -1139,7 +1139,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
    }
-   if(page==='lab'&&game.lab?.title==='계단 배수관'){
+   if(page==='lab'&&['계단 배수관','모형 누수계','시험 수차','우회 물길'].includes(game.lab?.title)){
      const i=({KeyD:0,ArrowRight:0,KeyS:1,ArrowDown:1,KeyA:2,ArrowLeft:2,KeyW:3,ArrowUp:3,Backspace:4,KeyE:5})[e.code];
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}

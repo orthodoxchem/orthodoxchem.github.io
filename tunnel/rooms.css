@@ -96,6 +96,10 @@
 #ui .dlg-next{bottom:14px}
 #ui .dlg.k-narr .dlg-next{border-top-color:#e1b977}
 #ui .dlg.k-narr .dlg-next:after{color:#f0ce99}
+#ui .dlg.join-photo .dlg-box{padding-bottom:36px}
+#ui .dlg.join-photo.wait.done .dlg-next{animation:none;bottom:16px}
+#ui .dlg.join-photo.wait.done .dlg-next:after{content:'Enter  고개 들기';font-style:normal;color:var(--sp);font-size:14px}
+#ui.is-touch .dlg.join-photo.wait.done .dlg-next:after{content:'눌러서 고개 들기'}
 @media(max-width:730px),(max-height:540px){#ui .walk-to{bottom:calc(91px + var(--sb));max-width:54vw;font-size:12px;padding:6px 9px!important}}
 #ui .title-hook{font-size:clamp(14px,1.3vw,18px);line-height:1.63}
 

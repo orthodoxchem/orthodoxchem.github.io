@@ -164,7 +164,7 @@ function createActionCue(root){
     }
     if(row.hidden){row.hidden=false;root.classList.add('cue-active');}
     if(row.dataset.kind!==kind){
-      row.dataset.kind=kind;marks.hidden=kind!=='beats';track.hidden=kind!=='lift';quantity.hidden=kind==='beats';
+      row.dataset.kind=kind;marks.hidden=kind!=='beats';track.hidden=kind==='beats';quantity.hidden=kind==='beats';
     }
     let message='',value='',tone='',action='';
     if(kind==='beats'){
@@ -185,11 +185,14 @@ function createActionCue(root){
       value=(Math.ceil(time*10)/10).toFixed(1)+'초';
       if(time<=2||!near&&!state.lift.pulling)tone='urgent';
     }else{
-      const {left,ready,miss,fit}=state.tug;
-      value=left===0?'리안이 받치는 중':'도윤이 카트를 드는 중';
-      message=ready?(fit?'지금 밀어 넣어!':left?'먼저 온 쪽은?':'가방을 가운데로!'):miss?'아직 걸려. 조금 더!':'앞바퀴를 봐!';
+      const {left,ready,miss,fit,rise,lead,step,arrow}=state.tug;
+      const ratio=Math.floor(clamp(rise||0,0,1)*200);
+      if(previousRatio!==ratio){fill.style.transform='scaleX('+(ratio/200)+')';previousRatio=ratio;}
+      value=left===0?'가운데':(lead>0?'오른쪽':'왼쪽')+' 바퀴';
+      message=!fit?'가방 옮기기':ready?'지금 밀어 넣어!':miss?'아직 낮아!':'눈금까지 기다려';
       tone=ready&&fit?'ready':'wait';
-      if(ready)action=touch?'사용':'E';
+      if(!fit)action=touch?arrow:step;
+      else if(ready)action=touch?'사용':'E';
     }
     if(row.dataset.tone!==tone){
       row.dataset.tone=tone;root.classList.toggle('cue-wait',tone==='wait');
@@ -270,6 +273,8 @@ export async function createUI(root, api) {
       #ui .cue-beats .filled{background:#95f5dc;border-color:#95f5dc;box-shadow:0 0 8px #91f9dd66}
       #ui .cue-track{position:absolute;inset:auto 0 0;height:4px;background:#8095a34d}
       #ui .cue-track i{display:block;height:100%;background:var(--cue);transform-origin:left}
+      #ui .action-cue[data-kind=tug] .cue-track{height:6px}
+      #ui .action-cue[data-kind=tug] .cue-track:after{content:"";position:absolute;left:52%;bottom:0;height:9px;border-left:2px solid white;box-shadow:-1px 0 #192331}
       #ui.cue-wait:not(.is-battle) .walk-to.arrived{color:#ffdf99;background:#292319f2;border-color:#f6cf8677}
       #ui.cue-wait:not(.is-battle) .walk-to.arrived kbd{display:none}
       @media(max-width:600px),(max-height:530px){
@@ -401,6 +406,7 @@ export async function createUI(root, api) {
     ln.open = true; ln.who = who; ln.text = text; ln.wait = opts.wait !== false; ln.bark = opts.wait === false; ln.n = 0; ln.acc = 0; ln.hold = 0; ln.done = false; ui.lineDone = false;
     const kind = who == null ? 'narr' : SPEAKER[who] || 'other';
     dlg.className = 'dlg k-' + kind + (ln.bark ? ' bark' : '') + (ln.wait ? ' wait' : '');
+    if(opts.joinPhoto)dlg.classList.add('join-photo');
     dlg.style.setProperty('--sp', opts.color || '');
     if (!opts.color) dlg.style.removeProperty('--sp');
     show(dlgName, who != null); dlgWho.textContent = who || '';
@@ -630,7 +636,7 @@ export async function createUI(root, api) {
       const witness=st?.nav?.witness,fine=!!st?.instrument&&!witness;
       hatchAvailable=fine&&!!st?.nav?.hold;
       if(!hatchAvailable){input.holdCancel=input.hatchHeld=false;hatchFinger=null;}
-      if(st?.four)setTxt(actButtonText,'actionButton',st.nav?.firstWindow?'비추기':witness?witness.phase===2&&witness.side===0?'손잡기':'부르기':hatchAvailable?(st.nav.liftLabel||'밀기'):fine?'확인':'사용');
+      if(st?.four)setTxt(actButtonText,'actionButton',st.nav?.firstWindow?'비추기':st.nav?.useLabel|| (witness?witness.phase===2&&witness.side===0?'손잡기':'부르기':hatchAvailable?(st.nav.liftLabel||'밀기'):fine?'확인':'사용'));
       show(tbPal,fine||!!(st?.hot?.near&&st.hot.key==='R'));
       setTxt(palButtonText,'palButton',st?.nav?.liftLabel?'리안':fine?'미세 조절':'지원');
       return;
@@ -690,7 +696,7 @@ export async function createUI(root, api) {
     if (ring) { setTxt(hotLabel, 'hl', hot.label || ''); const nr = !!hot.near; if (C.hn2 !== nr) { C.hn2 = nr; cls(hotEl, 'near', nr); } }
     const near = !talk && ((hot && hot.near && !hot.guided) || pr), label = near ? (hot && hot.near ? hot.label : pr.text) || '' : '', key = near ? (hot && hot.near ? hot.key : pr.key) || 'F' : 'F';
     if (C.pn !== !!near) { C.pn = !!near; show(promptEl, !!near); }
-    const waiting=st?.four&&(st.beats?.rest||st.tug&&!st.tug.ready);
+    const waiting=st?.four&&(st.beats?.rest||st.tug&&(!st.tug.ready||!st.tug.fit));
     const action=!talk&&!waiting&&(st?.nav?.near||st?.nav?.firstWindow)?st.nav.key:'';
     cls(tbAct,'hot',!!near||action==='E');
     cls(tbPow,'hot',action==='Space');

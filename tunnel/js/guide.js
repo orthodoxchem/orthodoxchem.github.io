@@ -13,6 +13,10 @@ export function makeGuide({tale,ui,root,onReach}){
     if(tale.S?.allowWalkAhead&&!tale.hud.talk&&!tale.goal){
       tale.S.walkAhead=!tale.S.walkAhead;return;
     }
+    // 선반과 창가를 고르는 동안, 도착 직후의 고개 돌리기까지 기다릴 필요는 없다.
+    if(near()&&tale.goal.switchRoute){
+      cancel();target=tale.goal;target.switchRoute();ttl=0;return;
+    }
     if(!eligible()||target){cancel();return;}
     if(tale.goal.sweep){tale.goal.sweep();return;}
     target=tale.goal;ttl=0;
@@ -24,7 +28,7 @@ export function makeGuide({tale,ui,root,onReach}){
     // 터치는 '비추기'와 '청록 문으로'가 나란히 있다. 마우스로는 E와 같은 조사 버튼이다.
     if(eligible()&&tale.goal.firstWindow&&!root.classList.contains('is-touch')){cancel();tale.interact();return;}
     if(eligible()&&tale.goal.rescue){cancel();onReach?.();tale.interact();return;}
-    if(!near()){toggle();return;}
+    if(!near()||tale.goal.switchRoute&&root.classList.contains('is-touch')){toggle();return;}
     cancel();
     if(tale.goal.pass||tale.goal.pickBar||tale.goal.rhythm?.rest)return;
     if(low(tale.goal)){
@@ -206,7 +210,7 @@ export function makeGuide({tale,ui,root,onReach}){
     const here=near(),walking=!!target&&!here,sit=here&&low(g);
     const pass=four&&here&&(g.pass||g.pickBar),rest=four&&here&&g.rhythm?.rest;
     const tug=four&&here&&h.tug;
-    const k=!here?'G':sit?'C':pass||rest||(tug&&!tug.ready)?'':g.act==='pal'?'R':h.hot?.key||'E';
+    const k=!here?'G':sit?'C':pass||rest||(tug&&(!tug.ready||!tug.fit))?'':g.act==='pal'?'R':h.hot?.key||'E';
     if(!here)plan(g);
     const direct=four&&!here&&!walking&&path?straight(g):null;
     let point=here?g.face||[g.x,g.y]:direct||waypoint();
@@ -269,10 +273,11 @@ export function makeGuide({tale,ui,root,onReach}){
       if(here&&g.nearHelp)help=g.nearHelp;
       if(g.other){
         const other=g.other.name==='선반'?'매점 뒤 선반':'창가 주황 고리';
-        help=here?(touch?'아래 버튼으로 선택':'E로 선택')+' · 다른 길은 '+other:
-          (walking?help:touch?'자동 이동 버튼':'G로 '+g.place+' 이동')+' · 다른 길은 '+other;
+        help=here?(touch?'사용 · '+(g.other.name==='선반'?'선반으로 이동':'창가로 이동'):'E로 선택 · G로 '+other+' 이동'):
+          (walking?help:touch?pathHint+' · 자동 이동':pathHint+' · G 이동')+' · 다른 길은 '+other;
       }
       if(arrival&&!sit)action=arrival;
+      if(g.switchRoute&&touch&&here)action=g.other.name==='선반'?'선반으로 이동':'창가로 이동';
       if(g.lightCue&&!here&&!walking){
         arrow=g.lightCue.arrow;
         help=g.lightCue.help+(touch?' · 자동 이동 버튼':' · G 자동 이동');
@@ -295,6 +300,7 @@ export function makeGuide({tale,ui,root,onReach}){
       h.nav.firstWindow=true;
       h.nav.title='리안과 창 너머를 살필까?';
     }
+    if(g.switchRoute&&here)h.nav.useLabel=g.other.name==='선반'?'짐 띄우기':'선반 들기';
     el.hidden=!!pass;
     el.disabled=!!(rest||g.waitFlask);
     key.hidden=!inputKey||touch&&g.firstWindow===true;

@@ -129,6 +129,19 @@ export function createStepArt(engine){
   bowl.scale.set(1,1.5,.45);
   const reflection=mesh(spoon,new T.TorusGeometry(.064,.009,6,18),0xffdf8f,0,-.004,0,'컵에 비친 빛',true);
   reflection.rotation.x=Math.PI/2;
+  // 겨울이 한 잔 더 부탁했을 때만. 창틀의 노란 턱 안에 끼어 있어 컵보다 빨대가 크게 떤다.
+  const juice=group(sill,'민서가 사 둔 두 번째 음료');
+  juice.position.set(-.005,.039,.025);juice.visible=false;
+  mesh(juice,new T.CylinderGeometry(.079,.054,.19,24),0xffecd1,0,.095,0,'종이컵');
+  mesh(juice,new T.CylinderGeometry(.074,.066,.068,24),0x178976,0,.109,0,'옥색 띠',true);
+  mesh(juice,new T.CylinderGeometry(.081,.085,.018,24),0xe5f4f1,0,.195,0,'뚜껑',true);
+  const straw=group(juice,'창가의 노란 빨대');
+  straw.position.set(.003,.202,0);
+  mesh(straw,new T.CylinderGeometry(.009,.009,.177,10),0xffce26,0,.081,0,'빨대',true);
+  for(let i=0;i<5;i++)mesh(straw,new T.CylinderGeometry(.011,.011,.005,10),0xf39c12,0,.14+i*.007,0,'주름',true);
+  const tip=group(straw,'꺾인 끝');
+  tip.position.y=.167;tip.rotation.z=.94;
+  mesh(tip,new T.CylinderGeometry(.009,.009,.08,10),0xffce26,0,.038,0,'노란 끝',true);
   const latch=mesh(sill,new T.TorusGeometry(.085,.018,7,18),amber,.298,-.083,-.064,'창틀 고리',true);
   const ripples=Array.from({length:2},()=>mesh(sill,new T.TorusGeometry(.094,.009,6,30),0xfff5ce,-.07,.043,.004,'떨리는 물무늬',true));
   const beads=Array.from({length:3},(_,i)=>mesh(sill,new T.SphereGeometry(.024-i*.003,6,5),0xb6f2ff,0,0,0,'튄 물방울',true));
@@ -136,6 +149,9 @@ export function createStepArt(engine){
   function update(q){
     if(disposed)return;
     const age=q.echo?q.time-q.echo.hit:4;
+    juice.visible=!!q.yellowStraw;
+    const pulse=Math.exp(-5*age)*Math.sin(41*age);
+    juice.rotation.z=pulse*.043;straw.rotation.z=-.14-.34*pulse;
     spoon.rotation.z=.091+.35*Math.exp(-6*age)*Math.sin(age*45);
     reflection.visible=!!q.echo?.lit||age<.28;
     latch.rotation.x=.27+.72*Math.exp(-6*age)*Math.sin(age*43);

@@ -182,7 +182,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     pairShot(true);S.framed=!!t.hud.rescueShot;
     const face=view.yaw;
     if(S.framed)me.dir=view.yaw=Math.atan2(min.y-me.y,min.x-me.x);
-    yield* say(13,'겨울아… 나 또 두고 갈 거야?','fear');
+    yield* say(13,F.yellowStraw?'아까 같이 간댔잖아. 이번엔 같이 가 줘.':'겨울아… 나 또 두고 갈 거야?','fear');
     if(S.framed)me.dir=view.yaw=face;
     t.hud.rescueShot=null;S.framed=false;
     yield* focus(min.x,min.y,-.24,.32);
@@ -191,7 +191,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
   if(phase==='start'){
     yield* reach(13,'민서에게 가방 고리 내밀기',
       ['방금 받은 가방의 노란 고리를 민서 오른손에 대 줘.'],
-      {r:1.12,place:'매점 발판',reason:'겨울 “같이 가자.”'});
+      {r:1.12,place:'매점 발판',reason:F.yellowStraw?'겨울 “이번엔 같이 가. 잡아.”':'겨울 “같이 가자.”'});
     yield* standUp();
     S.framed=true;
     yield* say(13,'잡았어. 천천히 걸어 줘. 뛰면 놓쳐.');
@@ -207,14 +207,20 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
       [paired?'매점 왼쪽 끝을 돌아 선반에 붙거나, 오른쪽 창가 짐의 주황 고리 앞으로 가.':'선반 끝까지 나와. 왼쪽에 손잡이, 오른쪽 창가에 주황색 고리가 있어.','선반을 받치면 매점 뒤로, 짐을 옮기면 창가로 민서가 지나갈 수 있어.'],
       {r:.8,place:'선반 손잡이',reason:'민서와 5호차 끝 사다리까지 가자',
         tick(g){
-          const far=g.walkChoice?g.walkChoice==='창가 짐':paired?me.x>52.7&&me.y>=15.62:dist(me,...front)<dist(me,...rear);
-          chosen=far?'front':'rear';
-          const [x,y,h]=far?front:rear,[ox,oy]=far?rear:front;
-          Object.assign(g,{x,y,h,arrival:far?'창가 짐 띄우기':'리안과 선반 받치기',
-            place:far?'창가 짐':'선반 손잡이',face:far?[paired?54.92:56.94,16.69]:[paired?54.27:58.17,14.91],
-            atHint:far?'짐 밑에 손을 뻗어. 다시 선반 쪽으로 가도 돼.':paired?'이쪽 끝을 띄워. 리안이 반대쪽에서 받칠 수 있어.':'리안과 선반을 들거나, 창가 짐 앞에서 다른 길을 열어.',
-            other:{x:ox,y:oy,name:far?'선반':'창가 짐'}});
+          // 선반에 닿아도 결정 전에는 창가 길과 왕복할 수 있다. 모서리에서 좌우로 흔들리지 않게 한다.
+          const far=g.walkChoice?g.walkChoice==='창가 짐':paired?me.x>52.47&&me.y>=15.62:dist(me,...front)<dist(me,...rear);
+          showRoute(g,far);
         }});
+    function showRoute(g,far){
+      chosen=far?'front':'rear';
+      const [x,y,h]=far?front:rear,[ox,oy]=far?rear:front;
+      Object.assign(g,{x,y,h,arrival:far?'창가 짐 띄우기':'리안과 선반 받치기',
+        place:far?'창가 짐':'선반 손잡이',face:far?[paired?54.92:56.94,16.69]:[paired?54.27:58.17,14.91],
+        atHint:far?'이 짐을 띄우면 창가 길이 열려. 선반으로 가려면 짐을 돌아 나가야 해.':
+          paired?'리안과 이 끝을 받쳐. 창가로 가려면 뒤로 물러나 매점 모서리를 돌아야 해.':'여길 들거나 반대쪽 창가에서 짐을 띄워.',
+        other:{x:ox,y:oy,name:far?'선반':'창가 짐'},
+        switchRoute(){g.walkChoice=far?'선반 손잡이':'창가 짐';showRoute(g,!far);}});
+    }
     q.route=chosen;holdAtPost();
     if(chosen==='rear'){
       snd('creak');sim.gesture(pal,'reach');

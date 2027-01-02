@@ -221,16 +221,21 @@ export function fourScript(t){
     S.ride='ride';pal.pose=null;pal.mood=null;
     mountRear(t,true);
     ev('chapter',{n:1,title:'터널에 들어가기 전'});
-    yield* lines('수학여행 첫날. 사진 한 장 찍자고 우리 반 서른 명이 3호차에 다 모였다.');
+    yield* lines('수학여행 첫날. 선생님이 카메라를 들자 우리 반 서른 명이 3호차에 모였다.');
     S.ride='classPic';
-    yield* say(1,'한겨울, 뒤에 서면 또 안 나와. 이리 와.');
-    snd('tick');U('fade',.42,.06);yield* animate(.13,()=>{});U('fade',0,.31);
+    yield* say(1,'겨울아, 내 옆에! 안경만 나와. 도윤아, 민서 가렸어!');
+    S.ride='classJoin';
+    yield* animate(1.65,()=>{});
+    snd('shutter');U('fade',.26,.055);yield* animate(.085,()=>{});U('fade',0,.13);
+    yield* animate(.52,()=>{});
+    U('fade',1,.15);yield* animate(.18,()=>{});U('fade',0,.24);
     let hit=0;
     yield* knock('내 등받이',()=>{S.ride='backrest'+(++hit);});
-    yield* say(null,'뒷자리 민서가 내 등받이를 쳤다. 두 번, 쉬고 한 번. 매점에 같이 가자는 신호다.');
+    // 겨울이 실제로 대답한 말만 이후 매점과 발판에 남긴다.
     S.ride='ear';
-    yield* say(0,'민서야, 오늘은 혼자 갔다 와. 나 좀 자자…');
-    // 졸기 전 마지막으로 본 노란 고리. 이때만 통로로 내보내고 사고 컷에 다시 앉히지 않는다.
+    F.yellowStraw=(yield* choose('snack','뒷자리 민서가 내 등받이를 두 번, 쉬고 한 번 쳤다. 매점에 같이 가자는 신호다.',
+      ['“오늘은 혼자 갔다 와. 나 좀 잘게.”','“나도 갈게. 내 거엔 노란 빨대 꽂아 줘.”']))===1;
+    // 민서가 먼저 떠난다. 가방의 노란 고리는 발판에서 다시 잡는다.
     S.ride='satchel';
     yield* animate(2.6,()=>{});
     U('fade',1,.28);
@@ -250,7 +255,7 @@ export function fourScript(t){
     flood(.015,.015,0,'');snd('drip');
     yield* checkRear(t,{focus,reach,knock});
     yield* say(1,'이번엔 옆문 쪽이야. 두 번 치고… 끊겼어.');
-    yield* say(0,'매점에 민서 혼자 있잖아. 리안아, 옆문부터 열자!');
+    yield* say(0,F.yellowStraw?'민서가 매점에서 나 기다려. 리안아, 옆문 열자!':'매점에 민서 혼자 있잖아. 리안아, 옆문부터 열자!');
     S.framed=false;
   }
 
@@ -445,9 +450,10 @@ export function fourScript(t){
     put(1,51.87,18.92,'crouch',Math.PI);pal.lookId=13;pal.mood='fear';
     shift(me,51.63,16.31,2.01);view.yaw=2.01;view.pitch=-.38;
     U('fade',0,.54);yield* animate(.56,()=>{});
-    yield* lines('리안과 함께 민서를 매점 옆 발판에 앉혔다. 아직 발밑까지는 물이 차지 않았다.',
-      [13,F.cafeSignal?'창에서 네 불빛이 딱 보이는데… 그때부터 눈물이 나는 거야.':'나 계속 두드렸는데… 왜 이제 와.','sorrow'],
-      [0,'혼자 가라고 해서 미안해. …야, 너 소매에 피가!'],
+    yield* lines(
+      [13,F.yellowStraw?(F.cafeSignal?'창에 불 들어왔을 때… 너인 줄 알았어. 네 컵 거기 뒀거든.':'내가 네 것도 사 놨는데… 너 왜 이렇게 안 와.'):
+        (F.cafeSignal?'창에서 네 불빛이 딱 보이는데… 그때부터 눈물이 나는 거야.':'나 계속 두드렸는데… 왜 이제 와.'),'sorrow'],
+      [0,F.yellowStraw?'늦어서 미안해. …민서야, 팔에 피 나잖아!':'혼자 가라고 해서 미안해. …야, 너 소매에 피가!'],
       [1,'민서야, 거기 계속 누르고 있어. 구급함 내가 꺼낼게.']);
     yield* reach([51.46,18.03,.74],'민서의 왼팔 살피기',
       ['매점 옆 발판에 앉은 민서에게 가.'],{r:.93,face:[50.66,18.36],reason:'민서 소매가 피로 젖는다',atHint:'민서가 누르고 있는 왼팔을 살펴봐.'});
@@ -758,7 +764,7 @@ export function fourScript(t){
       min.bagHand=null;min.pose=null;min.lookId=0;
       yield* frameGate(0,-.23);
       yield* animate(.31,v=>moveCart(1,.17+.12*v));
-      yield* say(22,'묶었어! 근데 당기니까 카트가 돌아! 먼저 튀어나온 바퀴 밑에 가방 가운데를 대 줘!');
+      yield* say(22,'묶었어! 당길 때마다 한쪽이 먼저 튀어나와. 그 바퀴 들리면 가방 넣어!');
       brake=yield* cartBrake(t,{cart,reach,moveCart,carryBag,vertical,close});
       rise=brake.rise;
     }else{
@@ -896,7 +902,7 @@ export function fourScript(t){
     F.exitLeft=S.flood.remaining;
     stop();snd('dark');S.power=.12;
     if(stayed){F.stayed=true;return;}
-    yield* say(13,heard?'겨울아, 도윤이가 아까 거기서 한 발도 못 움직였어!':'겨울아! 잠깐, 도윤이 안 왔어!');
+    yield* say(13,heard?'겨울아, 아까 손이 안 펴진다고 했지? 도윤이 어디 있어?':'겨울아! 잠깐, 도윤이 안 왔어!');
     yield* focus(66.84,15.46,-.11);
   }
 
@@ -1207,9 +1213,9 @@ export function fourScript(t){
       if(!S.retrying)yield* lines([0,'도윤아, 나 여기 있어. 리안아! 옆문 좀 잡아 줘!'],
         [1,'나 혼자? …알았어. 대신 문이 내려오면 바로 뛰어!','fear']);
       yield* focus(74.37,15.52,-.05,.29);
-    }else if(!S.retrying)yield* lines([13,'저기… 아직도 카트 손잡이를 잡고 있어!'],
+    }else if(!S.retrying)yield* lines([13,F.strap?'끈이 버티고 있는데… 쟤 아직도 손잡이를 못 놔. 나 갈래.':'내가 바퀴 막아 놨잖아… 도윤아! 거기 있어. 내가 갈게!'],
       [1,'잠깐, 민서야! 지금 돌아가면 우리도 못 나가!','fear'],
-      [13,'나도 저기 혼자 있었어. 너희가 대답해 줬을 때까지.'],
+      [13,F.yellowStraw?'나도 기다려 봤어. 온다고 해 놓고… 아무도 안 오는 거.':'나도 저기 혼자 있었어. 너희가 대답해 줬을 때까지.'],
       [0,'리안아, 여기 문 좀 잡아 줘. 민서랑 내가 데려올게.']);
     yield* holdExit(t);pal.mood='fear';min.mood='sorrow';min.lookId=-1;
     if(F.exitLeft<braceLeft&&!S.retrying)U('toast','홍리안','문 잡았어! 내가 버틸 테니까 도윤이 데려와!',3);

@@ -18,7 +18,7 @@ function view(q,map,s){
       '숫자판이 창가 레일에 걸려 있다. 도윤 쪽으로 돌아가 같이 받치자.',
     meter:'손가락 셋',prompt:'창틀에 함께 걸기'};
   return {point,balance,face:0,showHero:here,title:'리안 옆 빈자리로 나가기',marker:'빈자리',
-    hint:here?'겨울 “은결아, 나 여기 있어!”':'리안 “한겨울, 뒤에 서면 또 안 나와. 이리 와.”',
+    hint:here?'겨울 “은결아, 나 여기 있어!”':'리안 “겨울아, 내 옆에! 또 안경만 나와.”',
     meter:here?'다시 네 손가락':'손가락 셋',prompt:'은결에게 손 흔들기'};
 }
 function act(q,map,s){
@@ -29,7 +29,7 @@ function act(q,map,s){
   }
   if(q.stage===1){
     q.stage=2;
-    return {done:false,msg:'리안 “한겨울, 뒤에 서면 또 안 나와. 이리 와.”'};
+    return {done:false,msg:'리안 “겨울아, 내 옆에! 또 안경만 나와.”'};
   }
   q.done=true;
   return {done:true,msg:'은결이가 손가락 넷을 펴고 다리에서 물러났다. 나도 손을 흔들었다.'};
