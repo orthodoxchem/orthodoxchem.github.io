@@ -58,6 +58,11 @@ export function expedition(store){
     record.active=a;store.set('field14',record);
   }
   const key=()=>a.day+'-'+(a.site+1);
+  function pondName(){
+    if(key()!=='5-2')return;
+    const old=(Array.isArray(a.work.B)||s.visited.includes('B'))&&!a.layout?.pondScan;
+    map.labels.B=old?'탐사차':'탐사정';
+  }
   function facts(){
     const history={};
     for(const d of record.days){
@@ -95,6 +100,7 @@ export function expedition(store){
       if(memory?.version===1&&typeof memory.strap==='boolean')a.escape={...memory};
     }
     const action=floorFor(map);
+    pondName();
     if(action&&!Array.isArray(a.work[action.focus]))map.labels[action.focus]=action.label;
     if(evidence())map.labels.A=evidence().instrument;
     save();
@@ -120,6 +126,7 @@ export function expedition(store){
     if(s.visited.includes('A'))a.log.pop();
     delete a.facts[key()];
     a.fails++;a.work={};a.checkpoint=null;a.team=null;closeLab();s=fresh(attempt);
+    pondName();
     if(evidence())map.labels.A=evidence().instrument;
     save();
   }
@@ -137,6 +144,7 @@ export function expedition(store){
     old.limit+=18*(Math.min(3,old.attempt)-Math.min(3,cp.field.attempt));
     old.mode=s.mode;old.detour=false;old.shortcut=null;
     s=old;a.pack=cp.pack;a.log.length=cp.clues;
+    pondName();
     if(evidence())map.labels.A=evidence().instrument;
     save();return true;
   }
@@ -166,6 +174,22 @@ export function expedition(store){
       return [brief.job,tip,brief.after];
     }
     if(k==='A')return [evidence()?.job||brief.job,brief.why,brief.after];
+    if(key()==='5-2'){
+      if(k==='B'&&map.labels.B==='탐사정'){
+        return ['물속 발판에 흰 줄 걸기','흙탕물 아래 발판이 안 보여. 줄에 적힌 수심은 45cm야.',
+          s.visited.includes('F')?'흰 줄이 팽팽해졌다. 민서가 줄을 따라 우산 쪽으로 성큼성큼 간다.':
+            '흰 줄이 물 위에 떠올랐다. 리안 “잠깐, 민서야! 물가에 쏟아진 화분부터 치워야 해.”'];
+      }
+      if(k==='F'&&!s.visited.includes('B'))return ['리안과 화분 치우기','깨진 화분이 물가까지 굴러왔다. 리안이 반대쪽을 잡았다.',
+        '리안 “여기서 띄우면 되겠다. 잠깐만, 우산까지 얼마나 깊은지 보고 가자.”',map.pair[3]];
+      if(k==='F'&&s.visited.includes('B'))return ['리안과 화분 치우기','민서가 줄을 따라가려다 깨진 화분 앞에서 멈췄다.',
+        '리안 “이제 발밑은 괜찮아. 민서야, 같이… 잠깐!”\n민서가 먼저 줄을 잡고 우산 쪽으로 간다.',map.pair[3]];
+    }
+    if(k==='B'&&key()==='4-2'&&a.facts['4-1'])return [
+      brief.extra[0],a.facts['4-1'].fact==='claimMap'?
+        '배달 지도에서 봤던 반쪽 해다. 어느 문패인지 빛을 보내 보자.':
+        '리안이 비를 막아 준 자리의 반쪽 해다. 두 문패 중 어디에 있을까?',
+      '오른쪽 문패에 반쪽 해가 보인다. 어제의 반환표 도장과 꼭 맞는다.'];
     if(k==='B')return brief.extra||side[map.aux];
     if(k==='F'){
       const [job,why,done,obstacle]=map.pair;
@@ -235,7 +259,10 @@ export function expedition(store){
     if(a.day===1&&a.site===1&&k==='B'&&a.drone===undefined)a.drone=!a.work[k]?.length;
     // 구버전에서 열어 봤다면 빈 입력 배열도 유지한다. 현재 판의 변경값은 재개·초기화 때도 같다.
     const slot=a.site+k;
-    if(!Array.isArray(a.work[k]))a.layout={slot,...labPreset(a.day,a.site,k)};
+    if(!Array.isArray(a.work[k])){
+      a.layout={slot,...labPreset(a.day,a.site,k)};
+      if(a.layout.pondScan)a.layout.rimClear=s.visited.includes('F');
+    }
     const preset=a.layout?.slot===slot?a.layout:{};
     lab=createLab(kind,(map.seed+(k==='B'?3967:0))%10000,a.day,{...preset,drone:a.day===1&&a.site===1&&k==='B'&&a.drone===true});
     lab.setMuted(true);
@@ -296,7 +323,7 @@ export function expedition(store){
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
-    get instrument(){return items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
+    get instrument(){return lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];

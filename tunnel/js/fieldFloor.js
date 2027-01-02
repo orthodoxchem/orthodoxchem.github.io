@@ -8,6 +8,7 @@ import {floorLight} from './floorLight.js';
 import {floorGlass} from './floorGlass.js';
 import {floorHeadset} from './floorHeadset.js';
 import {floorCorner} from './floorCorner.js';
+import {floorAtlas} from './floorAtlas.js';
 import {floorCrossing} from './floorCrossing.js';
 import {floorBeacon} from './floorBeacon.js';
 import {floorPond} from './floorPond.js';
@@ -26,7 +27,11 @@ import {floorWindow} from './floorWindow.js';
 import {floorEarbuds} from './floorEarbuds.js';
 import {floorVent} from './floorVent.js';
 import {floorMarket} from './floorMarket.js';
-const actions=[floorMarket,floorVent,floorEarbuds,floorWindow,floorSiphon,floorLanding,floorRunoff,floorRoll,floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorTeam,floorCrossing];
+import {floorClaim} from './floorClaim.js';
+import {floorEaves} from './floorEaves.js';
+import {floorMooring} from './floorMooring.js';
+import {floorRoof} from './floorRoof.js';
+const actions=[floorRoof,floorMooring,floorEaves,floorClaim,floorMarket,floorVent,floorEarbuds,floorWindow,floorSiphon,floorLanding,floorRunoff,floorRoll,floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorAtlas,floorTeam,floorCrossing];
 
 export const floorFor=map=>actions.find(a=>a.key===map.day+'-'+(map.site+1));
 

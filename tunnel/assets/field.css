@@ -146,6 +146,7 @@ body:has(#field:not([hidden])){touch-action:pan-y}
  #field .lab .flex{gap:5px}
  #field .lab .flex button{font-size:12px;min-height:36px;padding:.3em .65em}
  #field .lab .fl-work .fl-panel{max-width:64vh;margin:0 auto}
+ #field .lab .fl-work .pond-screen .fl-panel{max-width:94vh}
  #field .lab h2{font-size:17px}
  #ui .title .title-go:has(.btn-field) button:not([hidden]){min-height:34px}
 }

@@ -38,6 +38,24 @@ function siphonPanel(p){
  <text x="218" y="144" text-anchor="middle">받는 수조</text></g></svg>`;
 }
 
+// 가방을 향할 때와 작업대 밖에서는 수첩을 접는다. H에서도 같은 두 기록을 보여 준다.
+function claimPanel(c){
+ if(!c)return '';
+ const n=c.n,one=n>=3||c.first==='in',two=n>=3||c.first==='out';
+ const choose=n===6,first=choose?'08:15':'접수표',last=choose?'08:50':'반환표';
+ const box=(name,lead,line,on)=>'<div style="flex:1;min-width:0;padding:4px 1px;border-radius:6px;background:'+
+   (c.here===name?'#65502a':on?'#15504b':'#183447')+'"><b style="display:block;font-size:13px;color:#fff1c8">'+
+   lead+'</b><span style="font-size:12px;color:#edfff7">'+line+'</span></div>';
+ const title=!n?'17번 · 학교 깃발':n===1?'17번 · 둘 다 확인':n===2?'17번 · 남은 장부':
+   n===3?'17번 · 쪽지 앞면':n===4?(c.map?'배달 지도와 대조':'옆에서 도장 비추기'):n===5?'17번 · 반쪽 해':'17번 · 어느 녹음?';
+ const label=n===3?'손글씨 인화지':n===4?'번진 도장':n===5?'반환표와 일치':c.tried?'08:15엔 깃발만':'';
+ return '<section style="background:#081c29f7;padding:5px;border-radius:9px;text-align:center;line-height:1.36;color:#a4f3e5;font-size:13px">'+
+  title+'<div style="display:flex;gap:4px;margin-top:3px">'+
+  box(choose?first:'접수대',(choose||n===1?'서 · ':'')+first,choose?'방송':one?'08시 10분':'미확인',one)+
+  box(choose?last:'반환대',(choose||n===1?'북 · ':'')+last,choose?'방송':two?'08시 45분':'미확인',two)+
+  '</div>'+(label?'<div style="margin-top:3px">'+label+'</div>':'')+'</section>';
+}
+
 function chart(map,s,aim,plan){
  const trail=plan.steps,stops=new Map();
  const closed=new Set(s.floor?.blocked?.map(([x,z])=>x+z*map.w));
@@ -204,6 +222,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
     <div class="map-toggle">${btn('view','시점')+btn('map','지도')}</div>
     <div class="manual">${[0,3,2,1].map(i=>btn('move-'+i,arrows[i],'','aria-label="'+dirs[i]+'"')).join('')}</div>
     ${game.map.day===6&&game.map.site===4?'<div class="hose-view" style="position:absolute;left:8px;top:max(88px,12vh);width:min(320px,calc(100% - 163px),46vh);pointer-events:none"></div>':''}
+    ${game.map.day===4&&!game.map.site?'<div class="claim-view" style="position:absolute;left:7px;top:max(88px,11vh);width:min(228px,calc(100% - 152px));pointer-events:none"></div>':''}
+    ${game.map.day===12&&game.map.site===4?'<div class="atlas-view" style="position:absolute;left:7px;top:max(87px,11vh);width:min(216px,calc(100% - 152px),36vh);pointer-events:none"></div>':''}
     <footer class="bar"><div class="lead" aria-live="polite"></div><div class="flex cmds"></div></footer>`;
    hud();root.focus({preventScroll:true});
  }
@@ -212,6 +232,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    const {s,map,active:a}=game,c=s.tiles[s.z][s.x],rem=s.limit-s.spent;
    const {k,direct,fast,plan,dest,route:moveHint}=directions(map,s);
    const task=s.floor?.focus===k?s.floor:null;
+   if(day===12&&map.site===4) $('.atlas-view').innerHTML=task?.atlas?floorFor(map).panel(task.atlas):'';
+   if(day===4&&!map.site)$('.claim-view').innerHTML=claimPanel(task?.claim);
    if(day===6&&map.site===4)$('.hose-view').innerHTML=task?.profile&&s.mode==='over'&&s.x===15&&s.z<=4?siphonPanel(task.profile):'';
    const alt=k!=='P'&&c===game.alternate,ready=alt||onPoint(s,k)||c==='P'&&!s.visited.includes('P');
    const heading=game.job(k)[0];
@@ -527,7 +549,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
       return;
     }
     case 'view':game.s.mode=game.s.mode==='over'?'first':'over';faceDevice(game.s);
-      if((day===13||day===7)&&game.map.site===4&&game.s.mode==='over')game.s.lookAway=true;
+      if(game.s.mode==='over'&&((day===13||day===7)&&game.map.site===4||day===7&&game.map.site===0))game.s.lookAway=true;
       game.save();return note(game.s.mode==='first'?'좌우로 돌기 · 앞으로 걷기':'위에서 보기 · 위쪽이 북쪽이야.');
     case 'map':return mapUI();
     case 'parallel':if(game.prioritize(game.alternate)){
@@ -554,7 +576,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      const tip=onPoint(s,aim)?'여기서 '+(floor?.prompt||(aim==='P'?'챙기기':'조작하기'))+' E':route;
      const extra=plan.loses?'이 길은 도착 전에 잠겨.':plan.gate?'지름길 · '+viaGate(plan.gate):'';
      const more=aim==='P'?'가방을 챙기면 '+marker(map,s,s.focus)+' 안내로 돌아간다.':hint;
-     return modal('why',`<div class="kicker">${txt(map.place)}　 /　 ${txt(dest)}</div><h2>${txt(title)}</h2>${siphonPanel(floor?.profile)}
+     return modal('why',`<div class="kicker">${txt(map.place)}　 /　 ${txt(dest)}</div><h2>${txt(title)}</h2>${siphonPanel(floor?.profile)}${claimPanel(floor?.claim)}${floor?.atlas?floorFor(map).panel(floor.atlas):''}
      <p class="clue">${[floor?.meter,tip,extra].filter(Boolean).map(txt).join('<br>')}</p>
      <p>${txt(more)}</p>${row(playButton(),btn('map','지도'),aim==='P'?btn('detour','우회 취소'):btn('journal','모은 단서'))}`);}
     case 'journal':return modal('journal',`<div class="kicker">${day}일차　 /　 기록</div><h2>${txt(game.chapter.title)}</h2>
@@ -633,7 +655,11 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(page==='album'&&['Space','KeyE','Enter'].includes(e.code)){
      e.preventDefault();if(!e.repeat)command(albumPhase==='door'?'group':albumPhase==='class'?'aboard':'answer');return;
    }
-   if(page==='lab'&&['끝방 수색 로봇','운반교 수색 로봇'].includes(game.lab?.title)){
+   if(page==='lab'&&game.lab?.title==='꽃집 수색 로봇'){
+     const k=({KeyD:0,ArrowRight:0,Digit2:1,Numpad2:1,KeyA:2,ArrowLeft:2,Digit1:3,Numpad1:3,Backspace:4,KeyE:5})[e.code];
+     if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
+   }
+   if(page==='lab'&&['끝방 수색 로봇','운반교 수색 로봇','연못 탐사정'].includes(game.lab?.title)){
      const k=({KeyD:0,ArrowRight:0,KeyS:1,ArrowDown:1,KeyA:2,ArrowLeft:2,KeyW:3,ArrowUp:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
    }

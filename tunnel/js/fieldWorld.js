@@ -774,6 +774,20 @@ export function createFieldWorld(engine,chars){
     }else if(map.labels?.[c]==='수조'){
       tube(x,y+.23,z,.771,.5,.771,0x457b91);tube(x,y+.49,z,.79,.09,.79,white);
       tube(x,y+.538,z,.693,.03,.693,0x57d2ea);
+    }else if(map.labels?.[c]==='탐사정'){
+      // 연못에 띄우기 전, 두 부력통 사이의 송수파기가 보이는 소형 탐사정.
+      box(x,y+.067,z,.89,.11,.94,0x164961);
+      for(const side of [-1,1]){
+        box(x+side*.242,y+.181,z,.141,.149,.694,amber);
+        tube(x+side*.242,y+.18,z+.345,.141,.147,.142,amber);
+        box(x+side*.242,y+.191,z-.277,.149,.165,.062,black);
+      }
+      box(x,y+.253,z,.582,.068,.34,white);
+      tube(x,y+.172,z+.074,.106,.144,.106,black);
+      box(x,y+.354,z,.247,.151,.237,steel);
+      light(x,y+.368,z+.123,.123,.05,.022,0x7cf6ff);
+      rod(x-.105,y+.4,z-.071,x-.105,y+.574,z-.071,.024,black);
+      light(x-.105,y+.583,z-.071,.049,.048,.05,amber);
     }else if(map.labels?.[c]==='탐사차'){
       box(x,y+.198,z,.46,.23,.64,amber);
       for(const s of [-1,1])for(const d of [-1,1])tube(x+s*.28,y+.15,z+d*.245,.24,.139,.24,black,PI/2);
@@ -951,6 +965,26 @@ export function createFieldWorld(engine,chars){
     for(const pin of markers){
       pin.model=new T.Group();scene.add(pin.model);
       const b=batch(pin.model);equipment(b,pin.c,0,0,0);keep(b.finish());
+      if(day===4&&site===4&&pin.c==='B'){
+        // 북쪽 통로에서 로봇 뒤로 보이는 꽃집 호출벨. 다가가기 전부터 꽃술이 깜박인다.
+        const bell=new T.Group();pin.model.add(bell);
+        bell.rotation.y=1.32;bell.position.set(.111,.185,.04);
+        const pole=batch(bell);
+        pole.box(-.315,.389,-.25,.082,1.15,.083,0x31564d);
+        pole.box(-.315,.769,-.25,.105,.548,.535,0x193541);
+        pole.box(-.249,.583,-.25,.045,.027,.257,0x70b684);
+        for(let j=0;j<6;j++){
+          const a=j*PI/3;
+          pole.rock(-.249,.83+.133*Math.sin(a),-.25+.133*Math.cos(a),.089,.176,.173,0xff7659);
+        }
+        pole.rock(-.211,.83,-.25,.096,.174,.174,0x9a4724);
+        keep(pole.finish());
+        pin.flower=new T.Group();pin.flower.name='꽃집 호출등';bell.add(pin.flower);
+        const lamp=batch(pin.flower);
+        lamp.part('rock',-.186,.83,-.25,.125,.214,.214,0xffec7a,0,0,0,'lit');
+        lamp.light(-.315,1.048,-.25,.108,.026,.383,0xffec7a);
+        keep(lamp.finish());
+      }
     }
   }
   function student(id){
@@ -1256,6 +1290,7 @@ export function createFieldWorld(engine,chars){
         const dx=here&&fp?.22*Math.sin(a)+(pair?.18:0)*Math.cos(a):pair?-.16:here?.21:0;
         const dz=here&&fp?.22*Math.cos(a)-(pair?.18:0)*Math.sin(a):pair?.21:here?-.04:0;
         m.model.position.set(x+dx,y,z+dz);m.model.visible=!done&&!task;
+        if(m.flower)m.flower.visible=elapsed%1.65<.71||elapsed%1.65>1.53;
         m.model.rotation.y=here&&fp?a-PI:0;
         m.model.scale.setScalar(pair?.56:here?.78:1);
         if(!fp&&c==='>')m.model.scale.y=.65;

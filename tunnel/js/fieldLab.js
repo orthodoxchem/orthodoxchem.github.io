@@ -1,5 +1,7 @@
 import {roomScout} from './roomScout.js';
 import {bridgeScout} from './bridgeScout.js';
+import {pondScan} from './pondScan.js';
+import {flowerScout,bloom} from './flowerScout.js';
 // 현장 장비 8종. 상태는 세션 안에만 두고, 빛·물·신호는 같은 상태에서 계산해 그린다.
 // solution()은 검사용 초기 해법의 복사본이다. 조작 화면은 플레이어의 입력만 반영한다.
 const MINT='#86e7cd', INK='#101f2c', PALE='#edf6f3', AMBER='#ffbf77', DIM='#91abb9', EDGE='#426075';
@@ -63,15 +65,19 @@ const offsetBySite={
 export function labPreset(day,site,station){
   const key=day+'-'+(site+1)+station;
   // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
-  return {roomScan:key==='2-2A',bridgeScan:key==='3-6B',westSignal:key==='3-4B',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
+  return {roomScan:key==='2-2A',bridgeScan:key==='3-6B',pondScan:key==='5-2B',flowerScan:key==='4-5B',flowerCall:key==='4-5A',
+    westSignal:key==='3-4B',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
 }
 export function createLab(kind,seed=0,day=1,options={}){
   const factory={power,mirror,balance,echo,pipe,tide,radio,rove}[kind];
   if(typeof factory!=='function')throw new RangeError('알 수 없는 현장 장비');
   const level=day<4?0:day<8?1:day<12?2:3;
   const rng=random(seed+(options.offset??0),day,kind);
-  const scout=options.bridgeScan?bridgeScout:options.roomScan?roomScout:null;
-  const lab=kind==='rove'&&scout?scout({svg,line,txt,box,dot,note,grid,btn,dx,dy}):factory(rng,level,options);
+  const scout=options.pondScan?pondScan:options.flowerScan?flowerScout:options.bridgeScan?bridgeScout:options.roomScan?roomScout:null;
+  // B의 카메라와 A의 호출기는 같은 벨을 본다. fieldGame에서 B에 더한 3967을 되돌려 같은 음을 표시한다.
+  const lead=scout===flowerScout?echoNotes(random((seed+6033)%10000+(offsetBySite['4-5A']??0),day,'echo'),level)
+    .slice(0,2).map(n=>tonesText[n]).join(' · '):'';
+  const lab=kind==='rove'&&scout?scout({svg,line,txt,box,dot,note,grid,btn,dx,dy},scout===pondScan?!!options.rimClear:lead):factory(rng,level,options);
   let closed=false;
   return {
     title:lab.title,get goal(){return lab.goal;},get hint(){return lab.hint;},
@@ -325,13 +331,18 @@ function balance(rng,l){
 }
 
 // 신호음을 재생할 때마다 예전 예약음을 중단한다. 배경 오디오를 바꾸지 않으며 소리가 없어도 풀 수 있다.
-function echo(rng,l){
+const tonesText=['','도','미','솔','시'];
+function echoNotes(rng,l){
   const count=[4,5,6,8][l],tones=l?4:3,reverse=l>=2;
   const notes=range(count).map(()=>1+rng(tones));
   if(new Set(notes).size<2)notes[count-1]=notes[0]%tones+1;
   if(reverse&&notes.every((v,i)=>v===notes[count-1-i]))notes[count-1]=notes[0]%tones+1;
+  return notes;
+}
+function echo(rng,l,{flowerCall}={}){
+  const notes=echoNotes(rng,l),count=notes.length,tones=l?4:3,reverse=l>=2;
   const path=reverse?notes.slice().reverse():notes.slice();
-  const tags=['','도','미','솔','시'],hz=[0,261.63,329.63,392,493.88];
+  const tags=tonesText,hz=[0,261.63,329.63,392,493.88];
   let cursor=0,revealed=true,muted=false,ctx=null,nodes=[];
   function stop(){
     for(const o of nodes){try{o.stop();}catch{/* 이미 끝난 소리 */}}
@@ -376,7 +387,8 @@ function echo(rng,l){
     },
     view(){
       const sx=i=>24+(i+.5)*372/count,sy=v=>122-(v-1)*28;
-      let s=txt(12,18,'녹음된 신호',PALE,16,'start')+txt(408,18,reverse?'← 오른쪽부터':'왼쪽부터 →',AMBER,16,'end');
+      let s=(flowerCall?bloom(24,13,.42)+txt(46,18,'꽃집 벨  '+tags[notes[0]]+' · '+tags[notes[1]],PALE,16,'start'):
+        txt(12,18,'녹음된 신호',PALE,16,'start'))+txt(408,18,reverse?'← 오른쪽부터':'왼쪽부터 →',AMBER,16,'end');
       for(let j=1;j<=tones;j++)s+=line(26,sy(j),402,sy(j),EDGE,1.3)+txt(11,sy(j)+5,tags[j],DIM,14);
       notes.forEach((v,i)=>{
         const k=reverse?count-1-i:i,done=k<cursor,show=revealed||done;

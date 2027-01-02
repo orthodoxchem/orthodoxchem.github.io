@@ -65,14 +65,14 @@ const trace=(shift,gain,color,attr='')=>stroke(samples.map((v,i)=>(i?'L':'M')+(7
 const receiver=device('아직 보낼 수 없는 답장','끊긴 안내 방송을 이어 듣고 답장 녹음하기','휴대 녹음기',
   ()=>({offset:2,gain:1}),s=>{
     if(s.step){
-      const body=text(240,62,'“이곳 송신실은 침수됐습니다…”',amber,18)+
+      const body=text(240,62,'“송신실 이전 안내입니다…”',amber,18)+
         stroke('M90 87h300',edge,2)+
         row(2,i=>{const x=130+i*220;return box(x-99,91,198,72,panel,edge)+
           text(x,119,i?'도윤 → 민서':'민서 → 은결',paper,18)+
           text(x,146,i?'열차에서 못 한 말':'넷이 다 무사하다고',mint,16);})+
         text(240,186,'이 녹음기는 소리를 저장만 해. 전송은 안 돼.',dim,15);
       return {
-        scene:frame('휴대 녹음기','빈칸 한 개',body,'송신실 침수. 민서가 은결에게, 또는 도윤이 민서에게.'),
+        scene:frame('휴대 녹음기','빈칸 한 개',body,'송신실 이전 안내. 민서가 은결에게, 또는 도윤이 민서에게.'),
         line:'민서 “은결이한테 답장이라도 남겨 둘래.” 도윤이 손을 들었다. “민서야, 나도… 너한테 하고 싶은 말이 있어.”',
         goal:'녹음 한 건이 더 들어간다. 누구 목소리를 담을까?',
         buttons:['민서의 안부 · 지도','도윤의 속마음 · 구조판'],
