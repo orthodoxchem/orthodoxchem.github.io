@@ -224,7 +224,27 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
   function* standUp(){
     min.grip=null;min.pose=null;min.lookId=0;
     pal.mood='fear';
-    yield* focus(through?52.48:55.68,through?14.69:16.76,-.15,.45);
+    const gx=through?52.48:55.68,gz=through?14.69:16.76;
+    yield* focus(gx,gz,-.15,.45);
+    // 문턱 구석에서 고리를 내밀면 등이 벽을 향한다. 그때만 민서 옆으로 돌아 통로를 향한다.
+    if(sim.block(me.x-.97*Math.cos(view.yaw),me.y-.97*Math.sin(view.yaw))){
+      const x=min.x,z=min.y,a=Math.atan2(me.y-z,me.x-x),b=Math.atan2(gz-z,gx-x);
+      const r=dist(me,x,z),turn=Math.atan2(Math.sin(b-a),Math.cos(b-a));
+      const point=(d,u)=>{
+        const theta=a+d*Math.min(1,u*1.5);
+        const rad=lerp(r,.61,Math.min(1,u*4))+.36*blend(Math.max(0,3*u-2));
+        return [x+rad*Math.cos(theta),z+rad*Math.sin(theta)];
+      };
+      for(const d of [turn,turn-Math.sign(turn)*Math.PI*2]){
+        if(Array.from({length:36},(_,i)=>point(d,(i+1)/36)).some(p=>sim.block(...p)))continue;
+        yield* animate(.36+.23*Math.abs(d),v=>{
+          const [px,pz]=point(d,blend(v));
+          me.walk+=dist(me,px,pz);view.yaw=Math.atan2(gz-pz,gx-px);
+          shift(me,px,pz,view.yaw);
+        });
+        break;
+      }
+    }
     // 발판에 앉았다가 일어나며 겨울의 등이 향한 쪽에 선다.
     const mx=min.x,mz=min.y,d=Math.atan2(me.y-mz,me.x-mx);
     const tx=me.x-.97*Math.cos(view.yaw),tz=me.y-.97*Math.sin(view.yaw);
@@ -255,9 +275,11 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     }
     // 지나온 길을 따라간다. 멀리 떨어진 채 카운터를 가로지르거나 뒤에서 순간 이동하지 않는다.
     const line=[[me.x,me.y]];
-    let dash=0,stuck=0;
+    let dash=0,stuck=0,nearExit=false;
+    const tips=[through?'리안이 든 선반 아래로 걸어가.':'짐을 치운 앞 통로를 따라 걸어가.',
+      '민서와 보폭을 맞추며 매점 끝까지 가. 저 앞 5호차 유리문이 보여야 해.'];
     const crossed=yield* reach(end,through?'민서와 매점 뒤로 건너기':'민서와 창가 앞 통로 건너기',
-      [through?'리안이 든 선반 아래로 걸어가.':'짐을 치운 앞 통로를 따라 걸어가.','뛰면 민서가 고리를 놓쳐. 민서와 보폭을 맞추자.'],
+      tips,
       {pass:true,r:.49,accept:()=>false,place:through?'매점 뒤':'매점 앞',reason:'뛰지 말고 민서와 함께 걷자',
         tick(g,dt){
           const prev=line[line.length-1];
@@ -266,8 +288,9 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
           dash=me.sprint?dash+dt:Math.max(0,dash-2*dt);
           if(gap>2.42||(dash>.31&&gap>1.27))return false;
           while(line.length>1&&dist(min,...line[0])<.17)line.shift();
-          let [tx,tz]=line[0];
-          if(line.length>2&&dist(min,...line[0])<.29&&sim.los(min.x,min.y,...line[2]))[tx,tz]=line[2];
+          // 두 걸음 앞을 따라잡았으면 지나온 지점도 지워야 다음 모퉁이로 진행한다.
+          if(line.length>2&&dist(min,...line[0])<.29&&sim.los(min.x,min.y,...line[2]))line.splice(0,2);
+          const [tx,tz]=line[0];
           const len=dist(min,tx,tz)||1;
           const amount=Math.min(len,dt*(me.sprint?1.44:3.61),Math.max(0,gap-.88));
           const oldX=min.x,oldZ=min.y;
@@ -280,8 +303,17 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
           if(gap>.8)min.lookId=0;
           // 민서가 모퉁이를 다 돌아야 리안이 손을 놓는다.
           const clear=min.x>=58.06;
+          const next=me.x>=57.65;
+          if(nearExit!==next){
+            nearExit=next;
+            if(next)t.hints('매점 끝이야. 5호차 유리문이 보이는 가운데 통로로 조금만 더 걸어가.');
+            else t.hints(...tips);
+          }
+          // 양쪽 통로가 만나는 길목이다. 민서까지 모퉁이를 돌면 작은 원으로 되돌아갈 필요가 없다.
+          if(clear&&me.x>=59.1&&me.y>=15.12&&me.y<=17.77){
+            g.x=me.x;g.y=me.y;
+          }
           g.pass=clear||dist(me,...end)>.49;
-          if(!clear&&dist(me,...end)<=.49)return false;
           stuck=gap>1.24&&moved<.002?stuck+dt:0;
           if(stuck>.52)return false;
         }});

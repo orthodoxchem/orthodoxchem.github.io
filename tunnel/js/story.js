@@ -109,7 +109,7 @@ export function createStory(env) {
       }else if(g.act==='pal'){
         if(!here)local='5호차 유리문 앞으로 돌아가. 문 오른쪽에 물이 새는 관이 있어.';
         else if(n>0&&api?.touch)tip='지원 버튼을 눌러 리안에게 물을 얼려 달라고 해.';
-      }else if(!here&&S.id==='door'&&S.freeze&&g.act==='interact'&&!hud.tug){
+      }else if(!here&&!g.trace&&S.id==='door'&&S.freeze&&g.act==='interact'&&!hud.tug){
         local='리안이 물을 얼린 자리로 돌아가. 거기서 5호차 유리문에 손이 닿아.';
       }else if(g.low&&S.id==='counter'){
         if(!here)local='매점 왼쪽 끝을 돌아 직원 통로 입구까지 가.';
@@ -420,6 +420,7 @@ export function createStory(env) {
     }
     if(short&&S.flood?.lost){clearHint();hud.hot=null;art.hideRoute();return;}
     if(seq?.next().done) seq=null;
+    S.rearScene?.update(dt);
     S.stepScene?.update(dt);
     S.counterScene?.update(dt);
     if(!live) return;
@@ -466,6 +467,7 @@ export function createStory(env) {
   function cleanup(){
     if(live)safe(mods().audio,'stopScene');
     S.pipe?.dispose(); S.pipe=null;
+    S.rearScene?.dispose();S.rearScene=null;
     S.stepScene?.dispose();S.stepScene=null;
     S.counterScene?.dispose();S.counterScene=null;
     S.collapse?.dispose(); S.collapse=null;

@@ -1,5 +1,6 @@
 // 이야기 모드에서만 만드는 소품과 측정창. 카메라, 조명, 길찾기는 원래 월드를 공유한다.
 import { m, clamp } from './const.js';
+import { makeDoorTrace } from './doorTrace.js';
 import { waterDepth } from './flood.js';
 import { mergeGeometries } from '../vendor/jsm/utils/BufferGeometryUtils.js';
 
@@ -396,12 +397,15 @@ export function createFieldArt(engine,sim,view) {
       const tag=box(.019,.215,.246,0xffe7a2,-.26,1.052,-.168,true);
       const ribbon=box(.18,.042,.065,0xdd5360,-.176,1.156,-.168);
       let looseEnd=null;
+      const trace=sim.fourGate!==undefined?makeDoorTrace(T,props,mesh):null;
       const ball=orb(.17,0xe18137,-.56,.17,.32);
       const bottle=mesh(props,new T.CylinderGeometry(.09,.09,.36,10),0xadd9e8,1.42,.1,-.59);
       bottle.rotation.x=Math.PI/2;
+      let cap;
       updateProp=()=>{
         const v=graphic?.kind==='slope'?graphic.value:0;
         const {open,slot,aside,roll}=state;
+        trace?.(state,clock);
         const {sin,cos,angle}=cartTilt(state.tilt);
         pack.visible=!!state.jammed;
         pack.position.x=(sim.fourGate!==undefined?cartBagX:1.058)-roll*(1-open)*1.13;
@@ -438,6 +442,29 @@ export function createFieldArt(engine,sim,view) {
         ball.visible=bottle.visible=graphic?.kind==='slope';
         ball.position.x=-.56-v*.95; bottle.position.x=1.42-v*.68;
         ball.position.y=.17+(graphic?.shot?Math.sin(v*Math.PI)*1.55:0);
+        const f=state.flask;
+        if(f){
+          if(!cap){
+            // 5호차에 떠다니는 은색 보온병. 처음 두드렸던 난간과 같은 색의 가는 띠.
+            bottle.name='5호차 · 은색 보온병';
+            bottle.material.color.setHex(0xdde2eb);bottle.material.emissive.setHex(0xbcc5d8);
+            bottle.material.metalness=.32;bottle.material.roughness=.32;
+            cap=mesh(bottle,new T.CylinderGeometry(.057,.071,.065,16),0x445470,0,.21,0);
+            mesh(cap,new T.CylinderGeometry(.061,.061,.026,16),0xffcb54,0,.027,0,true);
+            for(const d of [-1,1])mesh(bottle,new T.CylinderGeometry(.093,.093,.022,16),0x626a7d,0,.13*d,0);
+            mesh(bottle,new T.BoxGeometry(.012,.202,.016),0xfff7e9,0,0,.089,true);
+          }
+          bottle.visible=true;
+          bottle.position.set(f.x-props.position.x,f.y-props.position.y,f.z-props.position.z);
+          bottle.rotation.set(0,f.yaw,-Math.PI/2+f.tilt,'YZX');
+          if(f.drift){
+            f.released??=clock;
+            const t=clock-f.released,v=1-Math.exp(-1.44*t);
+            bottle.position.x-=.29*v;bottle.position.z+=.995*v;
+            bottle.position.y=m(.35+waterDepth(f.drift.visibleLevel??f.drift.level))+.028+.019*Math.sin(t*4)-props.position.y;
+            bottle.rotation.y+=1.78*v;
+          }
+        }
       };
     } else if(kind==='pump'){
       const levels=[];

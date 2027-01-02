@@ -28,6 +28,7 @@ function handQuat(out, right, fx, fy, fz, nx, ny, nz) {
   return out.setFromRotationMatrix(_m4);
 }
 const HQ_PHONE = handQuat(new THREE.Quaternion(), true, 0.72, 0.5, 0.42, -0.15, 0.3, -0.94);   // 휴대폰을 세워 들기: 손바닥이 몸 쪽
+const HQ_TORCH = handQuat(new THREE.Quaternion(), true, 0, -.09, 1, .72, -.69, -.06);
 const HQ_COVER = handQuat(new THREE.Quaternion(), false, -0.8, 0.55, 0.1, 0.1, -0.25, -1);      // 왼손으로 눈 가리기
 const HQ_MOUTH = handQuat(new THREE.Quaternion(), false, -0.75, 0.6, 0.05, 0.2, -0.1, -1);      // 왼손으로 입 가리기 (기침)
 const HQ_TALK = handQuat(new THREE.Quaternion(), false, 0.35, 0.45, 0.8, -0.6, 0.7, -0.2);      // 말할 때 왼손 (손바닥이 위·안쪽)
@@ -228,6 +229,11 @@ export async function createChars(engine, sim, opts = {}) {
   const hostBody=chars.pop(), localBodies=chars.slice();
   const firstBody=localBodies[0];
   let playerBody=hostBody;
+  // 두 시점이 같은 몸통과 렌즈 소재를 쓴다. 실제 조명은 카메라에 달린 하나뿐이다.
+  if(firstBody.torch){
+    hostBody.torch=firstBody.torch.clone();hostBody.torch.visible=false;
+    attach(hostBody.inst,'rightHand')?.add(hostBody.torch);
+  }
   // 한겨울에게 돌려주는 안경. 왼쪽 다리가 꺾여 있고 콧등의 은색 테가 빛을 받는다.
   function borrowedGlasses(c){
     const g=attach(c.inst,'leftHand');if(!g)return null;
@@ -441,7 +447,7 @@ export async function createChars(engine, sim, opts = {}) {
     else c.padTime??=t;
     const protect=stage>0&&free&&e.pose!=='cold';
     const tending=protect&&!ctx.firstAid&&e.pose!=='hold';
-    const guard=ctx.story?.scene==='door'&&c.id===13;
+    const guard=(ctx.story?.scene==='door'||e.doorGaze?.track)&&c.id===13;
     ease(c,'forearm',protect?(tending||guard?1:.65):0,12,dt);
     ease(c,'support',tending?1:0,13,dt);
     ease(c,'press',stage>=3?1:0,8,dt);
@@ -574,7 +580,9 @@ export async function createChars(engine, sim, opts = {}) {
     const bracing=e.grip==='cart'||e.grip==='frost'||e.grip==='rail';
     if(bracing||e.emptyHands||e.onShoulder)c.wHold=0;
     else ease(c, 'wHold', c.hasLight && c.recover<.15 && c.offer<.1 && c.wSit < .3 && c.crawl<.1 && !(e.jumpH>.02) && c.sprint<.4 && c.wCold < .3 && c.wGrip < .3 && !(c.id === 1 && e.talk > 0) ? 1 : 0, 6, dt);
-    if(c.phone)c.phone.visible=c.wHold>.5&&c.crawl<.35;
+    const lamp=c===hostBody&&ctx?.aftermath&&ctx.story?.four&&ctx.story.bag?.some(v=>v.id==='teacherTorch');
+    if(c.phone)c.phone.visible=!lamp&&c.wHold>.5&&c.crawl<.35;
+    if(c.torch)c.torch.visible=!!lamp&&c.wHold>.5&&c.crawl<.35;
 
     // 1) 자세: 기운 없음(슬픈 자세) / 움츠림(가스)
     if (c.wLow > 0.01) poseMix(P, SAD, c.wLow * 0.8, 1, 17);
@@ -616,7 +624,10 @@ export async function createChars(engine, sim, opts = {}) {
     if (c.wHold > 0.02) {
       const w = c.wHold, bob = Math.sin(c.phase * TAU * 2) * 0.03 * c.wMove;
       aimBone(q, BI.rightUpperArm, md.restDir.subarray(BI.rightUpperArm * 3), -0.2, -0.88, 0.36, w); aimBone(q, BI.rightLowerArm, md.restDir.subarray(BI.rightLowerArm * 3), 0.4, 0.34 + bob, 0.84, w);
-      setWorldRot(q, BI.rightHand, HQ_PHONE.x, HQ_PHONE.y, HQ_PHONE.z, HQ_PHONE.w, w); curl(q, 'right', 0.5 * w, 0.75 * w, 0.4 * w, 0.25 * w);
+      const held=lamp?HQ_TORCH:HQ_PHONE;
+      setWorldRot(q, BI.rightHand, held.x, held.y, held.z, held.w, w);
+      if(lamp)curl(q,'right',1.05*w,1.15*w,.6*w,.9*w);
+      else curl(q,'right',.5*w,.75*w,.4*w,.25*w);
     }
     if (swingK >= 0) { // 주먹: 뒤로 당겼다가(0~0.25) 뻗고(0.25~0.5) 돌아온다
       const wind = smooth(0, 0.22, swingK) * (1 - smooth(0.22, 0.4, swingK)), hit = smooth(0.2, 0.42, swingK) * (1 - smooth(0.6, 1, swingK)), w = clamp(wind + hit, 0, 1);
@@ -647,6 +658,13 @@ export async function createChars(engine, sim, opts = {}) {
     if (prep || c.wMove < 0.1) ty += Math.sin(time * 0.6 + c.seed * 40) * (prep ? 0.35 : c.addressing?.027:.12);
     if(e.doorGaze==='wheel'){ty=0;tp=.54;}
     if(e.doorGaze==='friend'){ty=Math.atan2(S.ents[13].y-e.y,e.x-S.ents[13].x);tp=-.15;}
+    if(e.doorGaze?.track){
+      // 눈높이에서 병을 따라간다. 도윤이 손잡이를 움켜쥔 채 몸을 이미 숙인 만큼 뺀다.
+      const g=e.doorGaze,dx=g.x-e.x,dz=g.z-e.y,cs=Math.cos(c.yaw),sn=Math.sin(c.yaw);
+      const eye=md.eyeHeight*c.scale+engine.heightAt(e.x,e.y)-(e.grip==='cart'?.412:.62*c.wCrouch);
+      ty=clamp(Math.atan2(dx*cs-dz*sn,dx*sn+dz*cs),-.94,.94);
+      tp=clamp(Math.atan2(eye-g.y,Math.hypot(dx,dz))-.139+(g.startle||0),-.33,.55);
+    }
     if(c.player)tp=clamp(-c.pitch,-.47,.54);
     ease(c, 'lookYaw', ty, 4, dt); ease(c, 'lookPitch', tp + c.wLow * 0.2, 4, dt);
     rotY(q, BI.neck, c.lookYaw * 0.4); rotY(q, BI.head, c.lookYaw * 0.55); rotX(q, BI.head, c.lookPitch);
@@ -754,7 +772,7 @@ export async function createChars(engine, sim, opts = {}) {
     const cy=low>.01?jointPos(P,md,BI.head,footL)[1]+md.eyeHeight-md.headY:md.eyeHeight,cz=c.backM;
     c.inst.root.position.y=lerp(view.eyeY-cy*c.scale,engine.heightAt(e.x,e.y),e.stance==='sit'&&!c.crawl?smooth(.18,.82,c.wSit):0);
     c.inst.hipsOffset.set(0,0,0);
-    if(c.torch)c.torch.visible=c.crawl<.28;
+    if(c.torch)c.torch.visible=c.crawl<.28&&!e.rearHold?.missing;
     if(c.crawl>.99){motion.signal(c,e,true,cy,cz,p);return;}
     const fy = sp, fz = cp, uy = cp, uz = -sp;                                 // 앞 f = (0, sin p, cos p), 위 u = (0, cos p, −sin p), 오른쪽 r = (−1, 0, 0)
     const wm = c.wMove, bobU = Math.sin(c.phase * TAU * 2) * 0.007 * wm + Math.sin(time * 1.6) * 0.0025, bobR = Math.sin(c.phase * TAU) * 0.009 * wm;
@@ -765,13 +783,14 @@ export async function createChars(engine, sim, opts = {}) {
     R_+=k*(run*.037*swing+.024*smooth(0,.3,e.jumpH||0));
     U_+=k*(run*(.051*swing-.039)-.047*(e.jumpV||0)/2.9-.067*Math.sin(Math.PI*(e.landT||0)/.22));
     F_+=k*run*(.058*swing-.038);
+    if(e.rearHold?.missing){U_=-.48*k;F_=.16*k;}
     let tx = -R_, ty = cy + uy * U_ + fy * F_, tz = cz + uz * U_ + fz * F_;
     // 아래를 볼 때 손이 몸 안으로 들어가지 않게 앞으로 밀어낸다
     const minZ = cz + 0.2 * k; if (tz < minZ) tz = minZ;
     ikArm(P, md, 'right', tx, ty, tz, -0.55, -1, -0.25,1-c.crawl);
     // 손: 리모컨 쥐듯 손전등을 앞으로 (손가락 = 앞, 손바닥 = 안쪽 아래)
     handQuat(HQ, true, 0, fy, fz, 0.72, -0.69 * cp, 0.69 * sp);
-    const grip=1-c.crawl;
+    const grip=(1-c.crawl)*(e.rearHold?.missing?0:1);
     setWorldRot(q, BI.rightHand, HQ.x, HQ.y, HQ.z, HQ.w,grip);curl(q,'right',1.05*grip,1.15*grip,.6*grip,.9*grip);
     // 던지기 / 물건 쓰기: 왼손이 아래에서 올라와 앞으로 뻗는다
     if (c.throwT > 0) {
@@ -780,6 +799,7 @@ export async function createChars(engine, sim, opts = {}) {
       ikArm(P, md, 'left', -r2, cy + uy * u2 + fy * f2, lz, 0.55, -1, -0.25, clamp(up * 1.6, 0, 1));
     }
     motion.signal(c,e,true,cy,cz,p);
+    if(e.rearHold?.hand)signalPalm(c,e,'right',e.rearHold.hand,Math.PI/2-view.yaw);
     if(e.doorHelp?.kind==='signal'){
       signalPalm(c,e,'left',e.doorHelp,Math.PI/2-view.yaw);
     }else if(e.doorGrip){
@@ -916,6 +936,7 @@ export async function createChars(engine, sim, opts = {}) {
       if (c.me) { // ── 1인칭 몸 ──
         const show = e.alive && ctx.state === 'play' && !ctx.treating; root.visible = show; c.hidden = !show; if (!show) continue;
         c.backM=.10-.17*c.wSit*(1-c.crawl)-.21*c.crawl;
+        if(e.doorGrip?.tap)c.backM-=.139*e.doorGrip.w; // 문턱 앞에서 유리를 두드릴 때만 상체를 내민다.
         const back = c.backM * c.scale;
         root.position.set(view.x - fdx * back, view.eyeY - c.model.eyeHeight * c.scale, view.z - fdz * back);
         root.rotation.set(0, Math.PI / 2 - view.yaw, 0);
@@ -927,7 +948,7 @@ export async function createChars(engine, sim, opts = {}) {
       if (e.alive || !c.frozen) root.position.set(e.x, gy+m(e.jumpH||0), e.y);
       const dxMe=S.me.x-e.x,dzMe=S.me.y-e.y,close=dxMe*dxMe+dzMe*dzMe;
       if(e.talk>0)c.listen=2.8;else c.listen=Math.max(0,c.listen-dt);
-      const bracing=e.grip==='cart'||e.grip==='frost'||e.grip==='rail'||!!e.counterHand||!!e.onShoulder||!!e.leading;
+      const bracing=!!e.rearHold?.missing||e.grip==='cart'||e.grip==='frost'||e.grip==='rail'||!!e.counterHand||!!e.onShoulder||!!e.leading;
       c.addressing=S.story && !bracing && !e.foe && e.lookId<=0 && close>.12 && close<16 && (c.listen>0||
         (ctx.story?.talk && close<5.8 && (e.pose==='sit'||e.pose==='crouch') && dxMe*fdx+dzMe*fdz<-.35));
       c.eye=view.y-gy;
@@ -963,6 +984,7 @@ export async function createChars(engine, sim, opts = {}) {
       if (dist < 26) setFace(c, e, adt, time,ctx);
       if (!c.player&&c.phone?.visible&&front > -1 && dist < 30) spotUsers.push(c);
     }
+    if(S.rearLine&&local.torch)S.rearLine(local.torch);
     if(S.stepLine)S.stepLine(chars[0].inst.bonePos(BI.leftMiddleProximal,hand));
     // ── 학생 손전등: 가까운 몇 명에게만 진짜 SpotLight 를 준다 ──
     const L = engine.lights, n = L && L.spot ? (L.spotCount || 0) : 0;
@@ -1418,7 +1440,7 @@ export async function createChars(engine, sim, opts = {}) {
       c.player=c.id===0;c.crawl=c.stroke=c.sprint=c.pitch=c.recover=c.offer=0;c.switchLow=false;
       c.walkZ=c.walkX=c.duckForward=c.duckSide=undefined;
       c.forearm=c.support=c.press=0;c.padTime=null;
-      if(c.torch)c.torch.visible=true;
+      if(c.torch)c.torch.visible=!!c.me;
       const e = S.ents[c.id]; if (!e) continue;
       c.wSit=c.wCrouch=c.listen=0;c.addressing=false;c.lookId=-1;c.lookYaw=c.lookPitch=c.lookT=0;
       Object.assign(c, { yaw: Math.PI / 2 - e.dir, sp: 0, lastWalk: e.walk, wHold: c.hasLight ? 1 : 0, wCover: 0, wGasp: 0, wHover: 0, wLow: 0, wTalk: 0, wAngry: 0, flinchT: 0, swingT: 0, throwT: 0, prevHit: 0, prevSwing: 0, lookYaw: 0, lookPitch: 0, gest: null, deadT: e.alive ? 0 : 1, frozen: false, acc: 0 });

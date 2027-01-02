@@ -1,4 +1,5 @@
 // 기본 본편. 저장점은 낙오자를 발견한 자리와 실제로 도착한 자리 사이에만 둔다.
+import { mountRear,checkRear } from './four_rear.js';
 import { crossStep, keepStep } from './four_step.js';
 import { crash } from './story_book.js';
 import { createFrost, createCollapse } from './frost.js';
@@ -6,8 +7,10 @@ import { cartTilt,cartStop,cartBagX } from './story_art.js';
 import { location as trainLocation } from './minimap.js';
 import { oppositeDoor } from './oppositeDoor.js';
 import { holdExit,takeShoulder } from './evacPair.js';
-import { G } from './const.js';
+import { G,m } from './const.js';
+import { waterDepth } from './flood.js';
 import { doorWitness } from './doorWitness.js';
+import { readDoor } from './doorTrace.js';
 import { doorApproach } from './doorApproach.js';
 import { crossCafe,keepCafe,prepareCafe } from './four_counter.js';
 
@@ -32,7 +35,7 @@ export function fourStage({S,F,sim,put,follow},id){
   sim.ents[13].leading=sim.ents[22].onShoulder=0;
   sim.ents[22].emptyHands=false;
   sim.me.doorGrip=sim.me.doorHelp=sim.ents[22].doorGaze=sim.ents[22].reply=null;
-  sim.ents[13].bagHand=null;
+  sim.ents[13].bagHand=sim.ents[13].doorGaze=null;
   S.four=true;S.power=id==='intro'?1:.49;
   const car=sim.cars[4];
   for(let z=1;z<G.H-1;z++){
@@ -195,6 +198,7 @@ export function fourScript(t){
   }
   function* intro(){
     S.ride='ride';pal.pose=null;pal.mood=null;
+    mountRear(t,true);
     ev('chapter',{n:1,title:'터널에 들어가기 전'});
     yield* lines('수학여행 첫날. 사진 한 장 찍자고 우리 반 서른 명이 3호차에 다 모였다.');
     S.ride='classPic';
@@ -216,8 +220,7 @@ export function fourScript(t){
     S.blur=false;pal.pose=null;
     yield* animate(.86,v=>{S.eye=-.79*(1-v);S.power=.152+.33*v;});
     flood(.015,.015,0,'');snd('drip');
-    yield* say(1,'선생님이 애들 내보내고 우리 데리러 오셨어. 근데 바로 눈앞에서 통로가… 무너졌어.','fear');
-    yield* knock('옆 칸 너머',null,true);
+    yield* checkRear(t,{focus,reach,knock});
     yield* say(0,'잠깐. 두 번… 민서야? 매점에 혼자 보냈는데. 리안아, 옆문 열려 있어!');
   }
 
@@ -286,6 +289,7 @@ export function fourScript(t){
     markSafe('lift');
   }
   function* signal(){
+    mountRear(t);
     prepareCafe(t);
     if(resumeAt('lift',.28,'짐 밑까지 물이 차기 전에')){
       delete F.stepResume;keepStep(t);
@@ -436,6 +440,7 @@ export function fourScript(t){
           tick(g,dt){
             approachLine?.tick(dt);
             const nearby=Math.hypot(g.x-me.x,g.y-me.y)<3;
+            art.gate?.({trace:nearby?{y:(.018+.78*(S.flood.visibleLevel??S.flood.level))*4/3+.013}:null});
             if(nearby!==byDoor){byDoor=nearby;hints(...(nearby?[approach]:route));}
           },
           away(){
@@ -462,15 +467,16 @@ export function fourScript(t){
       yield* say(1,'멎었어. 겨울아, 저기 유리 너머에 도윤이야!');
       yield* frameGate(-.08,-.09);
       U('toast','물줄기가 얼어붙었다','통로가 잠기기까지 6초를 더 벌었다.',2.6);
-      yield* reach([62.55,15.5,1.16],'유리문 두드리기',['도윤이가 이쪽을 안 봐. 유리문을 두드려 보자.'],{...close,reason:'유리 너머 도윤이에게 신호를 보내자',face:[65.8,15.49]});
-      yield* knock('내 앞 유리문');snd('clunk');api.shake?.(.21);
-      yield* animate(.52,v=>moveCart(v));
-      yield* say(22,'열지 마! 바닥이 기울어서 카트가 너희 쪽으로 밀려!','fear');
+      const latch=yield* readDoor(t,{reach,moveCart});
+      yield* say(22,'열지 마! 카트가 너희 쪽으로 밀려!','fear');
       yield* frameGate(-.39,-.09);
-      yield* lines([13,'그럼 아깐? 나랑 눈 마주치고도 문 잠갔잖아!','sorrow'],
-        [22,'…무서워서 도망쳤어. 근데 유리 너머 네 얼굴이 자꾸 생각나서 돌아왔어.','fear']);
+      yield* say(13,latch?'빗장, 지금은 빠져 있네. 근데 아까는? 내 눈 보면서 네 손으로 걸었잖아!':
+        '아까도 그랬어? 나랑 눈 마주치고 네 손으로 빗장 걸었잖아!','sorrow');
+      yield* frameGate(-.17,-.26);
+      yield* say(22,'…응. 내가 잠갔어. 물이 쏟아지는데, 무서워서 나만 도망쳤어.','fear');
       yield* frameGate(0,-.11);
-      yield* say(22,'잠금은 풀었는데 이게 굴러왔어. 야, 손이 미끄러져!');
+      yield* say(22,'유리를 치던 네 손이 자꾸 생각났어. 돌아와서 풀었는데… 손이 미끄러져!');
+      art.gate?.({trace:null});
       const tie=yield* choose('brace','내리막에서 밀려오는 카트를 어떻게 세울까?',
         ['민서의 가방끈으로 카트를 묶고 내가 가방을 끼운다','리안이 문을 잡는 동안 내가 앞바퀴를 띄운다']);
       F.strap=tie===0;
@@ -815,6 +821,66 @@ export function fourScript(t){
     });
     me.doorHelp=doyun.reply=null;doyun.grip=null;S.eye=0;
   }
+  // 물에 뜬 은색 보온병이 앞바퀴 위의 기둥을 친다. 카트와 받침은 그대로다.
+  function* showFlask(f){
+    const ease=v=>{v=Math.min(1,Math.max(0,v));return v*v*(3-2*v);};
+    const at=(a,b,v)=>a+(b-a)*v;
+    const from=[me.x,me.y,view.yaw,view.pitch,min.x,min.y];
+    const a=from[2]+Math.atan2(Math.sin(-1.51-from[2]),Math.cos(-1.51-from[2]));
+    const level=m(.35+waterDepth(S.flood.level)),held=m(.35)+1.01;
+    const target=(hold=0)=>{min.bagHand={x:f.x+.071,y:f.y-m(.35)+.045+.048*hold,z:f.z+.025,weight:1};};
+    S.framed=true;npc(13);
+    min.doorGaze=doyun.doorGaze=f;min.lookId=22;min.pose='crouch';min.mood='sorrow';
+        const bot=f.y;
+    let heard=false;
+    yield* animate(.54,v=>{
+      const k=ease(v);
+      view.yaw=at(from[2],a,k);view.pitch=at(from[3],-.071,k);S.eye=-.288*k;
+      shift(me,at(from[0],67.34,k),at(from[1],15.675,k),view.yaw);
+      shift(min,at(from[4],66.417,k),at(from[5],16.205,k),-1.64);
+            // 처음에는 금속음과 움찔하는 도윤만 보인다. 두 번째 충돌에서 소리의 정체를 드러낸다.
+      const back=ease((v-.5)*2);
+      f.y=at(bot,level+.028,k);f.z=15.392-.254*Math.min(1,v*2)+.166*back;
+      f.startle=-.24*Math.sin(Math.PI*back);
+      if(!heard&&v>=.5){heard=true;f.z=15.138;snd('clunk');}
+    });
+    yield* say(22,'들었지? 저 소리… 또 밀리면 어떡해. 손이 안 펴져.','fear');
+    let hit=false;
+    yield* animate(.82,v=>{
+      const k=ease(v/.68),roll=ease((v-.676)/.324);
+      view.yaw=a-1.335*k;view.pitch=-.071-.481*k;S.eye=-.288+.08*k;
+      // 닿자마자 튕겨 나온 병을 통로 쪽에서만 걷어 낸다.
+      f.z=15.304-.166*Math.min(1,v/.62)+.555*roll;
+      f.x=66.015+.126*roll;f.y=level+.028+.016*Math.sin(v*7);
+      f.tilt=.064*Math.sin(v*6);f.yaw=-.244*roll;f.startle=-.22*Math.sin(Math.PI*roll);
+      if(!hit&&v>=.62){hit=true;f.z=15.138;f.yaw=0;snd('clunk');doyun.mood='fear';}
+      target();min.bagHand.weight=ease((v-.6)/.4);
+    });
+    yield* animate(.49,v=>{
+      const k=ease(v);
+      f.x=66.141+.114*k;f.y=at(level+.028,held,k);f.z=15.693-.059*k;
+      f.tilt=.083*k;f.yaw=-.244-.402*k;target(k);
+      if(k>.16)min.doorGaze={track:true,x:doyun.x,y:m(.35)+1.88,z:doyun.y};
+      view.yaw=a-1.335-.51*k;view.pitch=-.552+.053*k;
+    });
+    yield* say(13,F.strap?'나도 카트인 줄 알았어. 이 물병이야. 봐, 끈 그대로지?':
+      '이 물병이었어. 봐, 바퀴 밑에 내 가방 그대로 있잖아.');
+    yield* animate(.67,v=>{
+      const k=ease(v/.73),back=ease((v-.32)/.68);
+      f.x=66.255-.639*k;f.z=15.634+.368*k;f.y=at(held,level+.028,k);
+      f.tilt=.083*(1-k);f.yaw=-.646+.176*k;
+      target(1-ease(v/.31));min.bagHand.weight=1-ease((v-.38)/.24);
+      const step=ease((v-.54)/.46);
+      shift(min,66.417-.097*step,16.205+.545*step,-1.64-.65*k+1.08*step);
+      if(v>.58)min.pose=null;
+      S.eye=-.208*(1-back);view.yaw=a-1.845+1.931*back;view.pitch=-.499+.152*back;
+    });
+    f.drift=S.flood;
+    min.bagHand=min.doorGaze=null;min.lookId=22;doyun.doorGaze='friend';doyun.mood='sorrow';
+    shift(min,66.32,16.75,-1.21);
+    yield* say(13,'겨울아, 우리 신호로 도윤이 손등 좀 두드려 줘. 우리 여기 있다고.');
+    doyun.doorGaze=null;
+  }
   function* fetchDoyun(){
     openDoor();pipe(0);npc(1);npc(13);S.power=.16;doyun.mood='fear';doyun.grip='cart';
     // 도윤을 데리러 뛰어가는 동안에도 처음 내려간 옆문 시계가 이어진다.
@@ -824,24 +890,20 @@ export function fourScript(t){
       [13,'나도 저기 혼자 있었어. 너희가 대답해 줬을 때까지.'],
       [0,'리안아, 여기 문 좀 잡아 줘. 민서랑 내가 데려올게.']);
     yield* holdExit(t);pal.mood='fear';min.mood='sorrow';min.lookId=-1;
-    npc(13,{mode:'goto',x:66.32,y:16.75,keep:.32,moving:true});
+    npc(13,{mode:'goto',x:66.417,y:16.205,keep:.24,moving:true});
+    const flask={track:true,x:66.015,y:m(.35+waterDepth(S.flood.level))+.028,z:15.392,yaw:0,tilt:0};
+    art.gate?.({flask});
     S.allowWalkAhead=true;
     yield* focus(73.48,15.46,-.12);
     yield* reach([67.45,15.34,.95],'카트 옆 도윤에게 돌아가기',
       ['방금 지나온 통로로 돌아가.','도윤이가 5호차 입구에서 움직이지 못하고 있어.'],{r:1.16,face:[doyun.x,doyun.y],place:'5호차 통로',reason:'도윤이가 혼자 남았다',
         arrival:'도윤의 상태 살피기',atHint:'도윤이가 아직도 손잡이를 잡고 있어. 손을 살펴봐.',
+        tick(){flask.y=m(.35+waterDepth(S.flood.visibleLevel??S.flood.level))+.028;},
         away(){
           if(Math.hypot(me.x-S.A.ladder.x,me.y-S.A.ladder.z)>3)return false;
           U('toast','홍리안','겨울아! 민서랑 도윤이는? 5호차 안으로 돌아가!',2.3);return true;
         }});
-    put(13,66.32,16.75,null,-1.21);min.mood='sorrow';min.lookId=22;
-    yield* focus(doyun.x,doyun.y,-.4);
-    yield* lines([22,'손이 안 펴져. 내가 놓으면 또…','sorrow'],
-      [13,F.strap?'봐. 내 가방끈, 아직 묶여 있어. 이제 손 놔도 돼.':'봐. 바퀴 밑에 내 가방 있잖아. 안 굴러가.']);
-    // 민서의 목소리는 옆에서 들린다. 도윤의 손을 보던 시선이 민서에게 되돌아가지 않도록 한다.
-    S.framed=true;
-    yield* focus(doyun.x,doyun.y,-.4);
-    yield* say(13,'겨울아, 우리 신호로 도윤이 손등 좀 두드려 줘. 우리 여기 있다고.');
+    yield* showFlask(flask);
     yield* touchDoyun();
     S.framed=false;
     markSafe('retreat');

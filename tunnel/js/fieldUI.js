@@ -502,6 +502,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(day===5&&game.map.site===1&&s.x===1&&s.z>=7&&s.z<=11)s.dir=s.floor.q.stage===4?0:2;
    else if(day===1&&!game.map.site&&s.floor.focus==='C'&&(s.floor.balance||onPoint(s)))s.dir=1;
    else if(s.floor.listen&&onPoint(s))s.dir=3;
+   else if(day===3&&game.map.site===4&&s.floor.focus==='B'&&(onPoint(s)||s.floor.balance))s.dir=0;
    else if(s.floor.focus==='A'&&onPoint(s))s.dir=day===6&&game.map.site===5?2:0;
  }
  function step(d){
