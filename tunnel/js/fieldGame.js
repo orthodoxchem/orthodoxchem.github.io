@@ -58,7 +58,12 @@ export function expedition(store){
     record.active=a;store.set('field14',record);
   }
   const key=()=>a.day+'-'+(a.site+1);
-  function pondName(){
+  function supportName(){
+    if(key()==='6-6'){
+      const old=(Array.isArray(a.work.B)||s.visited.includes('B'))&&!a.layout?.freightLatch;
+      map.labels.B=old?'호출기':'도르래';
+      return;
+    }
     if(key()!=='5-2')return;
     const old=(Array.isArray(a.work.B)||s.visited.includes('B'))&&!a.layout?.pondScan;
     map.labels.B=old?'탐사차':'탐사정';
@@ -100,7 +105,7 @@ export function expedition(store){
       if(memory?.version===1&&typeof memory.strap==='boolean')a.escape={...memory};
     }
     const action=floorFor(map);
-    pondName();
+    supportName();
     if(action&&!Array.isArray(a.work[action.focus]))map.labels[action.focus]=action.label;
     if(evidence())map.labels.A=evidence().instrument;
     save();
@@ -126,7 +131,7 @@ export function expedition(store){
     if(s.visited.includes('A'))a.log.pop();
     delete a.facts[key()];
     a.fails++;a.work={};a.checkpoint=null;a.team=null;closeLab();s=fresh(attempt);
-    pondName();
+    supportName();
     if(evidence())map.labels.A=evidence().instrument;
     save();
   }
@@ -144,7 +149,7 @@ export function expedition(store){
     old.limit+=18*(Math.min(3,old.attempt)-Math.min(3,cp.field.attempt));
     old.mode=s.mode;old.detour=false;old.shortcut=null;
     s=old;a.pack=cp.pack;a.log.length=cp.clues;
-    pondName();
+    supportName();
     if(evidence())map.labels.A=evidence().instrument;
     save();return true;
   }
@@ -164,6 +169,14 @@ export function expedition(store){
     if(s.floor?.focus===k)return [s.floor.title,s.floor.hint,s.floor.meter];
     if(key()==='13-4'&&k==='F')return ['도윤과 운반대 살피기','운반대가 계속 흔들려서 걸쇠가 맞물리지 않는다. 도윤한테 가자.',allyLines[12][3]+'\n도윤이 흔들리는 발판을 붙잡았다.'];
     if(s.solvedFloor?.focus===k)return [s.solvedFloor.title,'',s.solvedFloor.msg];
+    if(key()==='6-6'&&k==='B'&&map.labels.B==='호출기')
+      return ['화물대 접근음 답하기','입구에서 들리는 순서대로 다섯 음에 답하자.','화물대 입구가 열렸다. 바퀴 자국 두 줄이 안쪽으로 이어진다.'];
+    if(key()==='10-4'&&k==='A'&&s.visited.includes('B'))
+      return [brief.job,'종이 앞뒤로 번진 잉크가 겹친다. 반사경으로 빛을 돌려 이름과 뒷면 글씨를 읽자.',brief.after];
+    if(key()==='10-4'&&k==='B'&&Array.isArray(a.work.B))
+      return ['로봇으로 종이띠 줄 찾기','창틀 아래로 로봇을 보내 파도가 그려진 줄을 찾자.',brief.extra[2]];
+    if(key()==='10-5'&&k==='F'&&a.facts['10-4']?.fact==='tagHeld')
+      return [map.pair[0],map.pair[1],'도윤 “파도 그려 놓은 자리 찾았어! 북쪽 의자에서 기다릴게.”\n'+map.pair[2]];
     if(k==='A'&&key()==='1-1'&&s.solvedFloor?.focus==='C')
       return [brief.job,'작은 거울로는 잠깐 멈췄을 뿐이야. 정차대 반사경으로 빛을 모아 기체 밑의 마름모에 보내자.',brief.after];
     if(key()==='3-4'&&k==='A'){
@@ -204,9 +217,9 @@ export function expedition(store){
       return [job,why,allyLines[a.day-1][a.site]+'\n'+clue,obstacle];
     }
     if(k==='C'&&key()==='8-2'&&a.facts['8-1'])return [
-      '이어폰과 재생기의 물고기 맞춰 보기',brief.why,
-      (a.facts['8-1'].fact==='earBoard'?'도윤이 손잡이에서 찾은':'리안이 바퀴 옆에서 빼낸')+
-        ' 이어폰을 재생기 옆에 댔다. 민서 “꼬리까지 딱 맞아. 은결이가 붙인 거야.” '+brief.pre];
+      '젖은 쪽지 가장자리 살피기',brief.why,
+      (a.facts['8-1'].fact==='earBoard'?'도윤이 손잡이에 걸렸던 줄을 풀고 쪽지의 접힌 자리를 짚었다. ':
+        '리안이 바퀴 밑에서 빼낸 젖은 이어폰 줄을 종이 밖으로 밀었다. ')+brief.pre];
     if(k==='C'&&key()==='6-6'&&a.facts['6-5']?.fact==='siphon')return [
       '물이 빠진 자리에 난 바퀴 자국 따라가기','출구를 비우니 화물대 쪽으로 두 줄이 이어진다.',
       '사이펀으로 물을 뺀 자리에서 바퀴 자국을 따라왔다. '+brief.pre];
@@ -323,7 +336,7 @@ export function expedition(store){
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
-    get instrument(){return lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
+    get instrument(){return station==='B'&&map.labels.B==='도르래'?'도르래':lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];

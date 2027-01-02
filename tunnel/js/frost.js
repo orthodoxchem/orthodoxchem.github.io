@@ -1,3 +1,5 @@
+import {reliefValve} from './relief.js';
+
 // 5호차 앞 붕괴면. 열차의 유리문을 제외하고 선로와 배수로까지 막혀 있다.
 // 정면을 비워 둬 유리문 너머에서 카트를 버티는 도윤이 보이게 한다.
 export function createCollapse(engine,car,closed){
@@ -46,6 +48,7 @@ export function createCollapse(engine,car,closed){
 }
 
 // 5호차 끝벽의 파열관. 원점은 왼쪽으로 벌어진 관의 이음쇠, 단위는 월드 좌표다.
+
 export function createFrost(engine,x=64,z=16.5){
   const T=engine?.THREE,scene=engine?.scene;
   if(!scene?.add||!T?.InstancedMesh)return {update(){},dispose(){}};
@@ -102,6 +105,7 @@ export function createFrost(engine,x=64,z=16.5){
   place(elbows,1,.211,-1.323,0,1,1,1,0,0,Math.PI);
   tube(rust,.106,.231,.326,1.656,0,true);
   tube(rust,.106,.231,.326,-1.534,0,true);pipe.count=count;
+  const relief=reliefValve(T,root,make);
 
   // 분출구에서 수면까지 중력 낙하를 적분한 중심선을 따라, 유선 가장자리를 흔든다.
   const rows=low?17:26,cols=low?7:10;
@@ -157,18 +161,21 @@ export function createFrost(engine,x=64,z=16.5){
   glow.magFilter=T.LinearFilter;glow.needsUpdate=true;
   const halo=new T.Sprite(keep(new T.SpriteMaterial({map:glow,color:0x62f6ff,depthWrite:false,blending:T.AdditiveBlending})));
   halo.position.set(-.49,0,-.075);halo.scale.setScalar(1.41);halo.renderOrder=5;root.add(halo);
-  let clock=0,previous=0,breakAge=9,broken=false,water,disposed=false;
+  let clock=0,previous=0,breakAge=9,breakSize=1,broken=false,water,disposed=false;
   function update(dt,freeze=0){
     if(disposed)return;
     dt=Math.max(0,Number(dt)||0);clock+=dt;
     const f=sat(freeze);
-    if(previous>.94&&f<previous&&!broken){broken=true;breakAge=0;}
+    // 첫 시도는 얇은 성에만 부서지므로 우회관과 굵은 물줄기는 그대로 둔다.
+    if(previous>.4&&f<previous&&!broken){
+      breakSize=previous>.94?1:previous;broken=true;breakAge=0;
+    }
     if(f>.99&&f>=previous)broken=false;
     previous=f;breakAge+=dt;
     const pulse=Math.sin(f*Math.PI),breaking=breakAge<.88;
     // 첫 복귀 프레임에 1 → 0으로 뛰어도 파단 전 약 0.2초는 균열이 먼저 보인다.
-    const solid=breaking?Math.max(f,sat((.41-breakAge)/.21)):f;
-    const flow=1-solid;
+    const solid=breaking?Math.max(f,breakSize*sat((.41-breakAge)/.21)):f;
+    const flow=(1-solid)*(1-relief.update(dt,breaking&&breakSize===1));
     root.visible=true;ice.visible=solid>.015;
     ice.scale.set(Math.sqrt(solid),Math.sqrt(solid),Math.sqrt(solid));
     ice.position.x=-.222*(1-ice.scale.x);
@@ -180,7 +187,7 @@ export function createFrost(engine,x=64,z=16.5){
     if(chips.visible){
       const t=breakAge-.185;
       for(let j=0;j<17;j++){
-        const r=(.016+.051*random(j+45))*sat(1.1-t*2.1);
+        const r=Math.sqrt(breakSize)*(.016+.051*random(j+45))*sat(1.1-t*2.1);
         place(chips,j,-.32-(.45+1.55*random(j))*t,.147*Math.cos(j)+(random(j+44)*1.92-.27)*t-6.54*t*t,
           .165*Math.sin(j)+t*(random(j+71)-.5)*1.24,r,r*1.76,r*.66,t*8+j,j,t*11);
       }
@@ -231,5 +238,5 @@ export function createFrost(engine,x=64,z=16.5){
     disposed=true;root.removeFromParent();for(const o of owned)o.dispose();owned.clear();
   }
   update(0);
-  return {update,dispose};
+  return {update,dispose,relief:relief.set};
 }

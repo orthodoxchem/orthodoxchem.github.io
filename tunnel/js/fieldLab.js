@@ -1,5 +1,6 @@
 import {roomScout} from './roomScout.js';
 import {bridgeScout} from './bridgeScout.js';
+import {freightLatch} from './freightLatch.js';
 import {caseCamera} from './caseCamera.js';
 import {pondScan} from './pondScan.js';
 import {flowerScout,bloom} from './flowerScout.js';
@@ -66,8 +67,8 @@ const offsetBySite={
 export function labPreset(day,site,station){
   const key=day+'-'+(site+1)+station;
   // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
-  return {caseCamera:key==='6-3A',roomScan:key==='2-2A',bridgeScan:key==='3-6B',pondScan:key==='5-2B',flowerScan:key==='4-5B',flowerCall:key==='4-5A',
-    westSignal:key==='3-4B',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
+  return {freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',bridgeScan:key==='3-6B',pondScan:key==='5-2B',flowerScan:key==='4-5B',flowerCall:key==='4-5A',
+    innerPier:key==='7-4A',westSignal:key==='3-4B',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
 }
 export function createLab(kind,seed=0,day=1,options={}){
   const factory={power,mirror,balance,echo,pipe,tide,radio,rove}[kind];
@@ -78,7 +79,8 @@ export function createLab(kind,seed=0,day=1,options={}){
   // B의 카메라와 A의 호출기는 같은 벨을 본다. fieldGame에서 B에 더한 3967을 되돌려 같은 음을 표시한다.
   const lead=scout===flowerScout?echoNotes(random((seed+6033)%10000+(offsetBySite['4-5A']??0),day,'echo'),level)
     .slice(0,2).map(n=>tonesText[n]).join(' · '):'';
-  const lab=kind==='rove'&&scout?scout({svg,line,txt,box,dot,note,grid,btn,dx,dy},scout===pondScan?!!options.rimClear:lead):factory(rng,level,options);
+  const lab=kind==='echo'&&options.freightLatch?freightLatch({svg,line,txt,box,dot,note,grid,btn}):
+    kind==='rove'&&scout?scout({svg,line,txt,box,dot,note,grid,btn,dx,dy},scout===pondScan?!!options.rimClear:lead):factory(rng,level,options);
   let closed=false;
   return {
     title:lab.title,get goal(){return lab.goal;},get hint(){return lab.hint;},
@@ -141,7 +143,7 @@ function power(rng,l){
 }
 
 // 수평선과 수직선을 번갈아 지나는 광로. 반사 규칙은 \ 이면 (x,y) → (y,x), / 이면 (-y,-x).
-function mirror(rng,l,{drone=false,aligned=false}={}){
+function mirror(rng,l,{drone=false,aligned=false,innerPier=false}={}){
   const turns=[2,3,3,4][l],cols=turns*2+1,rows=l<2?5:6;
   const pathRows=shuffled(range(rows),rng).slice(0,turns+1);
   const reverse=!!rng(2),cx=x=>reverse?cols-1-x:x;
@@ -171,12 +173,15 @@ function mirror(rng,l,{drone=false,aligned=false}={}){
   const start=pathRows[0],finish=pathRows[turns],dir=reverse?2:0;
   // 불필요한 지점은 암벽이 아닌 어두운 여유 공간으로 남겨 빗나간 빛도 끝까지 볼 수 있다.
   const rocks=new Set(range(cols*rows).filter(i=>!active.has(i)&&rng(4)===0));
+  // 끝 거울을 반대로 돌리면 같은 높이의 바깥 부두(1호)로 되돌아간다.
+  // 기존에 저장된 반사경 순서와 해답을 유지하도록 난수를 모두 뽑은 뒤 이 길만 비운다.
+  if(innerPier)for(let x=0;x<cols;x++)rocks.delete(finish*cols+x);
   function trace(){
     let x=cx(0)-dx[dir],y=start,d=dir,hit=-1;
     const points=[[x,y]],seen=new Set();
     for(;;){
       x+=dx[d];y+=dy[d];points.push([x,y]);
-      if(x<0||x>=cols||y<0||y>=rows)return {points,hit,ok:x===cx(cols-1)+dx[dir]&&y===finish};
+      if(x<0||x>=cols||y<0||y>=rows)return {points,hit,ok:x===cx(cols-1)+dx[dir]&&y===finish,outer:innerPier&&x===cx(0)-dx[dir]&&y===finish};
       if(rocks.has(y*cols+x))return {points,hit,rock:true};
       const id=(y*cols+x)*4+d;
       if(seen.has(id))return {points,hit,loop:true};
@@ -186,8 +191,8 @@ function mirror(rng,l,{drone=false,aligned=false}={}){
     }
   }
   return {
-    title:'반사경을 돌려 수광판 비추기',
-    goal:'주황빛을 90도로 꺾어 반대편의 마름모 수광판까지 보내자.',
+    title:innerPier?'식당 쪽 안개등 켜기':'반사경을 돌려 수광판 비추기',
+    goal:innerPier?'민서 “방송 들었지? 1호는 바깥 부두야. 주황빛을 식당 쪽 2호에 보내 줘.”':'주황빛을 90도로 꺾어 반대편의 마름모 수광판까지 보내자.',
     hint:'주황빛이 마지막으로 닿은 반사경부터 봐. '+(reverse?'처음 빛은 왼쪽으로 가니 ／에서 아래로, ＼에서 위로 꺾여.':'처음 빛은 오른쪽으로 가니 ／에서 위로, ＼에서 아래로 꺾여.'),
     size:mirrors.length,path,feedback:fixed<0?'버튼을 한 번 누를 때마다 그 반사경이 90도 돌아가.':
       '드론이 '+ABC[fixed]+' 거울을 돌려 빛을 꺾었어. 빛이 마지막으로 꺾인 곳을 봐.',
@@ -195,7 +200,7 @@ function mirror(rng,l,{drone=false,aligned=false}={}){
       if(i===fixed)return false;
       mirrors[i].tilt^=1;const tr=trace();
       this.done=tr.ok;
-      this.feedback=tr.ok?'수광판이 켜졌다. 빛이 반대편까지 닿았다.':tr.loop?'빛이 같은 길을 돌고 있어.':tr.rock?'바위에 가로막혔다.':(tr.hit>=0?ABC[tr.hit]+'에서 꺾인 ':'')+'빛이 수광판을 빗나갔다.';
+      this.feedback=tr.outer?'도윤 “1호다. 빛이 이쪽으로 돌아왔어! '+ABC[tr.hit]+'만 돌려!”':tr.ok?'수광판이 켜졌다. 빛이 반대편까지 닿았다.':tr.loop?'빛이 같은 길을 돌고 있어.':tr.rock?'바위에 가로막혔다.':(tr.hit>=0?ABC[tr.hit]+'에서 꺾인 ':'')+'빛이 수광판을 빗나갔다.';
     },
     view(){
       const tr=trace(),W=320/(cols-1),X=x=>50+x*W,Y=y=>24+y*33;
@@ -209,6 +214,11 @@ function mirror(rng,l,{drone=false,aligned=false}={}){
       s+=`<polyline points="${beam}" fill="none" stroke="#ffbf7738" stroke-width="10"/><polyline points="${beam}" fill="none" stroke="${tr.ok?MINT:AMBER}" stroke-width="3.5"/>`;
       const sx=reverse?405:15,ex=420-sx;
       s+=dot(sx,Y(start),11,AMBER)+arrow(sx,Y(start),dir,INK)+`<rect transform="translate(${ex} ${Y(finish)}) rotate(45)" width="17" height="17" x="-8.5" y="-8.5" fill="${tr.ok?MINT:INK}" stroke="${MINT}" stroke-width="3"/>`;
+      if(innerPier){
+        s+=box(sx-12,Y(finish)-12,24,24,tr.outer?AMBER:INK,tr.outer?AMBER:DIM,4)
+          +txt(sx,Y(finish)+6,'1',tr.outer?INK:PALE,18)
+          +txt(ex,Y(finish)+5,'2',tr.ok?INK:MINT,15);
+      }
       mirrors.forEach(({x,y,tilt},i)=>{
         const a=X(x),b=Y(y),v=tilt?10:-10;
         const locked=i===fixed;
@@ -218,7 +228,7 @@ function mirror(rng,l,{drone=false,aligned=false}={}){
         // 빛이 글자를 가로지를 때도 거울을 구별할 수 있게 한다.
         s+='<g aria-hidden="true" stroke="#091824" stroke-width="4" stroke-linejoin="round">'+caption+'</g>'+caption;
       });
-      return svg(Y(rows-1)+25,s,'빛이 '+(reverse?'오른쪽':'왼쪽')+'에서 들어와 '+(tr.ok?'수광판에 닿았다.':ABC[tr.hit]+'에서 마지막으로 꺾인다.'))+
+      return svg(Y(rows-1)+25,s,(innerPier?'1호 바깥 부두, 2호 식당. ':'')+'빛이 '+(reverse?'오른쪽':'왼쪽')+'에서 들어와 '+(tr.outer?'1호로 되돌아왔다.':tr.ok?'수광판에 닿았다.':ABC[tr.hit]+'에서 마지막으로 꺾인다.'))+
         grid(turns,mirrors.map((m,i)=>{
           const label=ABC[i]+'　'+(m.tilt?'＼':'／');
           if(i===fixed)return `<button type="button" disabled data-lab="${i}" class="fl-on" style="cursor:default" aria-label="반사경 ${ABC[i]} 드론 고정">${label} 드론 고정</button>`;

@@ -478,38 +478,65 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(early)modal('link',`<div class="kicker">굽잇길 정차대　 /　 길 안내 신호 수신</div><h2>${txt(game.site.name)}으로</h2><p>${txt(last)}</p>${playButton()}`);
    else brief(false);
  }
- let albumPhase='',beats=0;
+ let albumPhase='',beats=0,passing=null;
+ function portrait(kind,beat=0,pocket=false){
+   const canvas=$('.portrait');
+   try{
+     world.set(makeMap(14,5,cases[13].sites[5]));
+     world.photograph(canvas,kind,beat,pocket);
+   }catch(e){console.error('사진 렌더링 실패',e);canvas.hidden=true;}
+   finally{world.clear();}
+ }
+ // 손등에 신호를 한 번 보내면 문을 받는 순서대로 사진이 바뀐다. 창을 가리면 여기서도 멈춘다.
+ function passDoor(dt){
+   const p=passing;
+   if(!p||page!=='album'||albumPhase!=='hands'||!p.sign.isConnected){passing=null;return;}
+   p.time+=dt;
+   if(p.beat===1&&p.time>=1.15){
+     p.beat=2;
+     p.sign.setAttribute('aria-label','은결이 민서의 손 위로 같은 손잡이를 잡는다');
+     $('.handoff').textContent=p.answer+'\n은결 “민서야, 이제 놔도 돼. 나 잡았어.”';
+     $('.dim').textContent='도윤이 문턱을 넘었다. 민서의 오른손 바로 위로 은결이가 노란 손잡이를 잡았다.';
+     portrait('door',2,p.pocket);
+   }else if(p.beat===2&&p.time>=2.85){
+     p.beat=3;
+     p.sign.setAttribute('aria-label',p.pocket?'민서가 은결의 빈손에 이어폰 한쪽을 놓는다':'민서의 오른손이 은결의 빈손과 만난다');
+     $('.handoff').textContent=p.exchange;
+     $('.dim').textContent=p.pocket?'민서가 손잡이를 놓고 은결이에게 녹음기 이어폰 한쪽을 건넸다.':'민서가 손잡이를 놓았다. 어제 맞은편 창에 대고 있던 손이 민서의 손을 감쌌다.';
+     portrait('door',3,p.pocket);
+   }else if(p.beat===3&&p.time>=5.85)album('class');
+ }
  function album(phase){
    const r=game.record,run=r.latest?.[14]||r.days[13];
    if(!run||game.active)return home();
-   albumPhase=phase;beats=0;
+   albumPhase=phase;beats=0;passing=null;
    const fact=run.facts?.['14-6']?.fact;
-   const door=phase==='door',photo=phase==='class';
+   const door=phase==='door',hands=phase==='hands',photo=phase==='class',pocket=fact==='pocket';
    const greeting=fact==='heard'?'민서 “아까 내가 잡아 준댔지. 도윤아, 먼저 들어가.”':
      '민서 “도윤아. 이번엔 내가 문 잡을게. 너 먼저 가.”';
-   const place=door?'해솔역　 /　 중앙 홀':photo?'해솔역　 /　 2번 승강장':'구조 열차　 /　 3호차';
-   const line=door?greeting:photo?'두 번, 쉬고 한 번. 도윤이 내 손을 똑같이 눌러 주고 민서 옆을 지나갔다.'+
-     (fact==='pocket'?' 민서가 은결이에게 이어폰 한쪽을 건넸다. “너 들으라고 녹음했어.”':' 리안이 날 맨 앞으로 끌었다. “뒤에 서면 또 안 나와.”'):
+   const place=door||hands?'해솔역　 /　 중앙 홀':photo?'해솔역　 /　 2번 승강장':'구조 열차　 /　 3호차';
+   const exchange=pocket?'민서 “너 들으라고 녹음했어.”\n은결 “내 이름, 지금도 한 번만 불러 줘.”':
+     '민서 “산장에 전화했지? 못 받아서 미안해.”\n은결 “받았잖아. 어제 창문에서.”';
+   const line=door?greeting:hands?'두 번, 쉬고 한 번. 도윤이 내 손을 똑같이 눌러 줬다.':photo?exchange:
      '뒤에서 내 등받이를 두 번, 한 박자 쉬고 한 번 더 쳤다. 이번엔 내가 손을 뻗었다.';
    const fromPier=run.facts?.['14-5']?.fact;
    const arrival=fromPier==='front'?'나는 뒤를 돌아봤다. 리안이 발판에서 마지막으로 내려왔다. ':fromPier==='rear'?'내 발이 바닥에 닿자 그제야 리안이 줄을 놓았다. ':'';
    const detail=door?arrival+'민서가 오른손으로 문을 당겼다. 도윤이 문턱에서 멈췄다. 5호차에서처럼 손잡이로 뻗은 손이 떨렸다. 나는 도윤의 손등에 손을 얹었다.':
-     photo?'선생님이 휴대폰을 가로로 돌리셨다. “이제 다 보인다. 겨울아, 네가 신호 줘.”':'';
-   const caption=door?'민서가 문을 잡고 도윤이를 기다린다':photo?'3호차에 모였던 우리 반 서른 명이 해솔역에서 다시 모였다':'겨울이 뒷자리의 민서를 돌아봤다';
-   const action=door?btn('group','도윤의 손등에 그 신호 보내기　E','primary'):photo?btn('aboard','하나, 둘, 셋!　E','primary'):btn('answer','민서 쪽 등받이 두드리기　E','primary');
+     hands?'은결이가 우리 쪽으로 다가왔다.':
+     photo?(pocket?'민서가 속삭였다. “은결아.” ':'')+'노란 이어폰을 감은 재생기를 돌려주다 둘은 같이 울었다. 리안이 날 맨 앞으로 당겼다. 선생님이 웃으셨다. “이제 다 보인다. 겨울아, 네가 신호 줘.”':'';
+   const caption=door?'민서가 문을 잡고 도윤이를 기다린다':hands?'도윤이 겨울의 손에 답하고 은결이 문으로 다가온다':photo?'3호차에 모였던 우리 반 서른 명이 해솔역에서 다시 모였다':'겨울이 뒷자리의 민서를 돌아봤다';
+   const action=door?btn('group','도윤의 손등에 그 신호 보내기　E','primary'):hands?btn('waiting','곧 단체 사진을 찍는다','primary','disabled'):photo?btn('aboard','하나, 둘, 셋!　E','primary'):btn('answer','민서 쪽 등받이 두드리기　E','primary');
    modal('album',`<div class="kicker">${place}</div>
-     <h2>${door?'열린 문':photo?'서른 명의 사진':'매점 갈래?'}</h2>
+     <h2>${door?'열린 문':hands?'바로 옆에서':photo?'서른 명의 사진':'매점 갈래?'}</h2>
      <canvas class="portrait" width="1280" height="640" role="img" aria-label="${caption}"></canvas>
-     <p>${line}</p>${detail?'<p class="dim">'+detail+'</p>':'<div class="reply" aria-live="polite">툭　툭　　　툭</div>'}
+     <p class="handoff" aria-live="polite">${line}</p>${detail?'<p class="dim">'+detail+'</p>':'<div class="reply" aria-live="polite">툭　툭　　　툭</div>'}
      ${row(action,homeButton())}`,'album');
-   world.set(makeMap(14,5,cases[13].sites[5]));
-   try{world.photograph($('.portrait'),phase);}
-   catch(e){console.error('사진 렌더링 실패',e);$('.portrait').hidden=true;}
-   finally{world.clear();}
-   if(photo){
+   portrait(hands?'door':phase,hands?1:0,pocket);
+   if(hands){
      const sign=$('.portrait');
+     passing={sign,answer:line,exchange,pocket,time:0,beat:1};
      for(const delay of [0,220,815])setTimeout(()=>{
-       if(sign.isConnected&&live&&page==='album'&&albumPhase==='class')sound('mtick');
+       if(sign.isConnected&&live&&page==='album'&&albumPhase==='hands'&&!document.hidden)sound('mtick');
      },delay);
    }
    if(phase==='train'){
@@ -546,8 +573,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
     <p>${txt(note)} 그때 선생님이 사진을 보내셨다.</p>
     <p class="clue">홍리안　“겨울이 이번엔 안경만 나온 거 아니지?”<br>한겨울　“응. 나도 보여. 다 보여.”</p>
     <small>14일 · 84개 현장 · 비상 가방 ${count}개 · 누적 플레이 ${time?time+'분':'1분 미만'}</small>${row(homeButton(),btn('title','처음 화면','primary'))}`,'album');
-   world.set(makeMap(14,5,cases[13].sites[5]));
-   try{world.photograph($('.portrait'),'class');}catch(e){console.error('사진 렌더링 실패',e);$('.portrait').hidden=true;}finally{world.clear();}
+   portrait('class');
  }
  function guide(){
    under=page;
@@ -671,8 +697,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
     case 'recover':if(page==='loss'&&game.recover()){world.set(game.map);return walkUI();}break;
     case 'next':day++;return choice();
     case 'final':return album('door');
-    case 'group':return album('class');
-    case 'aboard':return album('train');
+    case 'group':if(page==='album'&&albumPhase==='door')return album('hands');break;
+    case 'aboard':if(page==='album'&&albumPhase==='class')return album('train');break;
     case 'answer':return knockBack();
    }
  }
@@ -742,6 +768,11 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(page==='album'&&['Space','KeyE','Enter'].includes(e.code)){
      e.preventDefault();if(!e.repeat)command(albumPhase==='door'?'group':albumPhase==='class'?'aboard':'answer');return;
    }
+   if(page==='lab'&&game.instrument==='도르래'){
+     const k=({KeyA:0,KeyD:0,Digit1:0,KeyE:1,Digit2:1,Backspace:2})[e.code];
+     if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
+     if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
+   }
    if(page==='lab'&&game.lab?.title==='꽃집 수색 로봇'){
      const k=({KeyD:0,ArrowRight:0,Digit2:1,Numpad2:1,KeyA:2,ArrowLeft:2,Digit1:3,Numpad1:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
@@ -776,6 +807,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(!live)return;
    const elapsed=last?Math.max(0,(now-last)/1000):0,dt=Math.min(.24,elapsed);
    last=now;
+   if(passing&&!document.hidden)passDoor(dt);
    if(ridge&&!document.hidden){
      ending.update(dt);engine.renderer.setRenderTarget(null);
      engine.renderer.render(ending.scene,ending.camera);
@@ -820,7 +852,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    home();raf=requestAnimationFrame(frame);
  }
  function stop(){
-   albumPhase='';
+   albumPhase='';passing=null;
    lowerRadio();
    if(!live)return;live=false;escort=null;release();
    globalThis.document?.removeEventListener?.('visibilitychange',hideEscort);game.save();game.closeLab();world.clear();game=world=null;

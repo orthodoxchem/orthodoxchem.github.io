@@ -1,4 +1,5 @@
 // 5호차. 먼저 문을 잡으러 간 리안, 민서의 어깨를 짚고 빠져나오는 도윤.
+import {gripExit} from './exitBrace.js';
 const half=Math.PI*.5, bend=.57, arc=half*bend;
 const ease=v=>v*v*(3-2*v);
 const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -17,17 +18,18 @@ function stepper(t,e){
 // 빠르게 옆문에 도착해도 리안이 화면 한쪽으로 건너가 손을 뻗는 것을 볼 수 있다.
 export function* holdExit(t){
   const {pal,S,sim,animate}=t;
-  const path=sim.findPath(pal.x,pal.y,75.40,19.45,pal,3200);
-  const pts=[[pal.x,pal.y],...path.slice(1,-1),[75.40,19.45]];
+  const path=sim.findPath(pal.x,pal.y,75.30,19.32,pal,3200);
+  const pts=[[pal.x,pal.y],...path.slice(1,-1),[75.30,19.32]];
   const gap=pts.slice(1).map((p,i)=>length(pts[i],p));
   const total=gap.reduce((a,b)=>a+b,0),walk=stepper(t,pal);
   yield* animate(Math.max(.24,total/3.62),v=>{
     let d=v*total,j=0;
     while(j<gap.length-1&&d>gap[j])d-=gap[j++];
     const a=pts[j],b=pts[j+1],k=d/(gap[j]||1);
-    walk(a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,v>.91?-1.68:null,S.dt);
+    walk(a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,v>.88?-2.54:null,S.dt);
+    if(v>.89)gripExit(t,74.93,ease((v-.89)/.11));
   });
-  pal.lookId=13;sim.gesture(pal,'reach');
+  pal.lookId=13;
 }
 
 function path(s){
@@ -61,10 +63,11 @@ export function* takeShoulder(t,resume){
     step(dt,finish){
       let wanted=me.x;
       if(me.x>73.32&&me.y>15.54)wanted=73.8+Math.max(0,me.y-15.5);
-      const dest=finish?end:Math.min(end,wanted-.81);
-      front=Math.min(end,front+Math.min(dt*3.52,Math.max(0,dest-front)));
+      // 도윤이 반걸음 뒤에 있어 민서가 다 나온 뒤에도 문턱을 한 걸음 더 비운다.
+      const dest=finish?end+.79:Math.min(end,wanted-.81);
+      front+=Math.min(dt*3.52,Math.max(0,dest-front));
       frame(dt,1);
-      return front>=end-.0001;
+      return finish&&front>=dest-.0001;
     },
     release(w){dy.onShoulder=min.leading=1-w;},
     clear(){dy.onShoulder=min.leading=0;}

@@ -147,6 +147,14 @@ export function makeGuide({tale,ui,root,onReach}){
     if(g.act==='dial'){
       el.hidden=true;cancel();
       const d=tale.S.dial,tow=four&&d?.kind==='tow';
+      if(d?.kind==='relief'){
+        const high=d.value>d.target,ready=Math.abs(d.value-d.target)<=d.tolerance+1e-8;
+        h.nav={title:ready?'손잡이를 홈에 고정하기':g.label,reason:ready?'옆 관으로 물이 흐른다':g.reason,place:place(g),
+          range:ready?'물살 약함':high?'홈 지남':'물살 강함',
+          help:ready?(touch?'확인 버튼으로 고정':'E로 손잡이 고정'):touch?(high?'왼쪽으로 끌어 내리기':'오른쪽으로 끌어 올리기'):
+            high?'A로 조금 내리기':'D로 손잡이 띄우기'};
+        return;
+      }
       if(d?.kind==='witness'){
         h.nav={title:g.label,reason:g.reason,place:place(g),range:d.side===null?'문간':d.side?'도윤':'민서',
           help:d.phase===2&&d.side===0?(touch?'민서 손잡기 누르기':'E로 오른손 잡기'):
@@ -227,6 +235,10 @@ export function makeGuide({tale,ui,root,onReach}){
           (walking?help:touch?'자동 이동 버튼':'G로 '+g.place+' 이동')+' · 다른 길은 '+other;
       }
       if(arrival&&!sit)action=arrival;
+      if(g.lightCue&&!here&&!walking){
+        arrow=g.lightCue.arrow;
+        help=g.lightCue.help+(touch?' · 자동 이동 버튼':' · G 자동 이동');
+      }
     }
     const range=here?'도착':distance()||'경로 확인';
     h.nav={id:g.id,title:arrival||g.label,reason:g.reason,place:place(g),range,help,near:here,key:k,walking,arrow,path:here?null:path};

@@ -78,18 +78,29 @@ const gangway={
  view(s){
    const tide=sea[s.tick%8],y=110-tide*17,h=110-s.lift*17;
    const boat=s.latched?y:h;
-   const seq=list(5,i=>{const a=sea[(s.tick+i)%8];return box(11+91*i,6,87,28,i?'#244756':sand)+text(54+91*i,26,(i?'+'+i+'번':'지금')+'  '+(a>0?'+':'')+a,i?paper:ink,14);});
-   return {scene:svg('선착장 높이 '+s.lift+' 배 높이 '+tide+(s.latched?' 연결됨':''),seq+
+   const gap=Math.abs(tide-s.lift),canCross=gap<=(s.latched?1:0);
+   const signal=canCross?mint:red;
+   const label='차이 '+gap+' · '+(canCross?(s.latched?'건너기':'걸기'):'기다려');
+   const seq=list(5,i=>{const a=sea[(s.tick+i)%8];return box(11+91*i,6,87,28,i?'#244756':sand)+text(54+91*i,26,(i?i+'박 뒤':'지금')+'  '+(a>0?'+':'')+a,i?paper:ink,14);});
+   return {scene:svg('선착장 높이 '+s.lift+' 배 높이 '+tide+(s.latched?' 연결됨':'')+' '+label,seq+
      box(0,y+22,480,190-y,'#226184')+list(8,i=>wire(i*65,y+34+i%2*11,28+i*65,y+34+i%2*11,water))+
      box(1,112,127,66,steel)+box(50,h,85,12,'#927155')+wire(115,115,115,h,sand,8)+
-     box(330,y,150,31,'#ad5642')+box(356,y-33,116,33,steel)+list(3,i=>box(364+35*i,y-26,24,15,paper))+
-     wire(126,h, s.latched?340:300,boat,s.latched?mint:sand,8)+disk(337,y,5,paper)+
-     list(4,i=>person(18+24*i+(i<s.count?330:0),i<s.count?y-33:111,[mint,sand,water,paper][i]))+
-     text(96,192,'발판 '+s.lift,sand)+text(246,192,s.count+' / 4명',paper)+text(394,192,'배 '+tide,mint)),
-     line:s.msg||'도윤 “내가 끝까지 붙들고 있을게. 한 명씩, 발판이 기울기 전에!”',
-     goal:s.latched?'높이 차가 1 이하일 때 한 명씩 건너자. 한 동작마다 배가 움직인다.':'배와 발판 높이가 같을 때 걸쇠 걸기. 맨 윗줄은 배의 다음 높이야.',
+     box(330,y,150,31,'#ad5642')+box(441,y-29,37,29,steel)+box(450,y-23,19,12,paper)+
+     box(157,44,166,28,signal,8)+text(240,64,label,ink,16)+
+     list(3,i=>disk(359+i*34,y+15,7,ink))+
+     wire(126,h, s.latched?340:300,boat,s.latched?signal:sand,8)+disk(337,y,5,paper)+
+     list(4,i=>{
+       const aboard=i<s.count,x=18+24*i+(aboard?334:0),level=aboard?y:111;
+       return '<g transform="translate('+x+' '+level+') scale(.82)">'+
+         person(0,0,[mint,sand,water,paper][i])+'</g>';
+     })+
+     box(0,177,480,23,ink,0)+text(96,195,'발판 '+s.lift,sand)+text(246,195,s.count+' / 4명',paper)+text(394,195,'배 '+tide,mint)),
+     line:s.msg||(!s.latched?'도윤 “배가 오르락내리락해. 높이가 같아지는 순간에 걸어!”':
+       !canCross?'민서 “잠깐! 아직 발판이 너무 가팔라.”':
+       s.count===3?'민서 “도윤아, 이쪽은 내가 잡았어. 지금 건너!”':'도윤 “지금이야! 한 명만 건너!”'),
+     goal:s.latched?'높이 차가 1 이하일 때 한 명씩 건너자. 한 동작마다 배가 움직인다.':'높이 차가 0일 때 걸쇠를 걸자. 윗줄은 지금부터 네 동작 뒤까지의 배 높이다.',
      buttons:[s.lift<2?'발판 올리기':null,s.lift>-2?'발판 내리기':null,'한 박자 대기',s.latched?['민서 건너기','리안 건너기','겨울 건너기','도윤 건너기'][s.count]:'걸쇠 걸기'],
-     hint:'지금 높이로 판정하고 나서 배가 움직여. 첫 동작에 걸쇠를 걸고 배가 가장 높이 오르기 전에 발판을 올려 둬. 여덟 동작 안에 네 명이 건너면 힘을 아낄 수 있어.'};
+     hint:'걸쇠는 높이 차가 0일 때, 사람은 1칸 차이까지 건널 수 있어. 한 번 움직일 때마다 배 높이가 바뀌니까 윗줄의 다음 높이도 봐.'};
  },
  act(s,i){
    const diff=sea[s.tick%8]-s.lift;
@@ -98,12 +109,12 @@ const gangway={
    s.msg='';
    if(i===3){
      if(!s.latched&&diff===0){s.latched=true;s.msg='철컥. 민서부터 건너기로 했다.';}
-     else if(!s.latched)s.msg='걸쇠 끝이 닿질 않아. 배와 같은 높이로 맞추자.';
-     else if(Math.abs(diff)>1)s.msg='너무 가파르다. 도윤이 멈추라는 손짓을 보냈다.';
-     else{s.msg=['민서가 반대쪽 손잡이를 잡았다.','리안이 몸을 돌려 내 쪽으로 손을 뻗었다.','민서 “도윤아, 누구 기다려? 너도 와!”'][s.count];s.count++;}
+     else if(!s.latched)s.msg='방금 높이 차가 '+Math.abs(diff)+'칸이라 걸쇠가 안 닿았어. 다시 맞춰 보자.';
+     else if(Math.abs(diff)>1)s.msg='방금은 높이 차가 '+Math.abs(diff)+'칸이나 났다. 도윤이 멈추라는 손짓을 보냈다.';
+     else{s.msg=['민서가 반대쪽 손잡이를 잡았다.','리안이 몸을 돌려 내 쪽으로 손을 뻗었다.','민서 “도윤아, 내 손 보여? 이제 너만 건너면 돼.”'][s.count];s.count++;}
    }
    s.tick++;
-   if(s.count===4)return result('넷이 배에 올라섰다. 도윤은 식당으로 이어진 문 앞에 멈췄다.',s.tick<=8);
+   if(s.count===4)return result('마지막으로 도윤이 배에 올랐다. 식당 쪽 문은 아직 닫혀 있다.',s.tick<=8);
  }
 };
 

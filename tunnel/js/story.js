@@ -298,7 +298,7 @@ export function createStory(env) {
           value=target; onMove(value,attempts); break;
         }
         attempts++; S.dial.attempts=attempts;
-        U('toast',care?'위치 조절':kind==='hatch'?'손 위치 바꾸기':kind==='tow'?'차민서':'다시 측정',fail(value),3.5);
+        U('toast',care?'위치 조절':kind==='hatch'?'손 위치 바꾸기':kind==='tow'||kind==='relief'?'차민서':'다시 측정',fail(value),3.5);
         if(attempts>=2) hint();
       }
       yield;
@@ -484,6 +484,11 @@ export function createStory(env) {
     next(){S.advance=true;}, interact,hint,
     pal(){
       if(S.lock||hud.talk) return;
+      if(S.dial?.kind==='relief'){
+        const d=S.dial;
+        U('toast','홍리안',Math.abs(d.value-d.target)<=d.tolerance+1e-8?'손잡이부터 걸어 줘. 바로 얼릴게!':'아직 물이 너무 세! 파란 홈까지 옮겨 줘.',1.65);
+        return;
+      }
       if(S.dial){S.toggle=true; return;}
       if(S.goal?.act==='pal') interact();
       // 1부에서는 R과 힌트가 별도 버튼이다. 리안에게 말을 걸어도 힌트를 소모하지 않는다.

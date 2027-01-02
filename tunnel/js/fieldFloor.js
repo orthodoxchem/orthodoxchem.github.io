@@ -31,7 +31,8 @@ import {floorClaim} from './floorClaim.js';
 import {floorEaves} from './floorEaves.js';
 import {floorMooring} from './floorMooring.js';
 import {floorRoof} from './floorRoof.js';
-const actions=[floorRoof,floorMooring,floorEaves,floorClaim,floorMarket,floorVent,floorEarbuds,floorWindow,floorSiphon,floorLanding,floorRunoff,floorRoll,floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorAtlas,floorTeam,floorCrossing];
+import {floorTag} from './floorTag.js';
+const actions=[floorTag,floorRoof,floorMooring,floorEaves,floorClaim,floorMarket,floorVent,floorEarbuds,floorWindow,floorSiphon,floorLanding,floorRunoff,floorRoll,floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorAtlas,floorTeam,floorCrossing];
 
 export const floorFor=map=>actions.find(a=>a.key===map.day+'-'+(map.site+1));
 

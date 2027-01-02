@@ -25,7 +25,9 @@ export function doorApproach({sim,me,pal,S,npc,shift,view}){
     const face=end?path.face:Math.atan2(z-a.y,x-a.x);
     const angle=wrap(face-a.dir);
     a.dir+=Math.max(-dt*5.8,Math.min(dt*5.8,angle));
-    const free=head?Math.max(0,dist(a,head)-.94):Infinity;
+    // 매점 양쪽에 흩어져 있으면 옆 사람과 멀어도 앞자리까지 비어 있는 것은 아니다.
+    // 겨울이 문 앞에서 비켜서기 전에는 복도 방향으로 선행자보다 한 걸음 뒤에서 합류한다.
+    const free=head?Math.max(0,(reached?dist(a,head):head.x-a.x)-.94):Infinity;
     // 발을 크게 돌릴 때에는 먼저 몸이 통로를 향해야 앞으로 걸을 수 있다.
     const limit=path.speed*Math.min(1,free*2,Math.max(0,1.28-1.25*Math.abs(angle)));
     const wanted=end?0:last?Math.min(limit,Math.sqrt(d*28)):limit;

@@ -2,6 +2,7 @@
 import { mountRear,checkRear } from './four_rear.js';
 import { crossStep, keepStep } from './four_step.js';
 import { crash } from './story_book.js';
+import {notch,band,seated} from './relief.js';
 import { createFrost, createCollapse } from './frost.js';
 import { cartTilt,cartStop,cartBagX } from './story_art.js';
 import { location as trainLocation } from './minimap.js';
@@ -49,7 +50,7 @@ export function fourStage({S,F,sim,put,follow},id){
   }
   setGate(sim,S,!['run','last'].includes(id));
   for(const e of sim.ents){
-    e.grip=null;e.gripLift=0;e.counterHand=null;e.bagHand=null;e.inactive=!cast.includes(e.id); e.alive=!e.inactive;
+    e.grip=null;e.gripLift=0;e.frostBack=0;e.counterHand=null;e.bagHand=null;e.inactive=!cast.includes(e.id); e.alive=!e.inactive;
     if(e.inactive){e.hp=0;e.down=true;}
   }
   put(1,40.9,17.45,'crouch',Math.PI);
@@ -75,7 +76,7 @@ export function flowWater(S,dt,api,snd,U){
     w.lost+=dt;
     return w.lost>1.03;
   }
-  w.active=!!(w.running&&S.goal&&!S.lock&&(!S.dial||['tow','hatch'].includes(S.dial.kind))&&(!S.used||S.dial));
+  w.active=!!(w.running&&S.goal&&!S.lock&&(!S.dial||['tow','hatch','relief'].includes(S.dial.kind))&&(!S.used||S.dial));
   if(!w.active)return false;
   const prev=w.remaining;
   w.remaining=Math.max(0,prev-dt);
@@ -182,6 +183,7 @@ export function fourScript(t){
   function pipe(ice){
     S.pipe??=createFrost(t.engine,64,16.52);
     S.freeze=ice;
+    if(ice===1)S.pipe.relief?.(notch,true);
   }
   function* frameGate(yaw,pitch){
     const ox=me.x,oz=me.y,oa=view.yaw,op=view.pitch;
@@ -371,7 +373,7 @@ export function fourScript(t){
     yield* lines('거즈를 들추지 않고 계속 눌렀다. 한참 뒤에야 피가 멎었다. 리안이 붕대를 감아 줬다.',
       [13,'아까 문에 붙은 대피도 봤어. 5호차 끝에 사다리 있대. 근데… 난 그쪽으론 못 가.'],
       [13,'도윤이가 나랑 눈이 딱 마주쳤는데 문을 잠갔어. 내가 뒤로 뛰다가 짐에 깔린 거야.','sorrow'],
-      [1,'밖은 돌더미야. 그 문으로 가야 돼. 이번엔 우리 셋이 같이 가자.']);
+      [1,'밖은 돌더미야. 그 문을 지나야 돼. 민서야, 팔 안 짚고 갈 길부터 찾자.']);
     S.treat=null;F.aidStage=3;S.eye=0;
     yield* focus(51.14,18.23,-.97,.31);
     snd('cloth');
@@ -423,7 +425,7 @@ export function fourScript(t){
     flood(Math.max(.25,F.level||0),.54,37,'5호차 입구가 잠기기까지');
     const close={r:1.15,place:'5호차 입구'};
     if(S.resumeCart){
-      S.framed=true;S.freeze=1;
+      S.framed=true;S.freeze=1;S.pipe.relief?.(notch,true);
       shift(me,62.55,15.49,0);view.yaw=0;view.pitch=-.15;
       put(1,63.41,17.01,null,-.67);pal.mood='fear';
       put(13,63.54,14.63,null,.74);min.mood='sorrow';
@@ -453,15 +455,43 @@ export function fourScript(t){
         put(1,63.41,17.01,null,-.67);pal.mood='fear';pal.grip='frost';
         put(13,63.54,14.63,null,.74);min.mood='sorrow';
       }
-      yield* frameGate(.48,-.29);snd('hiss');api.shake?.(.15);
-      yield* lines([1,'아, 차가워! 이거 왜 이래?','fear'],'리안이 손을 뗀 자리에 하얗게 성에가 앉았다.');
-      S.freeze=.33;snd('ice');yield* animate(.37,()=>{});S.freeze=0;
-      yield* say(0,'리안아, 한 번만 더! 물 새는 데만 얼릴 수 있어?');
-      yield* reach([62.55,15.5,.9],'리안과 터진 관 얼리기',['문 오른쪽으로 물이 쏟아져.','R을 누르면 리안이 물을 얼려.'],
-        {...close,act:'pal',reason:'물이 쏟아져 문을 열 수 없다',face:[64,16.52]});
-      yield* frameGate(.55,-.23);snd('freeze');sim.gesture(pal,'reach');
+      yield* frameGate(.732,-.235);snd('hiss');api.shake?.(.15);
+      yield* say(1,'아, 차가워! 이거 왜 이래?','fear');
+      snd('ice');
+      yield* animate(.34,v=>{S.freeze=.46*v;pal.frostBack=1-(1-v)**3;});
+      yield* say(null,'리안이 손을 뗀 자리에 하얗게 성에가 앉았다.');
+      snd('ice');api.shake?.(.06);
+      yield* animate(.55,v=>{S.freeze=.46*(1-v);});
+      S.freeze=0;snd('hiss');api.shake?.(.085);
+      yield* say(1,'겨울아, 얼긴 어는데… 물이 너무 세. 자꾸 떨어져!');
+      yield* frameGate(.49,-.26);
+      yield* say(13,'아래 노란 거! 옆에 파란 관으로 물을 돌릴 수 있어.');
+      yield* say(0,'내가 손잡이를 띄울게. 물이 약해지면 새는 데만 얼려 줘!');
+      mission('우회관으로 물 돌리기',['노란 레버 걸기'],[
+        '물줄기 아래 노란 손잡이가 보여? 손잡이를 띄워 파란 홈에 걸어.',
+        '물줄기가 짧아지고 홈이 빛날 때 손잡이를 걸어.']);
+      sim.gesture(me,'reach');snd('power');
+      let caught=false;
+      yield* dial('relief','노란 레버를 파란 홈에 걸기',.15,notch,band,
+        v=>{
+          S.pipe.relief?.(v);
+          const match=seated(v);
+          S.goal.atHint=match?(api.touch?'물살이 약해졌어. 확인을 눌러 고정해.':'물살이 약해졌어. E로 손잡이를 홈에 걸어.'):
+            v<notch?(api.touch?'오른쪽으로 끌어 올려. 노란 끝을 파란 홈에 맞춰.':'D로 조금 더 띄워. 노란 끝을 파란 홈에 맞춰.'):
+            (api.touch?'너무 높아. 왼쪽으로 조금 내려 봐.':'홈을 지나쳤어. A로 조금만 내려.');
+          if(match!==caught){snd(match?'mtick':'hiss');caught=match;}
+        },
+        v=>v<notch?'물살이 아직 세! 노란 손잡이를 더 띄워 봐.':'홈을 지나쳤어. 손잡이를 조금 내려!',
+        {place:close.place,reason:'센 물살에 얼음이 떨어진다',guide:api.touch?'좌우로 끌고 물살이 약해지면 확인':'D로 띄우고 A로 내리기 · E로 걸기'});
+      S.pipe.relief?.(notch,true);step(0);snd('clunk');
+      yield* say(1,'물이 옆으로 빠진다! 지금이면 할 수 있어.');
+      yield* reach([62.55,15.5,.9],'리안과 터진 관 얼리기',['파란 관 쪽으로 물을 돌렸어. 이제 새는 틈만 막으면 돼.','리안에게 부탁해. 남은 물을 얼릴 수 있어.'],
+        {...close,act:'pal',reason:'우회관으로 빠지지 않은 물이 샌다',face:[64,16.52]});
+      yield* frameGate(.732,-.235);
+      yield* animate(.38,v=>{pal.frostBack=1-v*v*(3-2*v);});
+      snd('freeze');sim.gesture(pal,'reach');
       yield* animate(1.32,v=>{S.freeze=v;});
-      pal.grip=null;S.flood.remaining+=6;
+      pal.grip=null;pal.frostBack=0;S.flood.remaining+=6;
       S.flood.start=S.flood.level;S.flood.duration=S.flood.remaining;
       S.flood.bonus=6;
       yield* say(1,'멎었어. 겨울아, 저기 유리 너머에 도윤이야!');
@@ -926,7 +956,7 @@ export function fourScript(t){
     if(resumed){
       openDoor();pipe(0);
       shift(me,68.49,15.5,0);view.yaw=0;view.pitch=-.05;
-      put(1,75.40,19.45,null,-1.7);pal.mood='fear';
+      put(1,75.30,19.32,null,-2.54);pal.mood='fear';
       put(13,66.32,16.75,null,-1.21);min.mood='sorrow';
     }else yield* fetchDoyun();
     doyun.grip=null;doyun.pose=null;doyun.lookId=0;doyun.mood='sorrow';
@@ -935,8 +965,9 @@ export function fourScript(t){
     npc(22);npc(13);
     S.power=.49;snd('rumble');api.shake?.(.36);
     if(!resumed)yield* lines('도윤이 내 손을 두 번, 한 박자 쉬고 한 번 더 눌렀다.',
-      [13,'도윤아, 이쪽 어깨 잡아. 같이 가.'],[1,'옆문 내가 잡고 있어! 빨리!']);
+      [13,'도윤아, 이쪽 어깨 잡아. 같이 가.']);
     const partners=yield* takeShoulder(t,resumed);
+    U('toast','홍리안','옆문 내가 잡고 있어! 셋 다 나와!',2.6);
     doyun.emptyHands=false;
     S.allowWalkAhead=true;
     yield* focus(74.4,15.44,-.05);

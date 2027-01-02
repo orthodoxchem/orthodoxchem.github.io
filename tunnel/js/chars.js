@@ -504,7 +504,7 @@ export async function createChars(engine, sim, opts = {}) {
   // 5호차 문 앞. 손잡이 좌표는 타일 단위이므로 각자의 VRM 크기에 맞춰 변환한다.
   function braceProp(c,e,time){
     const md=c.model,q=P.q,k=1/c.scale;
-    const cart=e.grip==='cart';
+    const cart=e.grip==='cart',back=e.grip==='frost'?(e.frostBack||0):0;
     if(c.phone)c.phone.visible=false;
     if(cart){
       // 무릎을 조금 굽혀 손잡이에 체중을 싣고 양발은 바닥에 둔다.
@@ -535,7 +535,7 @@ export async function createChars(engine, sim, opts = {}) {
         return;
       }
     }else{
-      rotX(q,BI.spine,.077);rotX(q,BI.head,-.067);
+      rotX(q,BI.spine,.077-.106*back);rotX(q,BI.head,-.067+.17*back);
     }
     for(const side of ['left','right']){
       const right=side==='right',sg=right?-1:1;
@@ -547,9 +547,10 @@ export async function createChars(engine, sim, opts = {}) {
         curl(q,side,.85,1.04,.64,.49);
       }else if(!right){
         const tremor=.009*Math.sin(time*17);
-        ikArm(P,md,side,.142*k,(1.842+tremor)*k,.517*k,.74,-1,-.55,1);
+        ikArm(P,md,side,(.142-.046*back)*k,(1.842+tremor-.363*back)*k,(.517-.234*back)*k,.74,-1,-.55,1);
         handQuat(careHand,false,.08,.94,.36,-.09,-.13,1);
         for(let i=0;i<4;i++)rotY(q,FING.left[i][0],(i-1.5)*.086);
+        if(back>0)curl(q,side,.56*back,.74*back,.42*back,.36*back);
       }else{
         ikArm(P,md,side,-.19*k,1.43*k,.345*k,-.88,-1,-.3,1);
         handQuat(careHand,true,.54,.74,.47,.16,.04,-.95);

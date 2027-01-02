@@ -2,6 +2,7 @@
 // 재질과 지형은 이 장면이 소유하고 학생의 리그는 현장에 있는 동안만 빌린다.
 import {newPose, sampleClip, poseMix,BI,rotZ,rotY,rotX,aimBone} from './charanim.js';
 import {floorFor} from './fieldFloor.js';
+import {fishPlayer} from './floorEarbuds.js';
 
 const PI=Math.PI, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const lerp=(a,b,f)=>a+(b-a)*f;
@@ -774,6 +775,19 @@ export function createFieldWorld(engine,chars){
     }else if(map.labels?.[c]==='수조'){
       tube(x,y+.23,z,.771,.5,.771,0x457b91);tube(x,y+.49,z,.79,.09,.79,white);
       tube(x,y+.538,z,.693,.03,.693,0x57d2ea);
+    }else if(map.labels?.[c]==='도르래'){
+      // 화물대 입구의 빗장과 노란 손줄. 같은 배치를 확대해서 조작한다.
+      for(const d of [-1,1])box(x+d*.39,y+.569,z,.082,1.14,.146,steel);
+      box(x,y+1.116,z,.897,.102,.151,steel);
+      box(x-.106,y+.222,z,.319,.396,.141,black);
+      box(x-.106,y+.262,z+.084,.114,.364,.045,amber);
+      for(const [u,h] of [[0,.972],[-.106,.522]]){
+        tube(x+u,y+h,z+.146,.186,.077,.186,steel,0,0,PI/2);
+        light(x+u,y+h,z+.191,.058,.022,.058,amber,0,0,PI/2);
+      }
+      rod(x-.106,y+.514,z+.146,x-.106,y+.981,z+.146,.031,amber);
+      rod(x+.101,y+.976,z+.146,x+.101,y+.554,z+.146,.031,amber);
+      box(x+.101,y+.554,z+.146,.186,.057,.075,amber);
     }else if(map.labels?.[c]==='탐사정'){
       // 연못에 띄우기 전, 두 부력통 사이의 송수파기가 보이는 소형 탐사정.
       box(x,y+.067,z,.89,.11,.94,0x164961);
@@ -1016,6 +1030,7 @@ export function createFieldWorld(engine,chars){
   function working(a,motion,amount){
     const q=a.idle.q,model=(a.id===0?chars._hostBody:chars._chars[a.id]).model;
     const scale=a.node.scale.x;
+    if(motion==='sit'&&platform?.sit)return platform.sit(a,model,amount,chars._ikArm);
     if(motion==='count'&&platform?.poseHand)return platform.poseHand(a,model,amount,chars._ikArm);
     if(motion==='team'||motion==='cover'){
       const [tx,ty,tz]=a.target;
@@ -1436,7 +1451,7 @@ export function createFieldWorld(engine,chars){
   }
   // 같은 카메라로 3호차 탑승객을 다시 찍는다. 사진을 위해 웹 화면 크기나 사용자의
   // 해상도 설정을 바꾸지 않는다. 기기에서 렌더링한 픽셀은 현재 회차가 끝나면 버린다.
-  function photograph(canvas,kind){
+  function photograph(canvas,kind,beat=0,pocket=false){
     const group=kind==='class',arrival=kind==='door';
     const stage=new T.Scene(),b=batch(stage),students=[];
     stage.background=new T.Color(0xf8d09a);
@@ -1467,8 +1482,19 @@ export function createFieldWorld(engine,chars){
         b.rod(side*.63,.48,.154,side*.63,1.07,.154,.035,0xffba4e);
         for(const h of [.48,1.07])b.rod(side*.63,h,-.12,side*.63,h,.154,.03,0xffba4e);
       }
+      // 창에서 흔들던 노란 우산은 문가에 접어 세웠다.
+      b.cone(-.811,.336,.091,.137,.59,.137,0xffd138,Math.PI-.12);
+      b.rod(-.779,.615,.091,-.762,.768,.091,.02,navy);
+      b.rod(-.762,.768,.091,-.823,.769,.091,.024,navy);
+      b.rod(-.823,.769,.091,-.827,.72,.091,.024,navy);
     }
     const faces=[0,1,13,22,10],row=[2,8,6,1,0,22,13,10,3,4,5,7,9,11,12,14,15,16,17,18,19,20,21,23,24,25,26,27,28,29];
+    // 중앙 홀의 노란 손잡이. 민서의 오른손이 떨어지기 전에 은결이 위쪽을 받는다.
+    function reach(a,model,side,x,y,z){
+      const p=a.node.position,turn=a.node.rotation.y,k=a.node.scale.x;
+      const u=Math.cos(turn),v=Math.sin(turn),dx=x-p.x,dz=z-p.z;
+      chars._ikArm?.(a.idle,model,side,(dx*u-dz*v)/k,(y-p.y)/k,(dx*v+dz*u)/k,side==='right'?-.65:.65,-1,-.24,1);
+    }
     function place(id,x,y,z,turn,tilt){
       let a=id===0?hero:ally.id===id?ally:student(id);
       students.push(a);stage.add(a.node);
@@ -1479,15 +1505,32 @@ export function createFieldWorld(engine,chars){
       rotZ(q,BI.head,tilt);rotY(q,BI.head,-turn*.63);
       const model=(id===0?chars._hostBody:chars._chars[id]).model;
       const aim=(k,x,y,z)=>aimBone(q,k,model.restDir.subarray(k*3,k*3+3),x,y,z,1);
-      if(arrival&&id===13){
-        aim(BI.rightUpperArm,-.86,-.26,.26);aim(BI.rightLowerArm,-.67,.38,-.09);
+      if(arrival){
+        if(id===13){
+          if(beat<3)reach(a,model,'right',-.61,.72,.16);
+          else reach(a,model,'right',-.309,.744,.272);
+          reach(a,model,'left',x+.05,.64,z+.13);
+        }else if(id===10&&beat>=2){
+          reach(a,model,'right',-.62,.945,.14);
+          if(beat===3)reach(a,model,'left',-.341,.755,.245);
+        }else if(id===22&&beat<2)reach(a,model,'right',.08,beat?.612:.647,.56);
+        if(beat>=2&&(id===10||id===13))rotY(q,BI.head,id===13?-.81:.56);
+      }else if(group&&id===10){
+        // 민서에게 돌려받은 8일차 재생기. 녹음기와 다른 물고기 표지와 노란 줄.
+        reach(a,model,'right',x-.109,.69,z+.164);
+        const player=new T.Group(),small=batch(player);
+        player.position.set(x-.111,.742,z+.185);player.scale.setScalar(.244);
+        player.rotation.x=Math.PI/2;stage.add(player);
+        fishPlayer(small,0,0,0);
+        for(const row of [-.01,.038])small.rod(-.219,.101,row,.22,.101,row,.035,0xfedb77,'lit');
+        keep(small.finish());
       }else if(group&&[2,4,19,29].includes(id)){
         const s=x<0?-1:1;
         aim(s>0?BI.leftUpperArm:BI.rightUpperArm,s*.77,.24,.16);
         aim(s>0?BI.leftLowerArm:BI.rightLowerArm,s*.12,1,.14);
       }
       a.inst.applyPose(a.idle);
-      a.inst.setExpression('joy',group?(faces.includes(id)?.32:.18+.38*rand(id)):id===13?.14:0);
+      a.inst.setExpression('joy',group?(faces.includes(id)?.32:.18+.38*rand(id)):arrival&&beat===3&&(id===10||id===13)?.34:id===13?.14:0);
       a.inst.flushExpressions();a.inst.commit();
     }
     if(group){
@@ -1501,8 +1544,22 @@ export function createFieldWorld(engine,chars){
         }
       }
     }else if(arrival){
-      place(22,.21,0,.22,-.62,.10);place(13,-.285,0,.073,.12,-.08);
-      place(1,.47,0,-.67,-.17,-.05);place(10,-.43,0,-.62,.22,.08);
+      if(beat<2){
+        place(22,.15,0,.31,beat?-.3:-.52,beat?.04:.1);place(13,-.326,0,.235,-.16,-.08);
+        place(1,.45,0,-.67,-.17,-.05);place(10,-.49,0,beat?-.34:-.62,.22,.08);
+      }else{
+        place(1,.468,0,-.52,-.33,-.05);place(22,.177,0,-.095,-.64,.09);
+        place(13,beat===3?-.109:-.322,0,.257,beat===3?-1.32:-.42,-.11);
+        place(10,-.49,0,-.027,.47,.12);
+        if(beat===3&&pocket){
+          // 민서가 놓은 이어폰 한쪽과 주머니까지 이어진 흰 줄.
+          b.rock(-.32,.77,.314,.04,.046,.042,white);
+          b.rod(-.32,.77,.314,-.32,.708,.314,.016,white);
+          b.rod(-.32,.708,.314,-.306,.488,.328,.009,white);
+          b.rod(-.306,.488,.328,-.239,.433,.337,.009,white);
+          b.rod(-.239,.433,.337,-.14,.49,.377,.009,white);
+        }
+      }
     }else{
       // 민서는 겨울의 바로 뒷자리다. 창과 객실 의자 사이로 둘이 서로 돌아본다.
       for(const x of [-.37,.37])for(const z of [-.52,.32]){

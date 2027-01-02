@@ -19,20 +19,20 @@ function balance(q,map,s){
 }
 function slope(dx,dz){
   const low=[dx?(dx<0?'서':'동')+Math.abs(dx):'',dz?(dz<0?'북':'남')+Math.abs(dz):''].filter(Boolean).join(' · ');
-  return low?low+' 낮음':'수평';
+  return low?'기울기 '+low+' ↓':'수평';
 }
 function view(q,map,s){
   const {point,dx,dz,aboard,ready}=balance(q,map,s);
   const meter=slope(dx,dz)+'　얼음 '+sealed(q)+'/2';
   if(!q.stage)return {point,meter,title:'리안과 작업 발판에 오르기',prompt:'함께 오르기',
-    hint:'리안 “발판 위 두 칸에 물이 고였어. 가운데로 와 줘.”'};
-  if(q.done)return {point,meter,title:'발판 고정 완료',prompt:'고정 완료',hint:'이제 잔교 아래 수조의 손잡이에 닿는다.'};
+    hint:'리안 “발판이 자꾸 흔들려서 틈을 못 막겠어. 가운데로 와 줘!”'};
+  if(q.done)return {point,meter,title:'발판 고정 완료',prompt:'고정 완료',hint:'이제 발판을 건너 수조 조작대까지 갈 수 있다.'};
   if(q.stage===3)return {point,meter,title:'가운데서 발판 고정하기',prompt:'고정핀 끼우기',
     hint:ready?'리안 “딱 맞았다. 내가 잡을게. 핀을 끼워 줘!”':'두 틈을 다 막았다. 한가운데로 돌아가자.'};
   const hint=!aboard?'줄무늬 안으로 들어와야 발판이 움직여.':
     ready?'리안 “수평이야! 지금 틈을 얼릴게.”':
-    q.stage===1?'리안 “낮은 쪽 반대편에 서 봐. 네 무게로 맞출 수 있어.”':
-    '민서 “한 칸은 비웠어! 남은 물 반대편에 서 줘.”';
+    q.stage===1?'리안 “빨간 불 쪽이 낮아. 반대쪽으로 한 칸씩 가 봐.”':
+    '민서 “한 통을 비웠더니 또 기울어. 빨간 불을 하나씩 꺼 줘!”';
   return {point,meter,hint,title:q.stage===1?'몸무게로 발판 수평 맞추기':'남은 물과 균형 잡기',prompt:'리안과 얼리기'};
 }
 function act(q,map,s){
@@ -41,10 +41,10 @@ function act(q,map,s){
   const {ready,aboard}=balance(q,map,s);
   if(!ready)return {msg:!q.stage||q.stage===3?'발판 가운데로 가자.':aboard?'아직 기울었어. 낮은 쪽 반대로 한 칸 움직여 봐.':'줄무늬 안으로 돌아오자.',done:false};
   const msg=[
-    '한 칸에 고인 물이 나만큼 무거워. 남쪽이 가라앉는다!',
-    '리안이 틈을 얼리고 민서가 물을 뺐다. 발판이 다시 기운다.',
+    '리안 “네가 올라가면 그쪽이 내려가. 빨간 불이 다 꺼지면 알려 줘!”',
+    '민서 “얼린 쪽 물 뺐어! 이제 다른 쪽이 무거워.”',
     '두 번째 틈도 얼었다. 가운데로 돌아가 핀을 끼우자.',
-    '고정핀이 걸렸다. 이제 발판에서 잔교 아래 수조의 손잡이에 닿는다.'
+    '고정핀이 걸렸다. 건너편 수조 조작대로 가는 길이 열렸다.'
   ][q.stage];
   q.stage++;
   q.done=q.stage===4;
@@ -79,7 +79,10 @@ function draw(b,at,map,s,q){
       strip(0,2.939,.008,hull);
       for(let i=-4;i<=4;i++)strip(i*.31,.165,.025,brass);
       const low=side*(across?dz:dx)>0;
-      strip(0,.64,.042,low?0xff532f:dx||dz?0xb5d8db:0x65ffbf,true);
+      strip(0,.64,.042,low?0xff532f:dx||dz?0x5a6f74:0x65ffbf,true);
+      // 낮은 변의 점등 수로 기운 정도를 읽을 수 있다.
+      const levels=low?Math.abs(across?dz:dx):0;
+      for(let n=0;n<levels;n++)strip((n-(levels-1)/2)*.21,.108,.066,0xffefca,true);
     }
   }
   // 물통의 열린 입구는 푸른 물살이 솟는다. 봉합 뒤에는 흰 얼음 결정이 남는다.
