@@ -1,3 +1,4 @@
+import {ringPanel} from './deskBell.js';
 import {cases} from './relayCases.js';
 import {takeSupply,reviveSupply,catchControl,catchCue,flowCatch} from './ridgeCatch.js';
 import {createFieldWorld} from './fieldWorld.js';
@@ -586,6 +587,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    const msg=[out.text,game.job('F')[2],out.bonus?'힘을 아꼈다. 이번 현장에서 능력을 한 번 더 쓸 수 있다.':''].filter(Boolean).join('\n');
    found('F',msg);
  }
+ let bellClock;
  function labView(lastButton=null){
    const {lab,station}=game;
    const [title,why]=game.job(station);
@@ -596,6 +598,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
       <p class="lab-reply" role="status">${txt(lab.feedback||'')}</p>
       ${showHint?'<p class="clue">'+txt(lab.hint)+'</p>':''}
       ${row(btn('hint',showHint?'힌트 접기':(lab.mirrorKeys||lab.switchKeys||0)>=8?'힌트 보기 /':'힌트 보기 H'),btn('reset','처음 상태'),btn('back','현장으로'))}`,'lab');
+   bellClock=lab.title==='숙직실 전화'&&!lab.inside?{panel:$('.field-lab')}:null;
    if(lastButton!==null) $('[data-lab="'+lastButton+'"]')?.focus({preventScroll:true});
    $('.modal').scrollTop=top;
  }
@@ -1071,7 +1074,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(page==='lab'&&(e.code==='Slash'||e.code==='KeyH'&&(game.lab?.mirrorKeys||game.lab?.switchKeys||0)<8)){
      e.preventDefault();if(!e.repeat)command('hint');return;
    }
-   if(page==='lab'&&['초소 손발전기','초소 통행 기록'].includes(game.lab?.title)){
+   if(page==='lab'&&['초소 손발전기','초소 통행 기록','빗물에 가린 문패','인화기 기록지','숙직실 전화','모종판 아래','우산 운반대'].includes(game.lab?.title)){
      const i=({KeyA:2,ArrowLeft:2,KeyD:0,ArrowRight:0,KeyW:3,ArrowUp:3,KeyS:1,ArrowDown:1,Backspace:4,KeyE:5,Enter:5})[e.code];
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
@@ -1104,7 +1107,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
    }
-   if(page==='lab'&&['두 줄의 안내','식당의 손 그림자','빗물통 아래 시간표','내일의 두 문','송신실 미닫이문','사라진 두 줄','역 광장 물받이','지붕 위 수신기','온실 물받이','창 너머 우산','드론 착륙대','산장 안테나'].includes(game.lab?.title)){
+   if(page==='lab'&&['두 줄의 안내','식당의 손 그림자','빗물통 아래 시간표','내일의 두 문','송신실 미닫이문','사라진 두 줄','역 광장 물받이','지붕 위 수신기','온실 물받이','창 너머 우산','드론 착륙대','산장 안테나','야간 당직의 전화'].includes(game.lab?.title)){
      const i=({KeyA:2,ArrowLeft:2,KeyD:0,ArrowRight:0,KeyW:3,ArrowUp:3,KeyS:1,ArrowDown:1,Backspace:4,KeyE:5,Enter:5})[e.code];
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
@@ -1155,6 +1158,10 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    const elapsed=last?Math.max(0,(now-last)/1000):0,dt=Math.min(.24,elapsed);
    last=now;
    if(passing&&!document.hidden)passDoor(dt);
+   if(bellClock){
+     if(page!=='lab')bellClock=null;
+     else if(!document.hidden&&ringPanel(bellClock.panel,bellClock,dt))sound('knock',true);
+   }
    if(trip?.moving&&!document.hidden)travel(dt);
    if(ridge&&!document.hidden){
      if(page==='supply')movePickup(dt);

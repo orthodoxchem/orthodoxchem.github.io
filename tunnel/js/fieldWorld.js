@@ -875,7 +875,7 @@ export function createFieldWorld(engine,chars){
   function equipment(b,c,x,y,z){
     const {box,tube,light,rod,part}=b;
     const dye=pins[c][0];
-    if(station&&'ABF'.includes(c))return;
+    if(station&&'ABF'.includes(c)||map.deskBell&&'ABC'.includes(c))return;
     b.shadow(x+.04,y+.02,z+.07,.92,.72);
     if(c==='>'){
       for(const d of [-1,1]){
@@ -1095,7 +1095,30 @@ export function createFieldWorld(engine,chars){
       light(x,y+.368,z+.123,.123,.05,.022,0x7cf6ff);
       rod(x-.105,y+.4,z-.071,x-.105,y+.574,z-.071,.024,black);
       light(x-.105,y+.583,z-.071,.049,.048,.05,amber);
-    }else if(map.labels?.[c]==='탐사차'||map.skid&&c==='B'){
+    }else if(map.duty&&c==='B'){
+      // 복도 녹음함. 두 줄의 파형이 장비 화면과 같은 색 순서로 놓인다.
+      box(x,y+.35,z,.22,.7,.178,black);
+      box(x,y+.688,z,.796,.58,.21,0x294355);
+      for(const sign of [-1,1]){
+        const f=z+sign*.115;
+        box(x,y+.73,f,.706,.346,.021,black);
+        for(let i=0;i<2;i++){
+          for(let j=-5;j<6;j++){
+            const high=j===-3+i*2||j===1+i*2;
+            light(x+sign*j*.055,y+.804-i*.143,f+sign*.018,.024,high?.12:.02+.038*Math.abs(Math.cos(j*7.6)),.014,i?amber:0x78e4d0);
+          }
+          tube(x+sign*(i-.5)*.512,y+.484,f+sign*.027,.072,.064,.072,steel,PI/2);
+        }
+        light(x,y+.482,f+sign*.023,.211,.023,.012,0xff7c68);
+      }
+    }else if(map.duty&&c==='C'){
+      for(const d of [-1,1])box(x+.394*d,y+.49,z,.074,.98,.104,steel);
+      box(x,y+.981,z,.86,.08,.104,steel);
+      box(x-.08,y+.47,z,.551,.916,.062,wood);
+      light(x+.17,y+.482,z,.049,.056,.142,amber);
+      box(x+.188,y+.162,z-.122,.514,.243,.079,0x69452c);
+      light(x+.26,y+.605,z,.044,.514,.028,0xc0e9ff);
+    }else if(map.labels?.[c]==='탐사차'||map.skid&&c==='B'||map.duty&&c==='A'){
       box(x,y+.198,z,.46,.23,.64,amber);
       for(const s of [-1,1])for(const d of [-1,1])tube(x+s*.28,y+.15,z+d*.245,.24,.139,.24,black,PI/2);
       tube(x,y+.414,z,.061,.38,.061,steel);box(x,y+.61,z,.264,.13,.18,white);
@@ -1196,7 +1219,7 @@ export function createFieldWorld(engine,chars){
   }
   function board(rows){
     terrain?.dispose();
-    const f=actorState?.floor||actorState?.solvedFloor||(map.skid&&{q:platform.start(map,actorState)});
+    const f=actorState?.floor||actorState?.solvedFloor||((map.skid||map.deskBell)&&{q:platform.start(map,actorState)});
     const b=batch(),{box,part,rock,light,rod}=b;
     const pineWall=[1,2,5,11,12,13].includes(day),port=day===7||day===8;
     function blocksDrone(x,z){
@@ -1814,7 +1837,7 @@ export function createFieldWorld(engine,chars){
     const W=R.domElement?.clientWidth||size.x||1280,H=R.domElement?.clientHeight||size.y||720;
     actorState=s;
     const stage=s.floor||s.solvedFloor;
-    platform=stage||map.skid?floorFor(map):null;
+    platform=stage||map.skid||map.deskBell?floorFor(map):null;
     // 발판을 조작하다가 다른 단서를 먼저 보러 갈 수 있다. 구조물은 남기고 손과 카메라는 풀어 준다.
     const active=!!s.floor&&s.floor.focus===s.focus;
     actionGrip=active?platform?.grip?.(stage.q,map,s):null;

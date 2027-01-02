@@ -100,7 +100,7 @@ export function roomScout({svg,line,txt,box,dot,note,grid,btn,dx,dy}){
       }else{
         const x=s.x+dx[i],y=s.y+dy[i];
         if(!s.power){this.feedback='전력이 떨어졌다. 되돌리기로 돌아가자.';return false;}
-        if(walls[y]?.[x]!=='.'){this.feedback='넘어진 옷장이 가로막고 있다.';return false;}
+        if(walls[y]?.[x]!=='.'){this.feedback=walls[y]?.[x]==='#'?'가구가 막고 있어. 짙은 바닥 쪽으로 돌아가자.':'벽이야. 방 안쪽으로 방향을 돌리자.';return false;}
         s.x=x;s.y=y;s.power--;
         this.done=goHome(s)&&s.scan===3;
         this.feedback=inspect(s)?'여기서 E로 침대 아래 보기.':goHome(s)&&!this.done?'아직 확인하지 못한 침대가 있어.':!s.power?'전력이 다 됐다. 갈림길까지 되돌려 보자.':s.scan&2?'사진을 집게에 물고 있다.':'물에 젖은 바닥을 바퀴가 긁는다.';

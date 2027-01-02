@@ -1,5 +1,8 @@
+import {deskBell} from './deskBell.js';
 import {dynamo} from './ridgePost.js';
+import {lodgeCall} from './lodgeCall.js';
 import {postFilm} from './postFilm.js';
+import {printShop} from './printShop.js';
 import {landingTray} from './landingTray.js';
 import {signFilm} from './signFilm.js';
 import {signFlow} from './signFlow.js';
@@ -7,6 +10,7 @@ import {atticPhoto} from './atticPhoto.js';
 import {roofRadio} from './roofRadio.js';
 import {gateDawn} from './gateDawn.js';
 import {lampBeam,roofLight} from './glassYard.js';
+import {seedTray} from './seedTray.js';
 import {stormTray,stormGlass} from './glassStorm.js';
 import {boothDoor} from './boothDoor.js';
 import {railSpout} from './railSpout.js';
@@ -103,6 +107,7 @@ export function labPreset(day,site,station){
   const port=({'7-5B':'gutter','8-1B':'galley','8-1A':'serving','10-6B':'forms','10-6A':'intake'})[key];
   return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',boothScan:key==='8-4B',bridgeScan:key==='3-6B',pondScan:key==='5-2B',...(key==='8-6A'?{deckScan:true}:{}),...(key==='13-2A'?{foldScan:true}:{}),flowerScan:key==='4-5B',flowerCall:key==='4-5A',
     ...(key==='2-3A'||key==='2-3B'?{atticPhoto:station}:{}),
+    ...(key==='4-2A'||key==='4-2B'?{printShop:station}:{}),
     ...(key==='1-2B'?{trailLight:true}:{}),
     ...(key==='1-3A'?{wetRail:true}:{}),
     ...(key==='1-5B'?{skidScan:true}:{}),
@@ -113,8 +118,10 @@ export function labPreset(day,site,station){
     ...(key==='1-6B'?{floatMast:true}:{}),
     ...(key==='14-5A'?{boothDoor:true}:{}),
     ...(key==='4-6B'||key==='4-6A'?{yard:true}:{}),
+    ...(key==='2-1A'?{deskBell:true}:{}),
     ...(key==='1-4B'||key==='1-4A'?{post:station}:{}),
     ...(key==='1-1B'?{landing:true}:{}),
+    ...(key==='5-3A'||key==='5-3B'?{seedTray:station}:{}),
     ...(key==='5-1B'||key==='5-1A'?{storm:true}:{}),
     ...(key==='11-1B'?{shutterScan:true}:{}),
     ...(key==='9-4B'?{fountainScan:true}:key==='9-4A'?{fountain:true}:{}),
@@ -141,10 +148,14 @@ export function createLab(kind,seed=0,day=1,options={}){
     options.sign==='B'?signFlow({svg,box,line,txt,dot,grid,btn},options):
     options.roofRadio?roofRadio({svg,line,box,dot,txt,grid,btn},options.westTower):
     options.atticPhoto?atticPhoto({svg,line,box,dot,txt,grid,btn,note},options.atticPhoto==='B',options.photoClip):
+    options.printShop?printShop({svg,line,box,dot,txt,grid,btn},options):
     options.dawn&&kind==='echo'?gateDawn({svg,line,box,dot,txt,grid,btn},options.pair):
     options.dawn&&kind==='pipe'?railSpout({svg,line,box,dot,txt,grid,btn}):
+    options.seedTray?seedTray({svg,line,box,dot,txt,grid,btn},options):
+    options.deskBell?deskBell({svg,box,line,dot,txt,grid,btn}):
     options.post==='A'?postFilm({svg,line,box,dot,txt,grid,btn}):
     options.post==='B'?dynamo({svg,line,box,dot,txt,grid,btn}):
+    options.dutyCall?lodgeCall({svg,line,box,dot,txt,grid,btn},options.staff):
     options.landing?landingTray({svg,box,line,txt,dot,grid,btn},options):
     options.rubbing?stationRubbing({svg,box,line,txt,dot,grid,btn},options.rubbing):
     options.waterDial?waterDial({svg,box,line,txt,dot,grid,btn},options):

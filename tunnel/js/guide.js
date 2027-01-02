@@ -168,6 +168,8 @@ export function makeGuide({tale,ui,root,onReach}){
       el.hidden=true;h.nav=null;cancel();stamp='';return;
     }
     if(target&&target!==g)cancel();
+    // 자동 이동이 구조 결정을 대신하지 않도록 처음 지나칠 때만 멈춘다.
+    if(target&&g.rescue&&!g.askedAtCart){cancel();g.askedAtCart=true;}
     const touch=root.classList.contains('is-touch'),four=h.four;
     if(g.act==='dial'){
       el.hidden=true;cancel();
@@ -270,16 +272,16 @@ export function makeGuide({tale,ui,root,onReach}){
     }
     if(four&&g.rescue){
       action='도윤 곁에 남기';
-      help=touch?'아래 버튼으로 도윤 돕기':'E 도윤 돕기 · 계속 뛰면 옆문';
+      help=touch?'아래 버튼으로 돕기 · 계속 걸으면 옆문':walking?'E 도윤 돕기 · 옆문으로 이동 중':'E 도윤 돕기 · G 옆문부터 잡기';
     }
     const inputKey=g.waitFlask?'':g.rescue?'E':k;
     const range=here?'도착':g.walkLeft||distance()||'경로 확인';
-    h.nav={id:g.id,title:arrival||g.label,reason:g.reason,place:place(g),range,help,near:here,key:inputKey,walking,arrow,path:here?null:path};
+    h.nav={id:g.id,title:g.rescue?'도윤 곁에 남을까?':arrival||g.label,reason:g.rescue?'도윤이 손잡이를 놓지 못한다':g.reason,
+      place:g.rescue?'옆문까지':place(g),range,help,near:here,key:inputKey,walking,arrow,path:here?null:path};
     el.hidden=!!pass;
     el.disabled=!!(rest||g.waitFlask);
     key.hidden=!inputKey;
     if(rest)action=help;
-
     if(key.textContent!==inputKey)key.textContent=inputKey;
     if(text.textContent!==action)text.textContent=action;
     el.classList.toggle('following',walking);el.classList.toggle('arrived',here);

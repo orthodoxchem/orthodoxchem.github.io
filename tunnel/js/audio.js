@@ -145,6 +145,14 @@ export function buildKit(ac, opt = {}) {
     nz(B.white,'bandpass',1630,530,1,t+.81,.042,.115,d,.001);
     return .89;
   });
+  // 두 녹음에서 같은 종과 충격 사이의 간격은 일정하다. 복도에선 잔향이 더 길다.
+  for(const hall of [false,true])def(hall?'hallPlayback':'deskPlayback',{bus:'ui',pri:3,gap:.19,send:hall?.42:.09},(t,d)=>{
+    nz(B.pink,'bandpass',640,1080,.65,t,1.06,.036,d,.006,.05);
+    bell(992,t+.09,hall?.65:.32,.115,d,true);
+    tone('sine',144,49,t+.72,.23,.23,d,.007);
+    nz(B.brown,'lowpass',925,175,.6,t+.72,hall?.38:.18,.26,d,.002,.04);
+    return 1.13;
+  });
   def('knock',{pri:3,gap:.095,send:.31},(t,d)=>{
     tone('sine',205,90,t,.12,.6,d,.002);
     tone('triangle',437,310,t,.062,.16,d,.001);

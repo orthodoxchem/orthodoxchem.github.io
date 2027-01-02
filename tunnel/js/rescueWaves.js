@@ -28,11 +28,13 @@ const hush=make(0,{x:2,n:0,moves:0},s=>{
   for(let i=0;i<5;i++){
     const x=X(i),a=amp[i]*4;
     v+=box(x-36,99-a,72,a*2+8,a?'#2f3840':'#174743',a?'#775740':mint)+
-      path('M'+(x-33)+' 103h66',paper,4)+txt(x,88-a,amp[i]||'고정',a?warm:mint,17);
+      path('M'+(x-33)+' 103h66',a?warm:mint,4,'class="lodge-plate" style="--rise:-'+a+'px;--fall:'+a+'px"')+
+      txt(x,88-a,amp[i]||'고정',a?warm:mint,17);
   }
+  v+='<style>@media(prefers-reduced-motion:no-preference){.lodge-plate{animation:lodge-ring .8s linear infinite}@keyframes lodge-ring{0%,50%,100%{transform:translateY(0)}25%{transform:translateY(var(--fall))}75%{transform:translateY(var(--rise))}}}</style>';
   v+=box(X(s.x)-33,146,66,13,mint)+path('M'+X(s.x)+' 157v10',mint,3)+txt(X(s.x),186,'완충재',mint);
   return {scene:frame('숙직실 · 발판 흔들림','고정 '+s.n+' / 2',v,'왼쪽부터 흔들림 '+amp.join(', ')+'. 완충재는 '+(s.x+1)+'번째.'),
-    line:s.msg||(s.n?'도윤 “이쪽은 멎었어. 저쪽에서 조금 더 떨려.”':'도윤 “벽에서 자꾸 똑, 똑… 이 발판부터 조용히 시켜 보자.”'),
+    line:s.msg||(s.n?'도윤 “발판 소리는 작아졌는데… 똑, 똑. 너도 들려?”':'도윤 “내가 멈춰도 여기가 덜컹거려. 이 소리부터 줄여 보자.”'),
     goal:'흔들림이 가장 큰 칸 아래로 완충재를 옮겨 두 군데를 차례로 잡자.',
     buttons:[s.x?'← 왼쪽':null,s.x<4?'오른쪽 →':null,'도윤과 받치기'],
     hint:'숫자가 클수록 위아래로 크게 흔들려. 가장 많이 움직이는 곳에 푹신한 재료를 대면 진동 에너지를 잘 흡수해. 세 칸 안에 두 곳을 찾아보자.'};
@@ -40,7 +42,7 @@ const hush=make(0,{x:2,n:0,moves:0},s=>{
   if(i<2){s.x+=i?1:-1;s.moves++;return;}
   const a=amplitudes[s.n];
   if(a[s.x]!==Math.max(...a))return retry(s,'도윤 “거긴 소리가 그대로야. 주황색으로 더 크게 흔들리는 쪽 봐.”');
-  if(++s.n===2)return success(s,'완충재가 떨림을 흡수했다. 발판은 멎었는데 벽에서 또 소리가 난다.',s.moves<=3);
+  if(++s.n===2)return success(s,'발판이 멎었다. 똑, 똑. 벽을 타고 작은 울림이 두 번 더 온다.',s.moves<=3);
 });
 
 // 6일차. 물이 한 줄 흐를 때마다 표식이 화살표 방향으로 한 칸 밀린다.
