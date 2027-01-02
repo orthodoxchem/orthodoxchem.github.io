@@ -57,7 +57,8 @@ function claimPanel(c){
 }
 
 function chart(map,s,aim,plan){
- const trail=plan.steps,stops=new Map();
+ const picks=s.floor?.focus===aim?s.floor.picks:null;
+ const trail=picks?[]:plan.steps,stops=new Map();
  const closed=new Set(s.floor?.blocked?.map(([x,z])=>x+z*map.w));
  let x=s.x,z=s.z;
  for(const k of trail||[]){x+=vec[k][0];z+=vec[k][1];stops.set(x+z*map.w,k);}
@@ -69,10 +70,11 @@ function chart(map,s,aim,plan){
    const show=s.scan||route||door||shut||Math.abs(i-s.x)+Math.abs(r-s.z)<=5||map.labels[c];
    if(!show)return;
    const wet=s.level[key]<s.water&&!s.repairs?.[i+','+r];
-   const goal=s.floor?.focus===aim?s.floor.point[0]===i&&s.floor.point[1]===r:c===aim;
+   const goal=picks?picks.some(([x,z])=>i===x&&r===z):s.floor?.focus===aim?s.floor.point[0]===i&&s.floor.point[1]===r:c===aim;
    const col=me?'#91eed7':shut?'#963c36':goal?'#ffbc71':door?'#22695c':c==='#'?'#192636':block[c]?(route?'#cc5838':'#7b4145'):wet?'#275f83':'#355261';
    const sym=me?arrows[s.dir]:shut?'×':goal?'◎':door?'◇':s.visited.includes(c)?'✓':map.labels[c]&&c!==aim?txt(c):block[c]?c:route?'•':'';
    svg+=`<rect x="${20*i}" y="${20*r}" width="19" height="19" rx="2" fill="${col}"/>`;
+   if(goal&&picks)svg+=`<rect x="${20*i}" y="${20*r}" width="19" height="19" rx="2" fill="none" stroke="#ffbc71" stroke-width="2"/>`;
    if(sym)svg+=`<text x="${20*i+9.5}" y="${20*r+14}" fill="${me||c===aim?'#10212a':'#e6f6ee'}" text-anchor="middle" font-size="14" font-weight="800">${sym}</text>`;
  }));
  return `<div class="mini">${svg}</svg><div class="legend"><b class="amber">◎ ${txt(marker(map,s,aim))}</b><span>• ${plan.gate?'지름길':'일반 경로'}</span>${closed.size?'<span class="amber">× 통행 불가</span>':''}${s.trail||s.cut?'<span class="accent">◇ 열린 샛문</span>':''}${Object.entries(map.labels).filter(([c])=>c!==aim&&!s.visited.includes(c)).map(([c,t])=>`<span>${txt(c)} ${txt(t)}</span>`).join('')}</div></div>`;
@@ -175,19 +177,19 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      '도윤이 손바닥을 폈다. 가방끈에 눌린 자국이 아직 선명하다.':
      '도윤이 빈손을 내려다봤다. “민서야, 네 가방… 카트 밑에 두고 왔어.”'):'터널에서 빠져나온 건 우리 넷이다.';
    if(!ridge&&ending){
-     ending.show({four:true});
+     ending.show({four:true,ridgeTrail:{aidStage:3,signalDry:trail?.version===1&&trail.signalDry===true}});
      ending.drone('ridge');ridge=true;
    }
    page=called?'supplies':'ridge';fresh();
    root.innerHTML=`<div class="summit${ridge?'':' plain'}">
      <div class="flex split"><div class="kicker">2부　 /　 첫날　·　터널 위 고갯길</div>${btn('title','처음 화면')}</div>
      <section tabindex="-1" aria-live="polite">
-       <h2>${called?'대답이 없다':'무전기야. …안테나가 부러졌어.'}</h2>
+       <h2>${called?'대답이 없다':'드론이 내려 준 무전기'}</h2>
        ${called?`<p>치지직. 화면에 한 줄만 떠 있다. <strong>산장 무전함은 해가 지면 꺼집니다.</strong></p>
-       <p>리안 “신고가 됐을까? 거울이 번쩍이니까 드론이 멈췄어. 내려오게 해서 확인하자!”</p>
+       <p>리안 “신고가 됐을까? 비탈 거울에 햇빛이 튀니까 드론이 멈췄어. 다시 비춰 보자!”</p>
        <p class="supply">바위까지 물이 찼다. 출구가 잠기기 전에 하나만 챙겨 비탈 거울로 가자.</p>
        <div class="grab">${c.options.map((o,i)=>btn('pick-'+i,'<b>'+(i+1)+'</b> '+txt(o.label)+'<small>'+txt(effects[o.effect])+'</small>','option')).join('')}</div>`:
-       `<p>${txt(start)} 민서가 무전기를 가리켰다. “겨울아, 우리 여기 있다고 해 봐!”</p>
+       `<p>${txt(start)}</p><p>민서 “안테나가 부러졌어도 들릴지 몰라. 겨울아, 우리 넷 여기 있다고 해 봐!”</p>
          ${btn('radio','송신 버튼 누르기　E','primary')}`}
      </section></div>`;
    $('.summit section').focus({preventScroll:true});
@@ -275,9 +277,10 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
  }
  function choice(){
    const c=cases[day-1];
+   const answer=day===13&&(game.record.latest?.[12]||game.record.days[11])?.facts?.['12-6']?.fact==='westAnswer';
    modal('choice',`<div class="kicker">${day}일차　 /　 ${txt(c.place)}</div><h2>${txt(c.title)}</h2>
      ${game.watch.result(day-1)?'<p class="clue">'+txt(game.watch.result(day-1).morning)+'</p>':''}
-     <p>${txt(c.opening)}</p><p class="rule">${txt(c.question)}</p>
+     <p>${txt(answer?'어젯밤 우산이 빙글 돌던 창이다. '+c.opening:c.opening)}</p><p class="rule">${txt(c.question)}</p>
      ${c.options.map((o,i)=>btn('pick-'+i,txt(o.label)+'<small>'+txt(effects[o.effect])+'</small>','option')).join('')}
      ${row(homeButton())}`);
  }
@@ -325,7 +328,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
     ${game.map.day===6&&game.map.site===4?'<div class="hose-view" style="position:absolute;left:8px;top:max(88px,12vh);width:min(320px,calc(100% - 163px),46vh);pointer-events:none"></div>':''}
     ${game.map.day===4&&!game.map.site?'<div class="claim-view" style="position:absolute;left:7px;top:max(88px,11vh);width:min(228px,calc(100% - 152px));pointer-events:none"></div>':''}
     ${game.map.day===14&&game.map.site===3?'<div class="bell-view" style="position:absolute;left:7px;top:max(87px,11vh);width:min(250px,calc(100% - 143px),58vh);pointer-events:none"></div>':''}
-    ${game.map.day===12&&game.map.site===4?'<div class="atlas-view" style="position:absolute;left:7px;top:max(87px,11vh);width:min(216px,calc(100% - 152px),36vh);pointer-events:none"></div>':''}
+    ${game.map.day===12&&game.map.site>=4?'<div class="atlas-view" style="position:absolute;left:7px;top:max(87px,11vh);width:min(216px,calc(100% - 152px),36vh);pointer-events:none"></div>':''}
     <footer class="bar"><div class="lead" aria-live="polite"></div><div class="flex cmds"></div></footer>`;
    hud();root.focus({preventScroll:true});
  }
@@ -335,7 +338,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    const {k,direct,fast,plan,dest,route:moveHint}=directions(map,s);
    const task=s.floor?.focus===k?s.floor:null;
    if(day===14&&map.site===3) $('.bell-view').innerHTML=task?.scope?floorFor(map).panel(task.scope):'';
-   if(day===12&&map.site===4) $('.atlas-view').innerHTML=task?.atlas?floorFor(map).panel(task.atlas):'';
+   if(day===12&&map.site>=4) $('.atlas-view').innerHTML=task?.atlas?floorFor(map).panel(task.atlas):'';
    if(day===4&&!map.site)$('.claim-view').innerHTML=claimPanel(task?.claim);
    if(day===6&&map.site===4)$('.hose-view').innerHTML=task?.profile&&s.mode==='over'&&s.x===15&&s.z<=4?siphonPanel(task.profile):'';
    const alt=k!=='P'&&c===game.alternate,ready=alt||onPoint(s,k)||c==='P'&&!s.visited.includes('P');
@@ -532,7 +535,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      if(day===14)return album('door');
      const c=cases[day-1];
      modal('evening',`<div class="kicker">${day}일차　 /　 현장 6곳 통과</div><h2>${txt(c.title)}</h2>
-       <p>${txt(c.ending)}</p><small>${r.run.spent}걸음 · 비상 가방 ${r.run.pack}/6 · 재시도 ${r.run.fails}회</small>
+       <p>${txt(day===12&&r.run.facts?.['12-6']?.fact==='westAnswer'?'민서가 창가에 노란 우산을 세워 뒀다. “내일 아침에 우리 못 찾으면 어떡해. 잘 보이게 여기 둘래.”':c.ending)}</p><small>${r.run.spent}걸음 · 비상 가방 ${r.run.pack}/6 · 재시도 ${r.run.fails}회</small>
        ${watchOffer(day)}
        ${row(day<14?btn('next','다음 날 · '+txt(cases[day].place),'primary'):btn('final','구조 열차에 오르기','primary'),homeButton())}`);return;
    }
@@ -658,6 +661,12 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    const plain=via?crossings(map,s).direct:direct;
    const pack=opt?(via?direct:crossings(map,s,'P').direct):null;
    const tag=game.active.pack?'구조판 +1 · 능력 +1':'구조판 +1 · 능력 +1 · 오늘의 이야기';
+   if(!via&&s.floor?.picks){
+     return modal('map',`<div class="kicker">${day}일차　 /　 ${txt(map.place)}　·　${s.limit-s.spent}걸음 남음　·　${inventory(s)}</div>
+       <h2>${txt(s.floor.title)}</h2>${chart(map,s,k,plan)}
+       <p class="clue">${txt(s.floor.meter)}<br>${txt(s.floor.hint)}</p>
+       ${row(playButton(),opt?btn('detour','가방까지 안내'):'')}`,'route-panel');
+   }
    modal('map',`<div class="kicker">${day}일차　 /　 ${txt(map.place)}　·　${s.limit-s.spent}걸음 남음　·　${inventory(s)}</div>
     <h2>${txt(game.job(k)[0])}</h2>${chart(map,s,k,plan)}
     <div class="route-choices">${btn('regular','일반 경로　'+direct.cost+'걸음',plan.gate?'':'chosen','aria-pressed="'+!plan.gate+'"')}
@@ -741,7 +750,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
     case 'why':{
      const {map,s}=game,{k:aim,plan,dest,route}=directions(map,s);
      const floor=s.floor?.focus===aim?s.floor:null,[title,hint]=game.job(aim);
-     const tip=onPoint(s,aim)?'여기서 '+(floor?.prompt||(aim==='P'?'챙기기':'조작하기'))+' E':route;
+     const tip=floor?.picks?'두 칸 중 한 곳에 서서 선택 E':onPoint(s,aim)?'여기서 '+(floor?.prompt||(aim==='P'?'챙기기':'조작하기'))+' E':route;
      const extra=plan.loses?'이 길은 도착 전에 잠겨.':plan.gate?'지름길 · '+viaGate(plan.gate):'';
      const more=aim==='P'?'가방을 챙기면 '+marker(map,s,s.focus)+' 안내로 돌아간다.':hint;
      return modal('why',`<div class="kicker">${txt(map.place)}　 /　 ${txt(dest)}</div><h2>${txt(title)}</h2>${siphonPanel(floor?.profile)}${claimPanel(floor?.claim)}${floor?.scope?floorFor(map).panel(floor.scope):''}${floor?.atlas?floorFor(map).panel(floor.atlas):''}
@@ -867,6 +876,15 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(page==='album'&&['Space','KeyE','Enter'].includes(e.code)){
      e.preventDefault();if(!e.repeat)command(albumPhase==='door'?'group':albumPhase==='class'?'aboard':'answer');return;
    }
+   if(page==='lab'&&game.lab?.mirrorKeys){
+     const lab=game.lab,i=e.code==='KeyL'&&lab.lantern?lab.mirrorKeys:
+       /^Key[A-H]$/.test(e.code)?e.code.charCodeAt(3)-65:-1;
+     if(i>=0&&(i<lab.mirrorKeys||e.code==='KeyL')){
+       e.preventDefault();
+       if(!e.repeat&&$('[data-lab="'+i+'"]:not(:disabled)'))manipulate(i);
+       return;
+     }
+   }
    if(page==='lab'&&game.lab?.rubbing){
      const i=({KeyW:0,ArrowUp:0,KeyD:1,ArrowRight:1,KeyS:2,ArrowDown:2,KeyA:3,ArrowLeft:3,KeyE:4,Enter:4})[e.code];
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
@@ -875,6 +893,11 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(page==='lab'&&game.lab?.port){
      const i=/^(Digit|Numpad)[123]$/.test(e.code)?Number(e.code.at(-1))-1:
        ({KeyA:0,ArrowLeft:0,KeyD:1,ArrowRight:1,KeyE:2})[e.code];
+     if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
+     if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
+   }
+   if(page==='lab'&&game.lab?.title==='두 줄의 안내'){
+     const i=({KeyA:2,ArrowLeft:2,KeyD:0,ArrowRight:0,KeyW:3,ArrowUp:3,KeyS:1,ArrowDown:1,Backspace:4,KeyE:5,Enter:5})[e.code];
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
    }
@@ -892,8 +915,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      const k=({KeyD:0,ArrowRight:0,Digit2:1,Numpad2:1,KeyA:2,ArrowLeft:2,Digit1:3,Numpad1:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
    }
-   if(page==='lab'&&['난간 점검 로봇','방송실 수색 로봇','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇'].includes(game.lab?.title)&&e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
-   if(page==='lab'&&['난간 점검 로봇','끝방 수색 로봇','운반교 수색 로봇','방송실 수색 로봇','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
+   if(page==='lab'&&['난간 점검 로봇','방송실 수색 로봇','대합실 탐사차','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇'].includes(game.lab?.title)&&e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
+   if(page==='lab'&&['난간 점검 로봇','끝방 수색 로봇','운반교 수색 로봇','방송실 수색 로봇','대합실 탐사차','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
      if(game.lab.title==='연못 탐사정'&&(e.code==='KeyS'||e.code==='ArrowDown')){e.preventDefault();return;}
      const k=({KeyD:0,ArrowRight:0,KeyS:1,ArrowDown:1,KeyA:2,ArrowLeft:2,KeyW:3,ArrowUp:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}

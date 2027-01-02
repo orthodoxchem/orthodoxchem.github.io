@@ -46,7 +46,7 @@ function view(q,map,s){
   return {...common,title:'두 문 사이에서 문패 읽기',marker:'두 문 사이',wait:'도윤이 문패를 들어 올리고 있어.',
     meter:'남쪽 홈과 자의 양끝 일치',prompt:'봉투 그림 확인',
     hint:ready?'얕은 두 줄이 문 밑까지 이어진다. 그 문패의 봉투 옆 숫자를 보자.':
-      '도윤 “두 문 사이로 한 칸 물러서 봐. 우리 둘이 흙 묻은 가리개를 들게.”'};
+      '도윤 “두 문 사이로 한 칸 물러서 봐. 민서랑 내가 가리개를 들게.”'};
 }
 function act(q,map,s){
   if(q.done||s.lost||s.done||s.focus!=='A'||!on(s,lane(q,s)))return {done:false,msg:''};

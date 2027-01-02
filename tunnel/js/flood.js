@@ -8,6 +8,19 @@ export const exitDepth=rise=>.35+waterDepth(rise);
 // 정비로 수위계의 파란 띠는 휴대용 비상등, 붉은 띠는 퇴로의 한계다.
 export const signalLine=.94;
 export const signalDry=rise=>exitDepth(rise)<signalLine;
+// 정비로에서는 사다리에 들어서는 순간 유입 속도가 달라진다.
+// 시간은 덮개를 미는 구간에서만 예측하고, 그 전에는 파란 고리까지의 높이를 보여 준다.
+export function lampGauge(f){
+  if(!['rail','hatch'].includes(f.zone)||f.lost)return '';
+  const gap=signalLine-exitDepth(f.level);
+  if(gap<=0)return '비상등 잠김 · 탈출 가능';
+  const speed=(exitDepth(f.end)-exitDepth(f.start))/f.duration;
+  if(f.zone==='hatch'&&speed>0&&exitDepth(f.end)>=signalLine){
+    const left=gap/speed;
+    return '비상등 침수 '+(left<1?'임박':Math.ceil(left)+'초 전');
+  }
+  return '비상등 침수 '+Math.ceil(gap*100)+'cm 전';
+}
 
 export function blockedByWater(S){
   const f=S.flood;
@@ -148,7 +161,7 @@ export function createFlood(scene,snd=()=>{}) {
       const below=f.zone==='hatch',outside=below||f.zone==='rail';
       const depth=(outside?(below?'아래 ':'통로 '):'객차 ')+Math.floor((outside?exitDepth(rise):waterDepth(rise))*100)+'cm';
       if(clock.depth&&clock.depth.textContent!==depth)clock.depth.textContent=depth;
-      const hint=outside&&signalDry(rise)?'비상등 · 파란 띠 '+Math.round(signalLine*100)+'cm':'';
+      const hint=lampGauge(f);
       if(clock.signal&&clock.signal.textContent!==hint)clock.signal.textContent=hint;
       const warning=f.lost?f.blocked:f.warning||'수위가 올라간다';
       const urgent=seconds<=10?'2':seconds<=30?'1':'0';

@@ -61,6 +61,18 @@ export function expedition(store){
   }
   const key=()=>a.day+'-'+(a.site+1);
   function supportName(){
+    if(key()==='14-2'){
+      // 이미 관측점 미로를 열었으면 A까지 이전 문장과 짝을 맞춘다.
+      const old=(Array.isArray(a.work.B)||s.visited.includes('B')||Array.isArray(a.work.A))&&
+        !a.layout?.cartScan&&!a.facts['14-2'];
+      brief=chapter.sites[a.site];
+      if(!old)brief={...brief,why:'세 통로가 물에 잠겼다. 서관에서 보낸 노란 짐수레를 찾아야 한다. 짐수레 바퀴 간격은 여덟 눈금이다.',
+        pre:'세 통로가 배수조 한 곳으로 이어진다. 가장 큰 통에 물이 몰렸다. 부표 옆에 밸브 표시가 보인다.',
+        clue:'물이 빠지자 사진에서 본 노란 끈이 수면 위로 나왔다. 짐수레 손잡이에 쪽지판이 걸려 있다.',
+        extra:['짐수레를 따라 배수구 찾기','여섯 눈금은 우편 수레, 여덟 눈금은 짐수레다. 물속까지 이어진 두 줄을 찾자.',
+          '비닐을 접자 물이 배수조로 흘러갔다. 리안 “사진에 저 노란 끈 보여. 수문을 열면 저기까지 갈 수 있어!”']};
+      return;
+    }
     if(key()==='14-4'){
       // 예전에 물길·무전기를 열었던 사람은 이 장소를 나갈 때까지 그 순서를 유지한다.
       map.oldSpeaker=Array.isArray(a.work.A)||(!a.layout?.rainMic&&(Array.isArray(a.work.B)||s.visited.includes('B')));
@@ -74,6 +86,20 @@ export function expedition(store){
           extra:['처마에서 두 마이크 시험하기','빗물이 철판을 때려 두 마이크에 잡음이 가득하다. 물방울이 떨어지는 곳부터 바꾸자.',
             '시험 종과 가까운 쪽에 첫 떨림이 찍혔다. 다른 마이크에는 같은 소리가 약 3 ms 늦게 닿았다.']};
       }
+      return;
+    }
+    if(key()==='12-6'){
+      // 예전 호출기에서 시작한 현장은 끝까지 호출기와 무전기로 진행한다.
+      map.oldNorth=Array.isArray(a.work.A)||(!a.layout?.northTape&&(Array.isArray(a.work.B)||s.visited.includes('B')));
+      brief=chapter.sites[a.site];
+      map.labels.A=map.oldNorth?'무전기':'동관 창가';
+      map.labels.B=map.oldNorth?'호출기':'기록기';
+      if(!map.oldNorth)brief={...brief,job:'동관 창에서 서관 살피기',
+        pre:'바닥에 떨어진 문패에 적혀 있다. “북문에서 들어오시면 동관입니다. 연결 다리는 폐쇄됐습니다.”',
+        clue:'동관에서 우산을 펴고 멈추자 서관에서 우산이 한 바퀴 돌았다.',
+        after:'겨울 “이 창이 보이는 데서 자자. 아침엔 누군지 보일 거야.”',
+        extra:['열차 승객 안내 대조하기','기록기에서 같은 목소리가 두 번 겹친다. 둘 다 동관을 말하는 걸까?',
+          '이전 “열차 승객은 동관에 있습니다.”\n오늘 “열차 승객은 오늘 아침 전원 서관으로 옮겼습니다.”']};
       return;
     }
     if(key()==='11-5'){
@@ -174,6 +200,9 @@ export function expedition(store){
     if(a.day===8&&a.site===1)map.earbuds=a.facts['8-1']?.fact;
     if(a.day===8&&!a.site)map.wetSide=a.pick===1?1:-1;
     // 구버전 송신기에서 중단했어도 녹음은 당시에 남긴 문장 그대로 들려준다.
+    if(key()==='14-6'&&a.team?.state&&a.facts['14-4']?.fact){
+      for(const step of [a.team.state,...(a.team.past||[])])step.bell??=a.facts['14-4'].fact;
+    }
     if(key()==='14-6'&&a.team?.state?.record){
       const line=facts()['11-6']?.text;
       if(line)for(const step of [a.team.state,...(a.team.past||[])])step.recording??=line;
@@ -256,12 +285,23 @@ export function expedition(store){
     save();return true;
   }
   function job(k=s.focus){
+    if(key()==='14-2'&&a.facts['14-2']&&k==='A')
+      return [brief.job,'배수구의 비닐은 치웠다. 부표를 올리고 배수조의 물을 옮겨 수문을 열자.',brief.after];
+    if(key()==='14-3'&&a.facts['14-2']&&k==='F')
+      return [map.pair[0],map.pair[1],'리안 “사진에서 본 노란 끈이야. 이쪽은 내가 치웠어. 손잡이 같이 들어 보자.”\n'+map.pair[2],map.pair[3]];
     if(key()==='14-4'&&!map.oldSpeaker){
       if(k==='C')return ['역무원 메모 읽기','민서가 찾아낸 구두 자국이 기차 그림 앞에서 끊겼다.',brief.pre];
       if(k==='F')return ['민서와 구두 자국 따라가기','선생님 구두 자국이 처마에서 갈라진다.',
         (s.visited.includes('B')?'민서 “빗소리가 멎으니까 종이 한 번 들려. 구두 자국이 저 종 그림까지 이어져.”':
           '민서 “처마 왼쪽에 이 젖은 천을 펴 둘게. 물받이 끝을 여기로 옮겨 봐.”')+'\n'+
         (s.trail?'샛문을 지도에 표시했다. ':'')+'14걸음 더 갈 수 있다.'];
+    }
+    if(key()==='12-6'&&!map.oldNorth){
+      if(k==='C')return ['북문 문패 읽기','젖은 발자국이 떨어진 문패 옆에서 두 줄로 갈라진다.',brief.pre];
+      if(k==='F')return ['민서와 발자국 조사하기','민서가 북문 앞에 쪼그려 앉았다.',
+        '민서 “어제 비가 그치고 찍힌 자국이야. 동관 쪽에서 나와 반대편으로 꺾였어.”\n'+
+        (s.trail?'샛문을 지도에 표시했다. ':'')+'14걸음 더 갈 수 있다.'];
+      if(k==='>')return ['동관 숙소로 가기','민서가 우산을 창가에 세워 뒀다. 오늘은 여기서 쉬자.',''];
     }
     if(key()==='11-5'&&s.solvedFloor?.focus==='B'){
       if(k==='C')return ['판독등이 비춘 글씨 읽기','판독대에 켜진 불빛이 바닥을 타고 이어진다. 이 선이 어디로 갈까?',brief.pre];
@@ -331,6 +371,8 @@ export function expedition(store){
     }
     if(key()==='1-3'&&k==='A'&&(!Array.isArray(a.work.A)||a.layout?.tagScan))
       return [brief.job,'민서 “저기 끈 보이지? 로봇 카메라로 표찰을 찍어 줘.”',brief.after];
+    if(k==='B'&&key()==='1-2'&&(a.layout?.lantern||!Array.isArray(a.work.B)&&a.escape?.signalDry===true))
+      return [brief.extra[0],'도윤이 덮개 쪽에서 비상등을 겨눈다. 불을 켜 달라고 하면 파란 점선이 마름모로 통하는 길을 보여 준다.',brief.extra[2]];
     if(k==='A'&&key()==='1-1'&&s.solvedFloor?.focus==='C')
       return [brief.job,'작은 거울로는 잠깐 멈췄을 뿐이야. 정차대 반사경으로 빛을 모아 기체 밑의 마름모에 보내자.',brief.after];
     if(key()==='3-4'&&k==='A'){
@@ -432,6 +474,8 @@ export function expedition(store){
     const slot=a.site+k;
     if(!Array.isArray(a.work[k])){
       a.layout={slot,...labPreset(a.day,a.site,k)};
+      if(key()==='1-2'&&k==='B'&&a.escape?.signalDry===true)a.layout.lantern=true;
+      if(a.layout.cartScan)a.layout.track=facts()['12-3']?.fact||'';
       if(a.layout.rainMic)a.layout.trail=s.visited.includes('F');
       if(a.layout.shutterScan)a.layout.footSteps=s.visited.includes('F');
       if(a.layout.poolScan)a.layout.stamp=a.facts['11-3']?.fact==='seal';
@@ -460,6 +504,7 @@ export function expedition(store){
         s.evidence=lab.trace;
         a.facts[key()]={...s.evidence};
       }
+      if(a.layout?.cartScan&&lab.receipt)a.facts[key()]={...lab.receipt};
       if(lab.port==='intake'){
         s.evidence=lab.receipt;
         a.facts[key()]={...s.evidence};
@@ -512,7 +557,7 @@ export function expedition(store){
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
-    get instrument(){return lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
+    get instrument(){return lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종','기록기'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];

@@ -251,9 +251,20 @@ const forms=[
   {question:'중앙 홀에서 갈 수 있는 승강장은?',source:'역 방송   ·   2번 승강장만 이용해 주십시오',buttons:['4번','2번','1번'],answer:1,
     retry:['4번은 동관에서 나온 문 번호야.','','1번은 막혔어. 역 방송이 뭐라고 했지?']}
 ];
+// 14-4에서 겨울과 민서가 같이 듣고, 민서가 수첩에 그려 둔 기차와 승강장 표지.
+function platformNote(){
+  const navy='#193850',blue='#216184',page='#ffedb7';
+  return box(30,118,420,68,page,amber,6)+
+    row(5,j=>stroke('M26 '+(126+j*13)+'h13',dim,4))+
+    text(117,159,'민서의 수첩',navy,21)+
+    box(190,129,41,39,navy,navy,5)+box(196,133,29,12,page,navy,2)+
+    stroke('M201 154h3M217 154h3',page,4)+stroke('M201 168l-5 6M220 168l5 6',navy,4)+
+    text(281,160,'중앙 홀',navy,21)+stroke('M328 151h39m-11 -9l11 9 -11 9',blue,4)+
+    box(382,128,47,47,blue,navy,5)+text(405,162,'2',paper,29);
+}
 const connected=s=>s.on.every(Boolean);
 const call=device('해솔역, 응답 바랍니다','마이크에 전원을 넣고 구조 열차 부르기','해솔역 비상 송신기',
-  facts=>({on:[false,false,false,false],record:facts['11-6']?.fact||'',recording:facts['11-6']?.text||'',together:facts['13-5']?.fact==='together',answer:-1}),s=>{
+  facts=>({on:[false,false,false,false],bell:facts['14-4']?.fact||'',record:facts['11-6']?.fact||'',recording:facts['11-6']?.text||'',together:facts['13-5']?.fact==='together',answer:-1}),s=>{
     if(!s.step){
       const body=stroke('M39 97H441',edge,5)+row(4,i=>{const x=66+116*i;return box(x-35,58,70,66,panel,s.on[i]?mint:edge)+
         text(x,84,(i+1)+'번',paper)+text(x,110,s.on[i]?'켜짐':'꺼짐',s.on[i]?mint:amber);})+
@@ -267,14 +278,16 @@ const call=device('해솔역, 응답 바랍니다','마이크에 전원을 넣�
       };
     }
     const form=forms[s.step-1],sorry=s.record==='sorry',saved=s.record==='safe'||sorry;
+    const note=s.step===3&&(s.bell==='bellWest'||s.bell==='bellEast');
+    const direction=s.bell==='bellWest'?'서쪽':'동쪽';
     const head=s.step===1?'중앙 홀':s.step===2?'송신실':s.step===3?'승강장':'호출 대기';
     const body=row(3,i=>{const x=88+152*i;return box(x-69,47,138,64,panel,i===s.step-1?amber:edge)+
       text(x,70,['중앙 홀','송신실','승강장'][i],dim,16)+text(x,99,s.step>i+1?['27명','4명','2번'][i]:'?',mint,21);})+
-      text(240,139,form?form.question:'구조 채널   ·   31명 전원 탑승 요청',paper)+
-      text(240,175,form?form.source:s.answer===-1?saved?'휴대 녹음기   ·   '+(sorry?'도윤의 속마음':'민서의 안부'):'송신 대기 중':s.answer===0&&saved?'녹음기 정지   ·   송신 준비':'마이크 대기   ·   송신 준비',amber,16);
+      (note?platformNote():text(240,139,form?form.question:'구조 채널   ·   31명 전원 탑승 요청',paper)+
+      text(240,175,form?form.source:s.answer===-1?saved?'휴대 녹음기   ·   '+(sorry?'도윤의 속마음':'민서의 안부'):'송신 대기 중':s.answer===0&&saved?'녹음기 정지   ·   송신 준비':'마이크 대기   ·   송신 준비',amber,16));
     return {
-      scene:frame('해솔역에서 구조 열차로',head,body,form?form.source:'중앙 홀 27명, 송신실 4명, 2번 승강장'),
-      line:s.msg||(form?['겨울 “중앙 홀에… 잠깐, 선생님이 적어 준 쪽지 좀 줘.”','민서 “겨울아, 우린 송신실에 있다고 따로 얘기해 줘.”','도윤 “중앙 홀에 스물일곱, 여기 우리 넷. 몇 번 승강장이라고 했지?”'][s.step-1]:
+      scene:frame('해솔역에서 구조 열차로',head,body,note?'민서의 수첩. 기차 그림, 중앙 홀에서 2번 승강장으로 향하는 화살표.':form?form.source:'중앙 홀 27명, 송신실 4명, 2번 승강장'),
+      line:s.msg||(note?'민서 “겨울아, 우리 둘이 '+direction+' 방송 들었잖아. 그때 그린 거야.”':form?['겨울 “중앙 홀에… 잠깐, 선생님이 적어 준 쪽지 좀 줘.”','민서 “겨울아, 우린 송신실에 있다고 따로 얘기해 줘.”','도윤 “중앙 홀에 스물일곱, 여기 우리 넷. 몇 번 승강장이라고 했지?”'][s.step-1]:
         s.answer===0?(saved?s.recording||reply(sorry):'민서 “저쪽에 도착하면 내가 직접 말할래.”'):
         s.answer===1?'리안 “이제 들릴 거야. 자, 네 이름부터.”':
         saved?'리안 “이건 우리끼리 듣자. 무전엔 구조대가 기다리는 얘기만.”':'민서 “이름부터 얘기하자. 한겨울, 크게!”'),

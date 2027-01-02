@@ -373,34 +373,91 @@ export function fourScript(t){
       ['매점 옆 발판에 앉은 민서에게 가.'],{r:.93,face:[50.66,18.36],reason:'민서 소매가 피로 젖는다',atHint:'민서가 누르고 있는 왼팔을 살펴봐.'});
     min.mood='fear';
     S.treat=13;
-    yield* focus(50.66,18.36,-.42);
-    yield* lines('소매 아래로 피가 흐른다. 박힌 건 없다. 리안이 구급함에서 꺼낸 장갑을 끼고 거즈를 받았다.',
-      [0,'민서야, 내가 눌러 줄게. 나 봐.']);
+    // 어느 쪽에서 다가와도 발판 앞에 한쪽 무릎을 낮춘다. 가까이 온 플레이어가
+    // 밀어낸 민서도 원래 앉힌 자리로 돌아와야 왼팔과 가방 고리가 한눈에 보인다.
+    const ease=v=>v*v*(3-2*v),px=me.x,pz=me.y,mx=min.x,mz=min.y,rx=pal.x,rz=pal.y;
+    const angle=view.yaw,pitch=view.pitch,a=t.engine.camera?.aspect<.8?2.14:2.28,b=-.405;
+    const da=Math.atan2(Math.sin(a-angle),Math.cos(a-angle));
+    const roll=pal.counterHand={kind:'aid',x:51.03,y:.79,z:18.83,w:0,fx:-.58,fy:-.55,fz:.43,curl:.64};
+    const placeRoll=(x,y,z,size=1)=>{
+      roll.x=x;roll.y=y+.077;roll.z=z;
+      art.aidRoll?.(x,y,z,size);
+    };
+    placeRoll(51.03,.72,18.83);
+    yield* animate(.78,v=>{
+      const k=ease(v);
+      view.yaw=angle+da*k;view.pitch=pitch+(b-pitch)*k;S.eye=-.35*k;
+      shift(me,px+(51.29-px)*k,pz+(17.70-pz)*k,view.yaw);
+      shift(min,mx+(50.66-mx)*k,mz+(18.36-mz)*k,-.79);
+      shift(pal,rx+(51.39-rx)*k,rz+(18.73-rz)*k,-2.62);
+      roll.w=k;
+    });
+    // 대화 자동 시선이 팔을 대사창 아래로 밀어내지 않도록 가까운 장면 안에서만 고정한다.
+    function* steady(frames){
+      for(const frame of frames){view.yaw=a;view.pitch=b;yield frame;}
+      view.yaw=a;view.pitch=b;
+    }
+    yield* steady(lines('소매 아래로 피가 흐른다. 박힌 건 없다. 리안이 구급함에서 꺼낸 장갑을 끼고 거즈를 받았다.',
+      [0,'민서야, 내가 눌러 줄게. 나 봐.']));
     mission('피가 나는 곳을 거즈로 누르기',['거즈 대기'],['왼팔의 붉은 곳을 찾아.','거즈 중심이 겹치면 E.']);
-    yield* dial('dressing','거즈로 상처 누르기',.15,.66,.075,
+    yield* steady(dial('dressing','거즈로 상처 누르기',.15,.66,.075,
       v=>art.read('care',{value:v,tolerance:.075,title:'민서의 왼팔',tag:Math.abs(v-.66)<=.075+1e-8?'지금 눌러':'거즈를 옮겨',hint:'거즈 가운데를 피가 나는 곳에 맞춰 누르기'}),
-      v=>v<.66?'오른쪽으로 조금 더.':'조금만 왼쪽으로.',{guide:'A·D로 거즈 이동 · 피가 나는 곳에서 E로 압박',reason:'피를 멈춰야 한다'});
+      v=>v<.66?'오른쪽으로 조금 더.':'조금만 왼쪽으로.',{guide:'A·D로 거즈 이동 · 피가 나는 곳에서 E로 압박',reason:'피를 멈춰야 한다'}));
     art.read(null);snd('cloth');F.aidStage=2;step(0);
-    yield* lines('거즈를 들추지 않고 계속 눌렀다. 한참 뒤에야 피가 멎었다. 리안이 붕대를 감아 줬다.',
-      [13,'5호차 끝에 사다리가 있대. 매점 대피도에서 봤어. 근데… 나 거기 못 가.'],
+    const hand=me.doorHelp={kind:'aid',w:0,x:50.83,y:1.255,z:18.14,fx:-.85,fy:-.22,fz:.44,curl:.13};
+    const liftHand=k=>{
+      hand.x=50.83+.18*k;hand.y=1.255+.093*k;hand.z=18.14-.15*k;
+    };
+    yield* steady(animate(.56,v=>{
+      hand.w=ease(Math.min(1,v/.61));
+      liftHand(ease(Math.min(1,(1-v)/.39)));
+    }));
+    yield* steady(say(null,'거즈를 들추지 않고 계속 눌렀다. 한참 뒤에야 피가 멎었다.'));
+    // 오른손은 민서가 팔을 받치는 데 쓰고 있다. 리안이 구급함 쪽에서 붕대를 가져온다.
+    yield* steady(animate(.87,v=>{
+      const k=ease(v);
+      placeRoll(51.03-.1*k,.72+.43*k+.19*Math.sin(v*Math.PI),18.83-.59*k);
+    }));
+    snd('cloth');
+    yield* steady(animate(.4,v=>{
+      const k=ease(v);
+      placeRoll(50.93-.075*k,1.15-.035*k,18.24-.025*k,1-k);
+      liftHand(k);
+    }));
+    F.aidStage=3;
+    yield* steady(animate(.43,v=>{hand.w=1-ease(v);roll.w=1-ease(v);}));
+    me.doorHelp=pal.counterHand=null;
+    yield* steady(lines([13,'5호차 끝에 사다리가 있대. 매점 대피도에서 봤어. 근데… 나 거기 못 가.'],
       [13,'도윤이가 3호차에서 물이 찬다고 뛰어왔어. 같이 뛰었는데… 나만 남겨 두고 문을 잠갔어.','sorrow'],
-      [1,'뒤는 돌로 막혔어. 그 문을 지나야 돼. 민서야, 내가 먼저 길 보고 올게.']);
-    S.treat=null;F.aidStage=3;S.eye=0;
-    yield* focus(51.14,18.23,-.97,.31);
+      [1,'뒤는 돌로 막혔어. 그 문을 지나야 돼. 민서야, 내가 먼저 길 보고 올게.']));
+    S.treat=null;me.doorHelp=hand;
+    yield* focus(50.97,18.24,-.46,.31);
     snd('cloth');
     yield* animate(.65,v=>{
-      const k=v*v*(3-2*v);
-      carryBag(51.12+.08*k,.865+.44*k,18.13+.125*k,Math.min(1,v*2.7),false,-.92);
+      const k=ease(v);
+      carryBag(51.12+.02*k,.865+.44*k,18.13+.095*k,Math.min(1,v*2.7),false,-.92);
     });
     yield* say(13,'겨울아, 내 가방 좀 들어 줘. …아까 푼 고리, 안 부러졌지?');
-    sim.gesture(me,'reach');snd('cloth');
+    snd('cloth');
+    const take=(x,y,z,w)=>{hand.x=x;hand.y=y+.057;hand.z=z-.092;hand.w=w;hand.curl=.64;};
+    yield* animate(.35,v=>take(51.14,1.305,18.225,ease(v)));
     yield* animate(.62,v=>{
-      const k=v*v*(3-2*v);
-      carryBag(51.20+(me.x-51.20)*k,1.305+.13*Math.sin(v*Math.PI)-.44*k,
-        18.255+(me.y-18.255)*k,Math.max(0,1-2*v),false,-.92);
+      const k=ease(v),x=51.14+(me.x-51.14)*k,y=1.305+.095*Math.sin(v*Math.PI)-.44*k,z=18.225+(me.y-18.225)*k;
+      take(x,y,z,1-ease(Math.max(0,2*v-1)));
+      carryBag(x,y,z,Math.max(0,1-2*v),false,-.92);
     });
     art.satchel?.({back:true});
+    // 고리를 받은 쪽에서 일어서면 매점 통로를 바라보던 이전 동선도 유지된다.
+    const back=Math.atan2(pz-18.36,px-50.66),distance=Math.max(.72,Math.hypot(px-50.66,pz-18.36));
+    const dx=50.66+distance*Math.cos(back),dz=18.36+distance*Math.sin(back);
+    yield* animate(.55,v=>{
+      const k=ease(v);
+      S.eye=-.35*(1-k);hand.lower=1-k;
+      shift(me,51.29+(dx-51.29)*k,17.70+(dz-17.70)*k,view.yaw);
+      shift(pal,51.39+(rx-51.39)*k,18.73+(rz-18.73)*k,-2.62-.52*k);
+    });
     yield* focus(60.3,16.4,-.07);
+    me.doorHelp=null;
     min.grip=null;S.framed=false;
   }
 
@@ -540,7 +597,7 @@ export function fourScript(t){
       yield* say(22,'유리를 치던 네 손이 자꾸 생각났어. 돌아와서 풀었는데… 손이 미끄러져!');
       art.gate?.({trace:null});
       const tie=yield* choose('brace','내리막에서 밀려오는 카트를 어떻게 세울까?',
-        ['민서의 가방끈으로 카트를 묶고 내가 가방을 끼운다','리안이 문을 잡는 동안 내가 앞바퀴를 띄운다']);
+        ['도윤에게 끈을 건넨다. 내가 바퀴 밑에 가방을 넣는다','내가 앞바퀴를 띄운다. 민서가 가방을 밀어 넣는다']);
       F.strap=tie===0;
     }
     S.cartReady=true;
@@ -1007,7 +1064,7 @@ export function fourScript(t){
       t.record('last',true);
     };
     approachLadder=yield* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRail});
-    if(signalDry(S.flood.level))U('toast','홍리안','파란 띠가 잠기기 전에 덮개가 열리면 저 비상등도 가져갈게!',3.3);
+    if(signalDry(S.flood.level))U('toast','홍리안','파란 띠가 94cm야. 그 전에 덮개 열리면 비상등도 챙길게!',3.6);
     yield* cross('ladder','사다리 위로 올라가기',{
       '5호차':['5호차 끝 옆문으로 나가.','리안이가 오른쪽 옆문을 잡고 있어. 거기까지 달려!'],
       outside:['물빛 고리를 따라 비상 사다리로 가.','열차 바깥, 사다리 맨 아래 발판까지 붙어!']
@@ -1033,7 +1090,7 @@ export function fourScript(t){
     snd('hatch');U('fade',1,.72);yield* wait(.92);
     art.clear();S.ending=true;S.eye=0;hud.quest=null;hud.steps=[];S.power=1;
     const result={four:true,title:'터널 밖으로',lines:['한겨울 · 홍리안 · 차민서 · 권도윤',F.strap?'민서의 가방끈은 끝까지 끊어지지 않았다.':'물에 잠긴 가방 하나가 끝까지 카트를 받쳤다.']};
-    result.lines.push('사다리 아래 '+Math.floor(exitDepth(F.level)*100)+'cm · '+(F.signalDry?'도윤이 비상등으로 세 번 신호를 보냈다.':'94cm 전에 덮개를 열면 비상등도 챙길 수 있다.'));
+    result.lines.push('사다리 아래 '+Math.floor(exitDepth(F.level)*100)+'cm · '+(F.signalDry?'도윤이 비상등으로 세 번 신호를 보냈다.':'물이 94cm 파란 띠를 덮었다. 비상등은 두고 넷이 함께 나왔다.'));
     api.ending(result);U('fade',0,1.35);yield* wait(1.67);
     yield* lines('리안이 올라가서 손을 내밀었다. 그 손을 잡고 나도 밖으로 나왔다.',
       '리안의 휴대폰에 아침에 찍은 단체 사진이 떠 있었다.',[1,'겨울아. 이번엔 너도 나왔네.']);
@@ -1045,7 +1102,7 @@ export function fourScript(t){
     safe(mods().ending,'drone','radio');
     yield* animate(.78,()=>{});
     yield* say(0,'무전기야. …안테나가 부러졌어.');
-    result.escape={version:1,strap:!!F.strap,cafe:F.counterRoute||'',rejoined:!!F.rejoined};
+    result.escape={version:1,strap:!!F.strap,cafe:F.counterRoute||'',rejoined:!!F.rejoined,signalDry:!!F.signalDry};
     S.lock=true;api.result(result);
   }
   return {intro,signal,care,counter,door,run,last};

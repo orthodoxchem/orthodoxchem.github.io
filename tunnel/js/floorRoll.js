@@ -27,7 +27,7 @@ function actors(q,map,s){
 function view(q,map,s){
   const point=aim(q,map,s),[x]=map.marks.A;
   const base={point,actors:actors(q,map,s)};
-  if(!q.stage)return {...base,title:'리안과 쪽지판 꺼내기',marker:'쪽지판',meter:'서관에서 온 수레',prompt:'양쪽 손잡이 들어 올리기',
+  if(!q.stage)return {...base,title:'리안과 쪽지판 꺼내기',marker:'쪽지판',meter:q.ribbon?'사진 속 노란 끈':'서관에서 온 수레',prompt:'양쪽 손잡이 들어 올리기',
     hint:'리안 “겨울아, 내가 이쪽 들게. 그쪽 좀 잡아 줘. 아래에 선생님이 적은 이름들이 있어.”'};
   if(q.stage===1)return {...base,title:'리안의 사진에 명단 대 보기',marker:'3호차 사진',meter:'중앙 홀 학생 26명',prompt:'앞줄부터 맞춰 보기',
     hint:'리안 “사다리 올라와서 내가 보여 준 사진 기억나? 3호차에 다 모였을 때. 여기 서른 명 다 나왔어.”'};
@@ -58,7 +58,7 @@ function act(q,map,s){
     return {done:true,msg:text,evidence:{text,memory,fact:q.first<0?'left':'right'}};
   }
   q.stage++;
-  if(!k)return {done:false,msg:'쪽지판이 빠졌다. ‘중앙 홀에 학생 26명.’ 리안이 휴대폰에서 사진 한 장을 찾아냈다.'};
+  if(!k)return {done:false,msg:(q.ribbon?'노란 끈을 따라 손잡이를 들었다. ':'')+'쪽지판이 빠졌다. ‘중앙 홀에 학생 26명.’ 리안이 휴대폰에서 사진 한 장을 찾아냈다.'};
   if(k===1)return {done:false,msg:'앞줄 네 명에게만 확인 표시가 없다. 양쪽 끝을 민서와 도윤이 나눠 잡았다.'};
   if(k===4)return {done:false,msg:'기록지 맨 위에 카메라 그림과 ‘인솔 교사 1명’. 그 옆에 선생님 글씨로 ‘겨울아, 너희 넷도 꼭 더해.’'};
   const l=x===map.marks.A[0]-2;
@@ -176,11 +176,25 @@ function draw(b,at,map,s,q){
     rod(x-.225,.753,z-.218,x+.242,.785,z-.261,.059,amber);
     rod(x+.057,.774,z-.25,x+.057,.502,z-.338,.045,steel);
     box(x,.643,z-.385,.458,.19,.026,paper);
+    if(q.ribbon){
+      const d=q.ribbon,u=x+d*.168;
+      rod(u-.047,.65,z-.342,u-.054,.813,z-.227,.048,amber,'lit');
+      rod(u-.054,.813,z-.227,u+.054,.813,z-.224,.048,amber,'lit');
+      rod(u+.054,.813,z-.224,u+.047,.651,z-.339,.048,amber,'lit');
+      for(const k of [-1,1])rod(u+k*.054,.813,z-.227,u,.753,z-.168,.048,amber,'lit');
+      box(u,.755,z-.156,.109,.076,.074,navy);
+      light(u,.755,z-.117,.079,.056,.01,amber);
+      rod(u,.746,z-.167,u+d*.165,.473,z+.036,.054,amber,'lit');
+      rod(u,.746,z-.167,u+d*.034,.424,z+.057,.054,amber,'lit');
+    }
   }
 }
 export const floorRoll={
   key:'14-3',focus:'A',label:'사진과 인원표',extra:12,
-  start(){return {stage:0,first:0,done:false};},
+  start(map,s,history){
+    const track=history?.['14-2']?.fact;
+    return {stage:0,first:0,done:false,...(track==='cartLeft'||track==='cartRight'?{ribbon:track==='cartLeft'?-1:1}:{})};
+  },
   view,act,grip,frame,draw,
   hide(x,z,map){const [c,v]=map.marks.A;return z===v-1&&x>=c-1&&x<=c;}
 };

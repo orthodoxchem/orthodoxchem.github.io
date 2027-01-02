@@ -103,6 +103,7 @@ uniform vec4 uDebrisSize;    // 눈높이, 손목의 좌우 거리, 손목 높�
 uniform vec4 uDebrisLook;    // 좌우, 패턴 시드, 거즈 종류, 먼지 농도
 uniform float uDebrisCare;
 uniform float uDebrisInjury;
+uniform float uDebrisGlove;
 uniform sampler2D uDebrisMap;
 `;
 const face=`
@@ -162,6 +163,10 @@ vec3 debrisShade(vec3 lit){
     dust*=1.-hand*(.18+.35*soot);
     float scuff=1.-smoothstep(.002,.009,abs(wrist-.043+.29*(q.z-.02)));
     dust*=1.-vec3(.09,.37,.29)*scuff*smoothstep(.28,.63,grain.g);
+    // 겨울이 구급함에서 꺼낸 장갑은 이미 있는 손가락 관절에 맞춰 늘어난다.
+    float cuff=smoothstep(-.056,-.052,wrist);
+    vec3 glove=vec3(.65,.88,.95)*(.38+.63*min(level,.96))*(1.-.16*(1.-smoothstep(.0,.005,abs(wrist+.045))));
+    dust=mix(dust,glove,uDebrisGlove*cuff);
   #endif
   float oneSide=smoothstep(.001,.034,p.x*side);
   float gauze=0.;
@@ -232,7 +237,7 @@ function copyForDebris(source,kind,frame,person,maps,aid){
     uDebrisFrame:{value:frame}, uDebrisSize:{value:person.size},
     uDebrisLook:{value:person.look}, uDebrisHat:{value:person.hat},
     uDebrisTile:{value:person.tile}, uDebrisCare:aid,uDebrisTear:{value:person.tear},
-    uDebrisInjury:person.injury,
+    uDebrisInjury:person.injury,uDebrisGlove:person.glove,
     uDebrisMap:{value:isFace?maps.faces:maps.ash}
   };
   const key=source.customProgramCacheKey.bind(source);
@@ -365,7 +370,7 @@ function thermalSheet(c,owned){
 export function createAftermath(students,attach){
   let active=false,built=false;
   const swaps=[],shapes=[],owned=new Set(),outlines=[],aid={value:0},untreated={value:0};
-  const wound={value:0},minseo=students[13],yuchan=students[11];
+  const glove={value:0},wound={value:0},minseo=students[13],yuchan=students[11];
   let pad,wrap,blanket;
   // 2부 저장본에서 바로 시작할 때도 사고 재질과 담요를 만들지 않고 소매만 준비한다.
   function getWrap(){
@@ -379,7 +384,7 @@ export function createAftermath(students,attach){
     for(const c of students){
       const id=c.id%30,md=c.model,b=md.restPos;
       const person={
-        injury:c===minseo?wound:untreated,
+        injury:c===minseo?wound:untreated,glove:id===0?glove:untreated,
         size:new T.Vector4(md.eyeHeight,Math.abs(b[BI.leftHand*3]),b[BI.leftHand*3+1],b[BI.leftLowerLeg*3+1]),
         look:new T.Vector4(id%2?1:-1,(id*.618033989+.19)%1,id%3,.88+(id*7%9)*.04),
         hat:['cap','field','beret'].includes(studentStyles[id]?.item)?1:0,
@@ -425,6 +430,7 @@ export function createAftermath(students,attach){
     aid.value=on&&ctx.firstAid?1:0;
     if(on&&!built)prepare();
     wound.value=on?ctx.aidStage||0:0;
+    glove.value=on&&ctx.story?.four&&ctx.treating&&wound.value>=2?1:0;
     if(pad)pad.visible=wound.value===2;
     if(wrap)wrap.visible=wound.value===3;
     if(blanket)blanket.visible=on&&!!ctx.warmYuchan&&yuchan.wSit>.95&&yuchan.wMove<.05;

@@ -448,7 +448,7 @@ export async function createChars(engine, sim, opts = {}) {
     else c.padTime??=t;
     const protect=stage>0&&free&&e.pose!=='cold';
     const tending=protect&&!ctx.firstAid&&e.pose!=='hold';
-    const guard=(ctx.story?.scene==='door'||e.doorGaze?.track)&&c.id===13;
+    const guard=(e.grip==='sleeve'||ctx.story?.scene==='door'||e.doorGaze?.track)&&c.id===13;
     ease(c,'forearm',protect?(tending||guard?1:.65):0,12,dt);
     ease(c,'support',tending?1:0,13,dt);
     ease(c,'press',stage>=3?1:0,8,dt);
@@ -675,7 +675,10 @@ export async function createChars(engine, sim, opts = {}) {
     if(c.recover>.005||c.offer>.001)wakingPose(c,time);
     if(ctx.aftermath&&(c.id===13||c.id===11))firstAidPose(c,e,dt,time,ctx);
     // 민서가 겨울에게 가방을 건네고 카트에 끈을 걸 때는 다친 왼팔 자세를 유지한다.
-    if(ctx.aftermath&&((c.id===13&&e.bagHand)||(c.id===1&&e.counterHand)||(c.id===22&&e.onShoulder))){
+    if(ctx.aftermath&&c.id===1&&e.counterHand?.kind==='aid'){
+      signalPalm(c,e,'right',e.counterHand,c.yaw);
+      if(c.phone)c.phone.visible=false;
+    }else if(ctx.aftermath&&((c.id===13&&e.bagHand)||(c.id===1&&e.counterHand)||(c.id===22&&e.onShoulder))){
       let h=e.counterHand||e.bagHand;
       if(e.onShoulder){
         // 민서(13)의 포즈 갱신 뒤에 도윤(22)을 그린다. 걸을 때 위아래로 움직이는 실제 어깨를 따라간다.
@@ -786,6 +789,11 @@ export async function createChars(engine, sim, opts = {}) {
     U_+=k*(run*(.051*swing-.039)-.047*(e.jumpV||0)/2.9-.067*Math.sin(Math.PI*(e.landT||0)/.22));
     F_+=k*run*(.058*swing-.038);
     if(e.rearHold?.missing){U_=-.48*k;F_=.16*k;}
+    if(e.doorHelp?.kind==='aid'){
+      const low=e.doorHelp.lower??1;
+      U_=lerp(U_,-.48*k,low);F_=lerp(F_,.16*k,low);
+      if(c.torch&&low>.95)c.torch.visible=false;
+    }
     let tx = -R_, ty = cy + uy * U_ + fy * F_, tz = cz + uz * U_ + fz * F_;
     // 아래를 볼 때 손이 몸 안으로 들어가지 않게 앞으로 밀어낸다
     const minZ = cz + 0.2 * k; if (tz < minZ) tz = minZ;
@@ -802,7 +810,7 @@ export async function createChars(engine, sim, opts = {}) {
     }
     motion.signal(c,e,true,cy,cz,p);
     if(e.rearHold?.hand)signalPalm(c,e,'right',e.rearHold.hand,Math.PI/2-view.yaw);
-    if(e.doorHelp?.kind==='signal'){
+    if(e.doorHelp?.kind==='signal'||e.doorHelp?.kind==='aid'){
       signalPalm(c,e,'left',e.doorHelp,Math.PI/2-view.yaw);
     }else if(e.doorGrip){
       // 오른손은 손잡이, 왼손은 민서의 오른손을 향한다. 카메라가 돌아도 두 접점은 같은 자리에 남는다.
@@ -936,8 +944,9 @@ export async function createChars(engine, sim, opts = {}) {
     for (let i = 0; i < chars.length; i++) {
       const c = chars[i], e = ents[i], root = c.inst.root; if (!e || e.inactive) { root.visible = false; c.hidden = true; continue; }
       if (c.me) { // ── 1인칭 몸 ──
-        const show = e.alive && ctx.state === 'play' && !ctx.treating; root.visible = show; c.hidden = !show; if (!show) continue;
+        const show = e.alive && ctx.state === 'play' && (!ctx.treating||e.doorHelp?.kind==='aid'); root.visible = show; c.hidden = !show; if (!show) continue;
         c.backM=.10-.17*c.wSit*(1-c.crawl)-.21*c.crawl;
+        if(e.doorHelp?.kind==='aid')c.backM-=.12*e.doorHelp.w;
         if(e.doorGrip?.tap)c.backM-=.139*e.doorGrip.w; // 문턱 앞에서 유리를 두드릴 때만 상체를 내민다.
         const back = c.backM * c.scale;
         root.position.set(view.x - fdx * back, view.eyeY - c.model.eyeHeight * c.scale, view.z - fdz * back);

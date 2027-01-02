@@ -153,7 +153,6 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     const [a,b]=[pal.x,pal.y];
     pal.pose=null;pal.grip=null;
     npc(1);S.power=.54;
-    U('toast','홍리안','문 쪽에서 물소리 나! 내가 볼게. 겨울아, 민서 좀 부탁해!',2.5);
     // 리안이 먼저 살피러 가는 모습을 보여 준다. 민서는 아직 방금 앉힌 발판에 있다.
     yield* focus(58.44,16.38,-.07,.38);
     yield* animate(2.25,v=>{

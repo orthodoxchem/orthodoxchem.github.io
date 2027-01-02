@@ -10,6 +10,7 @@ import {floorGlass} from './floorGlass.js';
 import {floorHeadset} from './floorHeadset.js';
 import {floorCorner} from './floorCorner.js';
 import {floorAtlas} from './floorAtlas.js';
+import {floorNorth} from './northRelay.js';
 import {floorCrossing} from './floorCrossing.js';
 import {floorBeacon} from './floorBeacon.js';
 import {floorPond} from './floorPond.js';
@@ -40,10 +41,11 @@ import {floorPlayback} from './floorPlayback.js';
 const actions=[floorPlayback,floorTag,floorRoof,floorMooring,floorEaves,floorClaim,floorMarket,floorVent,floorEarbuds,floorWindow,floorSiphon,floorLanding,floorRunoff,floorRoll,floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorAtlas,floorTeam,floorCrossing];
 
 actions.push(floorTracks);
+actions.push(floorNorth);
 actions.push(floorRailSong);
 actions.push(floorParallax);
 actions.push(floorSpeaker);
-export const floorFor=map=>map.oldSpeaker?null:actions.find(a=>a.key===map.day+'-'+(map.site+1));
+export const floorFor=map=>map.oldSpeaker||map.oldNorth?null:actions.find(a=>a.key===map.day+'-'+(map.site+1));
 
 export function refreshFloor(map,s,active,prior){
   const cfg=floorFor(map);

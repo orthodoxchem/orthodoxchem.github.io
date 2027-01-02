@@ -290,7 +290,7 @@ export async function createEnding(engine) {
       if(four){
         deck??=rescueDeck(engine);
         engine.alt={scene:deck.scene,camera:deck.camera};
-        deck.enter(chars(),window.T30?.story?.S?.flags);frame(.001);return;
+        deck.enter(chars(),data.ridgeTrail??window.T30?.story?.S?.flags);frame(.001);return;
       }
       if(!scene)build();setStill(0);setFire(false);engine.alt={scene,camera:cam};
       const c=chars();if(c&&c.stage){const x=.55,z=.2;c.stage(1,scene,x,hill(x,z)+.02,z,2.75);}

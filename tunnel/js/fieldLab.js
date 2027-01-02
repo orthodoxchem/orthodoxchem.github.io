@@ -1,4 +1,5 @@
 import {rainMic} from './stationBell.js';
+import {cartScout} from './cartScout.js';
 import {portTask} from './portTask.js';
 import {intakeTask} from './intakeTask.js';
 import {tagScout} from './tagScout.js';
@@ -9,6 +10,7 @@ import {freightLatch} from './freightLatch.js';
 import {caseCamera} from './caseCamera.js';
 import {readingPool} from './readingPool.js';
 import {earLead} from './earLead.js';
+import {relayTape} from './northRelay.js';
 import {deckScout} from './deckScout.js';
 import {foldScout} from './foldScout.js';
 import {shutterScout} from './shutterScout.js';
@@ -81,10 +83,12 @@ export function labPreset(day,site,station){
   // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
   const port=({'7-5B':'gutter','8-1B':'galley','8-1A':'serving','10-6B':'forms','10-6A':'intake'})[key];
   return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',boothScan:key==='8-4B',bridgeScan:key==='3-6B',pondScan:key==='5-2B',...(key==='8-6A'?{deckScan:true}:{}),...(key==='13-2A'?{foldScan:true}:{}),flowerScan:key==='4-5B',flowerCall:key==='4-5A',
+    ...(key==='14-2B'?{cartScan:true}:{}),
     ...(key==='14-4B'?{rainMic:true}:{}),
     ...(key==='11-1B'?{shutterScan:true}:{}),
     ...(key==='9-4B'?{fountainScan:true}:key==='9-4A'?{fountain:true}:{}),
     ...(key==='10-5B'?{earLead:true}:{}),
+    ...(key==='12-6B'?{northTape:true}:{}),
     ...(key==='11-4B'?{poolScan:true}:{}),
     ...(key==='9-3A'||key==='9-3B'?{rubbing:key==='9-3A'?'paper':'cover'}:{}),
     nightGuide:key==='7-6A',innerPier:key==='7-4A',westSignal:key==='3-4B',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
@@ -103,8 +107,10 @@ export function createLab(kind,seed=0,day=1,options={}){
     options.port?portTask({svg,box,line,txt,dot,grid,btn},options):
     kind==='pipe'&&options.rainMic?rainMic({svg,line,box,dot,txt,grid,btn},options.trail):
     kind==='balance'&&options.earLead?earLead({svg,line,box,dot,txt,grid,btn},options.north):
+    kind==='echo'&&options.northTape?relayTape({svg,line,box,txt,grid,btn}):
     kind==='tide'&&options.poolScan?readingPool({svg,line,box,dot,txt,grid,btn},options.stamp):
     kind==='echo'&&options.freightLatch?freightLatch({svg,line,txt,box,dot,note,grid,btn}):
+    kind==='rove'&&options.cartScan?cartScout({svg,line,box,dot,txt,grid,btn},options.track):
     kind==='rove'&&options.fountainScan?fountainScout({svg,line,txt,box,dot,grid,btn},fountainPlan(mod(seed-3967,10000))):
     kind==='rove'&&options.shutterScan?shutterScout({svg,line,txt,box,dot,grid,btn},options.footSteps):
     kind==='rove'&&options.foldScan?foldScout({svg,line,txt,box,dot,grid,btn},options):
@@ -113,6 +119,7 @@ export function createLab(kind,seed=0,day=1,options={}){
   let closed=false;
   return {
     port:options.port,title:lab.title,get goal(){return lab.goal;},get hint(){return lab.hint;},
+    mirrorKeys:lab.mirrorKeys,lantern:lab.lantern,
     view:()=>style+'<div class="fl-work">'+lab.view()+'</div>',
     act(index){
       if(closed||lab.done||!Number.isInteger(index)||index<0||index>=lab.size)return false;
@@ -201,7 +208,7 @@ function power(rng,l,{nightGuide:night=false}={}){
 }
 
 // 수평선과 수직선을 번갈아 지나는 광로. 반사 규칙은 \ 이면 (x,y) → (y,x), / 이면 (-y,-x).
-function mirror(rng,l,{drone=false,aligned=false,innerPier=false}={}){
+function mirror(rng,l,{drone=false,aligned=false,innerPier=false,lantern=false}={}){
   const turns=[2,3,3,4][l],cols=turns*2+1,rows=l<2?5:6;
   const pathRows=shuffled(range(rows),rng).slice(0,turns+1);
   const reverse=!!rng(2),cx=x=>reverse?cols-1-x:x;
@@ -234,12 +241,15 @@ function mirror(rng,l,{drone=false,aligned=false,innerPier=false}={}){
   // 끝 거울을 반대로 돌리면 같은 높이의 바깥 부두(1호)로 되돌아간다.
   // 기존에 저장된 반사경 순서와 해답을 유지하도록 난수를 모두 뽑은 뒤 이 길만 비운다.
   if(innerPier)for(let x=0;x<cols;x++)rocks.delete(finish*cols+x);
-  function trace(){
-    let x=cx(0)-dx[dir],y=start,d=dir,hit=-1;
+  // 도윤이 덮개의 마름모 바로 앞에서 반대편 광로를 비춘다.
+  // 같은 격자와 반사 규칙으로 거꾸로 진행한다. 정답 경로와 별도로 계산한다.
+  let lit=false;
+  function trace(back=false){
+    let x=back?cx(cols-1)+dx[dir]:cx(0)-dx[dir],y=back?finish:start,d=back?dir^2:dir,hit=-1;
     const points=[[x,y]],seen=new Set();
     for(;;){
       x+=dx[d];y+=dy[d];points.push([x,y]);
-      if(x<0||x>=cols||y<0||y>=rows)return {points,hit,ok:x===cx(cols-1)+dx[dir]&&y===finish,outer:innerPier&&x===cx(0)-dx[dir]&&y===finish};
+      if(x<0||x>=cols||y<0||y>=rows)return {points,hit,ok:back?x===cx(0)-dx[dir]&&y===start:x===cx(cols-1)+dx[dir]&&y===finish,outer:innerPier&&x===cx(0)-dx[dir]&&y===finish};
       if(rocks.has(y*cols+x))return {points,hit,rock:true};
       const id=(y*cols+x)*4+d;
       if(seen.has(id))return {points,hit,loop:true};
@@ -249,16 +259,26 @@ function mirror(rng,l,{drone=false,aligned=false,innerPier=false}={}){
     }
   }
   return {
+    mirrorKeys:mirrors.length,lantern,
     title:innerPier?'식당 쪽 안개등 켜기':'반사경을 돌려 수광판 비추기',
     goal:innerPier?'민서 “방송 들었지? 1호는 바깥 부두야. 주황빛을 식당 쪽 2호에 보내 줘.”':'주황빛을 90도로 꺾어 반대편의 마름모 수광판까지 보내자.',
     hint:'주황빛이 마지막으로 닿은 반사경부터 봐. '+(reverse?'처음 빛은 왼쪽으로 가니 ／에서 아래로, ＼에서 위로 꺾여.':'처음 빛은 오른쪽으로 가니 ／에서 위로, ＼에서 아래로 꺾여.'),
-    size:mirrors.length,path,feedback:fixed<0?'버튼을 한 번 누를 때마다 그 반사경이 90도 돌아가.':
+    size:mirrors.length+Number(lantern),path,feedback:lantern?'도윤 “사다리에서 챙긴 비상등이야. 마름모 쪽에서 비춰 볼까?”':fixed<0?'버튼을 한 번 누를 때마다 그 반사경이 90도 돌아가.':
       '드론이 '+ABC[fixed]+' 거울을 돌려 빛을 꺾었어. 빛이 마지막으로 꺾인 곳을 봐.',
     act(i){
+      if(lantern&&i===mirrors.length){
+        lit=!lit;
+        const f=trace(),back=lit?trace(true):null;
+        this.feedback=!lit?'도윤 “껐어. 주황빛만 봐.”':f.hit>=0&&f.hit===back.hit?
+          '도윤 “두 빛이 '+ABC[f.hit]+'에서 갈라지네. 거기서 방향을 바꿔 봐!”':'도윤 “내 파란빛 보여? 그 길을 거꾸로 따라오면 돼.”';
+        return;
+      }
       if(i===fixed)return false;
       mirrors[i].tilt^=1;const tr=trace();
       this.done=tr.ok;
       this.feedback=tr.outer?'도윤 “1호다. 빛이 이쪽으로 돌아왔어! '+ABC[tr.hit]+'만 돌려!”':tr.ok?'수광판이 켜졌다. 빛이 반대편까지 닿았다.':tr.loop?'빛이 같은 길을 돌고 있어.':tr.rock?'바위에 가로막혔다.':(tr.hit>=0?ABC[tr.hit]+'에서 꺾인 ':'')+'빛이 수광판을 빗나갔다.';
+      if(lit&&!tr.ok&&tr.hit>=0&&tr.hit===trace(true).hit)
+        this.feedback='도윤 “두 빛이 '+ABC[tr.hit]+'에서 갈라지네. 거기서 방향을 바꿔 봐!”';
     },
     view(){
       const tr=trace(),W=320/(cols-1),X=x=>50+x*W,Y=y=>24+y*33;
@@ -268,10 +288,17 @@ function mirror(rng,l,{drone=false,aligned=false,innerPier=false}={}){
         const x=X(k%cols),y=Y(Math.floor(k/cols));
         s+=rocks.has(k)?box(x-10,y-10,20,20,'#324452','#587186',5)+line(x-5,y+5,x+5,y-5,DIM):dot(x,y,2,EDGE);
       }
-      const beam=tr.points.map(([x,y])=>bound(x)+','+Math.min(Y(rows-1)+20,Math.max(4,Y(y)))).join(' ');
+      const coords=path=>path.map(([x,y])=>bound(x)+','+Math.min(Y(rows-1)+20,Math.max(4,Y(y)))).join(' ');
+      const beam=coords(tr.points),back=lit&&!tr.ok?trace(true):null;
       s+=`<polyline points="${beam}" fill="none" stroke="#ffbf7738" stroke-width="10"/><polyline points="${beam}" fill="none" stroke="${tr.ok?MINT:AMBER}" stroke-width="3.5"/>`;
       const sx=reverse?405:15,ex=420-sx;
       s+=dot(sx,Y(start),11,AMBER)+arrow(sx,Y(start),dir,INK)+`<rect transform="translate(${ex} ${Y(finish)}) rotate(45)" width="17" height="17" x="-8.5" y="-8.5" fill="${tr.ok?MINT:INK}" stroke="${MINT}" stroke-width="3"/>`;
+      if(back){
+        const path=coords(back.points);
+        s+='<polyline points="'+path+'" fill="none" stroke="#55bdff3b" stroke-width="10"/>'+
+           '<polyline points="'+path+'" fill="none" stroke="#80deff" stroke-width="4" stroke-dasharray="7 4"/>'+
+           dot(ex,Y(finish),9,'#80deff')+arrow(ex,Y(finish),dir^2,INK);
+      }
       if(innerPier){
         s+=box(sx-12,Y(finish)-12,24,24,tr.outer?AMBER:INK,tr.outer?AMBER:DIM,4)
           +txt(sx,Y(finish)+6,'1',tr.outer?INK:PALE,18)
@@ -286,12 +313,13 @@ function mirror(rng,l,{drone=false,aligned=false,innerPier=false}={}){
         // 빛이 글자를 가로지를 때도 거울을 구별할 수 있게 한다.
         s+='<g aria-hidden="true" stroke="#091824" stroke-width="4" stroke-linejoin="round">'+caption+'</g>'+caption;
       });
-      return svg(Y(rows-1)+25,s,(innerPier?'1호 바깥 부두, 2호 식당. ':'')+'빛이 '+(reverse?'오른쪽':'왼쪽')+'에서 들어와 '+(tr.outer?'1호로 되돌아왔다.':tr.ok?'수광판에 닿았다.':ABC[tr.hit]+'에서 마지막으로 꺾인다.'))+
+      const other=back?' 도윤이 비춘 파란 점선은 마름모에서 출발해 '+(back.hit<0?'거울에 닿지 않았다.':ABC[back.hit]+'에서 마지막으로 꺾인다.'):'';
+      return svg(Y(rows-1)+25,s,(innerPier?'1호 바깥 부두, 2호 식당. ':'')+'빛이 '+(reverse?'오른쪽':'왼쪽')+'에서 들어와 '+(tr.outer?'1호로 되돌아왔다.':tr.ok?'수광판에 닿았다.':ABC[tr.hit]+'에서 마지막으로 꺾인다.')+other)+
         grid(turns,mirrors.map((m,i)=>{
           const label=ABC[i]+'　'+(m.tilt?'＼':'／');
           if(i===fixed)return `<button type="button" disabled data-lab="${i}" class="fl-on" style="cursor:default" aria-label="반사경 ${ABC[i]} 드론 고정">${label} 드론 고정</button>`;
           return btn(i,label+(fixed<0?'':' 돌리기'),i===tr.hit?'fl-warn':'','반사경 '+ABC[i]+' 돌리기');
-        }));
+        }))+(lantern?grid(1,[btn(mirrors.length,lit?'L　비상등 끄기':'L　도윤에게 비상등 부탁하기',lit?'fl-on':'')]):'');
     }
   };
 }

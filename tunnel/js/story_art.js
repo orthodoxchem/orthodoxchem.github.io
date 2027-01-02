@@ -64,7 +64,7 @@ export function createFieldArt(engine,sim,view) {
     parent.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
     parent.clear();
   }
-  let gateState=null,released=0,seat=null,levitation=0,ping=null,bag=null;
+  let roll=null,gateState=null,released=0,seat=null,levitation=0,ping=null,bag=null;
   function satchel(pose){
     if(!pose){if(bag){bag.pose=null;bag.root.visible=false;}return;}
     if(!bag){
@@ -184,9 +184,9 @@ export function createFieldArt(engine,sim,view) {
     for(const {wheel,r} of wheels)wheel.rotation.z=-root.position.x/r;
   }
 
-  function clear() { empty(props); seat=bag=null; updateProp=nil; graphic=null;gateState=ping=null;card.hidden=true; }
+  function clear() { empty(props); roll=seat=bag=null; updateProp=nil; graphic=null;gateState=ping=null;card.hidden=true; }
   function set(kind,x,z) {
-    empty(props); seat=bag=null; updateProp=nil;gateState=ping=null;
+    empty(props); roll=seat=bag=null; updateProp=nil;gateState=ping=null;
     props.position.set(x,floor(x,z)+.018,z);
     if(kind==='daylight'){
       // 카메라가 덮개 바로 밑까지 올라온다. 뚫린 환기구로 엔딩과 같은 새벽 하늘을 보여 준다.
@@ -234,7 +234,14 @@ export function createFieldArt(engine,sim,view) {
       for(let i=-6;i<=6;i++)box(1.3,.012,.016,0x324449,.01,.431,i*.107);
       for(const d of [-1,1])box(1.52,.019,.045,0xe7ba52,.04,.43,d*.73);
       box(.053,.065,1.54,0xf8bd41,.797,.394,0);
-      const kit=new T.Group();props.add(kit);kit.position.set(.49,.44,.47);kit.rotation.y=.42;
+      // 거즈를 받은 뒤 리안이 집어 오는 붕대. 다음 장의 같은 발판에는 빈 구급함만 남긴다.
+      roll=new T.Group();roll.name='리안의 붕대';props.add(roll);roll.visible=false;
+      mesh(roll,new T.CylinderGeometry(.057,.057,.108,20),0xe9e4d1,0,0,0).rotation.z=Math.PI/2;
+      for(const edge of [-1,1]){
+        mesh(roll,new T.CylinderGeometry(.024,.024,.008,16),0x937e63,.054*edge,0,0).rotation.z=Math.PI/2;
+        mesh(roll,new T.CylinderGeometry(.056,.056,.006,20),0xd5c6ad,.049*edge,0,0).rotation.z=Math.PI/2;
+      }
+      const kit=new T.Group();props.add(kit);kit.position.set(.37,.44,.47);kit.rotation.y=.42;
       mesh(kit,new T.BoxGeometry(.43,.197,.287),0xb23b35,0,.1,0);
       mesh(kit,new T.BoxGeometry(.444,.03,.295),0x751e23,0,.184,0);
       for(const side of [false,true])mesh(kit,new T.BoxGeometry(side?.162:.046,.009,side?.046:.162),0xfff9e9,0,.205,0,true);
@@ -533,6 +540,13 @@ export function createFieldArt(engine,sim,view) {
   }
   return {
     route:guide,hideRoute(){route.visible=false;},set,clear,chair,satchel,
+    aidRoll(x,y,z,size=1){
+      if(!roll)return;
+      roll.visible=size>0;
+      roll.position.set(x-props.position.x,y-.018,z-props.position.z);
+      roll.rotation.set(0,.65,(size-1)*1.9);
+      roll.scale.setScalar(size);
+    },
     release(v){released=v;},lift(v){levitation=v;},
     tap(who){ping?.start(who);},
     gate(values){if(gateState)Object.assign(gateState,values);},
