@@ -64,7 +64,7 @@ export function createFieldArt(engine,sim,view) {
     parent.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
     parent.clear();
   }
-  let roll=null,gateState=null,released=0,seat=null,levitation=0,ping=null,bag=null;
+  let roll=null,gateState=null,released=0,seat=null,levitation=0,tension=0,ping=null,bag=null;
   function satchel(pose){
     if(!pose){if(bag){bag.pose=null;bag.root.visible=false;}return;}
     if(!bag){
@@ -247,7 +247,7 @@ export function createFieldArt(engine,sim,view) {
       for(const side of [false,true])mesh(kit,new T.BoxGeometry(side?.162:.046,.009,side?.046:.162),0xfff9e9,0,.205,0,true);
       for(const i of [-1,1])mesh(kit,new T.BoxGeometry(.05,.066,.012),0xd9dee1,i*.158,.157,-.145);
     } else if(kind==='glass'){
-      released=levitation=0;
+      released=levitation=tension=0;
       box(.035,1.52,2.35,0x9cdadd,0,.76,0,true,.17);
       for (const i of [-1,1]) box(.045,1.55,.065,0x747989,0,.775,i*1.15);
       for(let i=-4;i<=4;i++) box(.05,.035,.018,0xb0eee6,.012,.38,i*.25,true);
@@ -268,6 +268,14 @@ export function createFieldArt(engine,sim,view) {
       caseAt(.89,.832,sim.fourGate?-.12:.024,.445,.4,.94,0xb06936,.195);
       const loop=mesh(props,new T.TorusGeometry(.092,.021,8,28),0xffc43c,1.245,.34,-.13,true);
       loop.rotation.y=Math.PI/2;
+      // 민서가 안쪽에서 느슨한 끈을 당기면 박힌 고리의 끝만 가방 밖으로 돌아 나온다.
+      const tie=sim.fourGate?box(.063,.05,.425,0xf4b548,.732,.6,.28):null;
+      const band=sim.fourGate?box(.606,.048,.067,0xbf812f,1.021,.46,.094):null;
+      if(tie){
+        tie.name='민서가 당긴 끈';
+        band.rotation.y=.63;band.rotation.z=-.184;
+        loop.name='짐 밑의 노란 고리';
+      }
       const light=orb(.065,0xffca4e,1.253,.19,-.14,true);
       // 카페칸의 같은 짐받이 양 끝. 3호차에서는 보이지도, 들리지도 않는다.
       let rail=null;
@@ -315,8 +323,13 @@ export function createFieldArt(engine,sim,view) {
         dot.position.z=clamp((sim.me.y-z-.16)*.5,-1.08,1.08);
         dot.scale.setScalar(.87+.12*Math.sin(6*clock));light.scale.copy(dot.scale);
         if(sim.fourGate){
-          loop.position.set(1.245+.16*released,.34+.28*released,-.13+.41*released);
-          loop.rotation.y=Math.PI/2-.63*released;
+          const k=tension*(1-released);
+          if(tie){
+            tie.visible=band.visible=k>.006;tie.rotation.x=.45*k;tie.scale.z=k;
+            band.scale.x=.84+.16*k;
+          }
+          loop.position.set(1.245+.16*released+.094*k,.34+.28*released+.072*k,-.13+.41*released);
+          loop.rotation.y=Math.PI/2-.63*released-.44*k;
           light.visible=released<.14;
         }
         for(const [o,y,z,r]of bags){
@@ -547,7 +560,7 @@ export function createFieldArt(engine,sim,view) {
       roll.rotation.set(0,.65,(size-1)*1.9);
       roll.scale.setScalar(size);
     },
-    release(v){released=v;},lift(v){levitation=v;},
+    release(v){released=v;},lift(v){levitation=v;},taut(v){tension=v;},
     tap(who){ping?.start(who);},
     gate(values){if(gateState)Object.assign(gateState,values);},
     read(kind,data={}){

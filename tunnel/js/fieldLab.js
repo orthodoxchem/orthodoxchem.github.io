@@ -1,3 +1,5 @@
+import {gateDawn} from './gateDawn.js';
+import {railSpout} from './railSpout.js';
 import {rainMic} from './stationBell.js';
 import {cartScout} from './cartScout.js';
 import {portTask} from './portTask.js';
@@ -10,6 +12,7 @@ import {freightLatch} from './freightLatch.js';
 import {caseCamera} from './caseCamera.js';
 import {readingPool} from './readingPool.js';
 import {earLead} from './earLead.js';
+import {diningHands} from './diningHands.js';
 import {relayTape} from './northRelay.js';
 import {deckScout} from './deckScout.js';
 import {foldScout} from './foldScout.js';
@@ -88,6 +91,8 @@ export function labPreset(day,site,station){
     ...(key==='11-1B'?{shutterScan:true}:{}),
     ...(key==='9-4B'?{fountainScan:true}:key==='9-4A'?{fountain:true}:{}),
     ...(key==='10-5B'?{earLead:true}:{}),
+    ...(key==='13-1B'?{handScreen:true}:{}),
+    ...(key==='13-6B'||key==='13-6A'?{dawn:true}:{}),
     ...(key==='12-6B'?{northTape:true}:{}),
     ...(key==='11-4B'?{poolScan:true}:{}),
     ...(key==='9-3A'||key==='9-3B'?{rubbing:key==='9-3A'?'paper':'cover'}:{}),
@@ -102,11 +107,14 @@ export function createLab(kind,seed=0,day=1,options={}){
   // B의 카메라와 A의 호출기는 같은 벨을 본다. fieldGame에서 B에 더한 3967을 되돌려 같은 음을 표시한다.
   const lead=scout===flowerScout?echoNotes(random((seed+6033)%10000+(offsetBySite['4-5A']??0),day,'echo'),level)
     .slice(0,2).map(n=>tonesText[n]).join(' · '):'';
-  const lab=options.rubbing?stationRubbing({svg,box,line,txt,dot,grid,btn},options.rubbing):
+  const lab=options.dawn&&kind==='echo'?gateDawn({svg,line,box,dot,txt,grid,btn},options.pair):
+    options.dawn&&kind==='pipe'?railSpout({svg,line,box,dot,txt,grid,btn}):
+    options.rubbing?stationRubbing({svg,box,line,txt,dot,grid,btn},options.rubbing):
     options.port==='forms'||options.port==='intake'?intakeTask({svg,box,line,txt,dot,grid,btn},options.port):
     options.port?portTask({svg,box,line,txt,dot,grid,btn},options):
     kind==='pipe'&&options.rainMic?rainMic({svg,line,box,dot,txt,grid,btn},options.trail):
     kind==='balance'&&options.earLead?earLead({svg,line,box,dot,txt,grid,btn},options.north):
+    kind==='tide'&&options.handScreen?diningHands({svg,line,box,dot,txt,grid,btn},options.liftShade):
     kind==='echo'&&options.northTape?relayTape({svg,line,box,txt,grid,btn}):
     kind==='tide'&&options.poolScan?readingPool({svg,line,box,dot,txt,grid,btn},options.stamp):
     kind==='echo'&&options.freightLatch?freightLatch({svg,line,txt,box,dot,note,grid,btn}):

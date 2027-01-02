@@ -37,7 +37,8 @@ function view(q,map,s){
   const aim=point(q,map,s),reached=s.x===aim[0]&&s.z===aim[1];
   const common={point:aim,actors:actors(q,map,s)};
   if(!q.stage)return {...common,title:'차양 아래로 서관 창 보기',marker:'동관 창',meter:'다리 폐쇄',
-    hint:reached?'민서 “저기! 은결이가 뭘 들고 있어. 겨울아, 내가 우산 흔들게.”':'옆 건물 창에 은결이가 있다. 식당 끝 창문에서 손을 흔들어 보자.',
+    hint:q.hands?(reached?'민서 “은결이가 종이를 뒤집고 있어. 겨울아, 내가 우산 흔들게.”':'종이가 옆 창으로 옮겨 갔다. 식당 끝에서 손을 흔들어 보자.'):
+      reached?'민서 “저기! 은결이가 뭘 들고 있어. 겨울아, 내가 우산 흔들게.”':'옆 건물 창에 은결이가 있다. 식당 끝 창문에서 손을 흔들어 보자.',
     prompt:'은결에게 손 흔들기'};
   if(q.stage===1)return {...common,title:'민서의 우산이 낀 차양 받치기',marker:'가운데 손잡이',meter:'툭툭 … 툭',
     hint:reached?'민서 “왼팔로는 못 들겠어. 내 오른손 옆, 노란 데 좀 받쳐 줘.”':'톡톡, 한 박자 쉬고 톡. 열차에서 내 등받이를 두드리던 소리다. 왼쪽으로 두 칸 가자.',
@@ -83,8 +84,9 @@ function act(q,map,s){
   q.done=true;
   const line=q.side===1?(q.remember?'민서 “도윤아, 나 여기 있어. 내 우산 봐. 은결이도 따라 돌려!”':'도윤이 걸쇠를 확인하고 민서 곁에 섰다.'):
     '리안이 얼음을 털고 민서의 우산 아래로 들어왔다.';
-  const memory='창 너머 은결이 든 표지에 기차 그림과 ‘역 중앙 홀’이 보였다.';
-  return {done:true,msg:line+' '+memory,evidence:{fact:q.side===1?'latch':'rope',memory,text:line}};
+  const memory=q.hands?'손 그림자 넷에 답하던 종이가 뒤집혔다. 은결이가 든 뒷면에 기차 그림과 ‘역 중앙 홀’이 보였다.':
+    '창 너머 은결이 든 표지에 기차 그림과 ‘역 중앙 홀’이 보였다.';
+  return {done:true,msg:line+' '+memory,evidence:{fact:q.side===1?'latch':'rope',memory,text:line,...(q.hands?{hands:true}:{})}};
 }
 function frame(cam,map,s,ratio){
   if(!s.floor||s.dir!==0||s.z!==map.marks.A[1])return;
@@ -217,6 +219,6 @@ function draw(b,at,map,s,q){
 }
 export const floorAwning={
   key:'13-1',focus:'A',label:'식당 차양',extra:10,
-  start(map,s,history={}){return {stage:0,side:0,remember:history['11-6']?.fact==='sorry',done:false};},
+  start(map,s,history={}){return {stage:0,side:0,remember:history['11-6']?.fact==='sorry',done:false,...(map.hands?{hands:true}:{})};},
   view,act,grip,frame,hide,build,animate,draw
 };

@@ -61,6 +61,22 @@ export function expedition(store){
   }
   const key=()=>a.day+'-'+(a.site+1);
   function supportName(){
+    if(key()==='13-6'){
+      // 구판에서 첫 배관을 열었던 저장은 안내음 입력까지 함께 보존한다.
+      map.oldDawn=!a.layout?.dawn&&!a.facts['13-6']&&
+        (Array.isArray(a.work.B)||Array.isArray(a.work.A)||s.visited.includes('B'));
+      brief=chapter.sites[a.site];
+      map.labels.A=map.oldDawn?'호출기':'모의 운전판';
+      map.labels.B=map.oldDawn?'송수관':'물받이';
+      if(!map.oldDawn)brief={...brief,job:'두 문을 열 순서 정하기',
+        why:'내일 아침, 역으로 나갈 수 있는 시간은 5분뿐이다. 서관 친구들과 우리 넷이 모두 지나갈 방법을 찾자.',
+        pre:'종이 뒷면에 두 문이 그려져 있다. 서관에서는 세 줄, 동관에서는 한 줄이 나간다. 두 문은 같은 배터리를 쓴다.',
+        clue:a.facts['13-6']?.memory||'두 문이 열리는 시각을 양쪽에 보냈다.',
+        after:'리안 “우린 송신실, 애들은 승강장 확인소. 연락하고 중앙 홀에서 만나자.”',
+        extra:['빗물통 아래 시간표 꺼내기','빗물이 튀어 종이가 젖는다. 겨울이 물받이를 띄운 동안 도윤이 시간표를 꺼낼 수 있다.',
+          '도윤 “내일 아침 여섯 시부터 다섯 분. 우리만 나가면 안 되잖아. 뒷장에 서관 문도 그려져 있어.”']};
+      return;
+    }
     if(key()==='14-2'){
       // 이미 관측점 미로를 열었으면 A까지 이전 문장과 짝을 맞춘다.
       const old=(Array.isArray(a.work.B)||s.visited.includes('B')||Array.isArray(a.work.A))&&
@@ -100,6 +116,27 @@ export function expedition(store){
         after:'겨울 “이 창이 보이는 데서 자자. 아침엔 누군지 보일 거야.”',
         extra:['열차 승객 안내 대조하기','기록기에서 같은 목소리가 두 번 겹친다. 둘 다 동관을 말하는 걸까?',
           '이전 “열차 승객은 동관에 있습니다.”\n오늘 “열차 승객은 오늘 아침 전원 서관으로 옮겼습니다.”']};
+      return;
+    }
+    if(key()==='13-1'){
+      // 이미 수조나 식당 차양에서 중단한 저장은 당시 안내와 함께 이어진다.
+      map.hands=!Array.isArray(a.work.A)&&(a.layout?.handScreen===true||!Array.isArray(a.work.B)&&!s.visited.includes('B'));
+      brief=chapter.sites[a.site];
+      map.labels.B=map.hands?'식당 창':'수조';
+      if(map.hands)brief={...brief,
+        why:'은결이는 우리 우산만 봤어. 네 명이 다 왔다는 걸 어떻게 보여 주지?',
+        pre:'은결이 뒤에 친구 둘이 큰 종이를 들고 섰다. 겨울 “우리 쪽은 창이 어두워서 얼굴이 잘 안 보일 거야.”',
+        extra:['손 그림자로 네 명 알리기','식당 전등과 흰 식탁보 사이에서 한 사람씩 손을 들자.',
+          '우리가 손을 하나씩 들자 맞은편 친구들이 종이에 손 넷을 그려 보였다.\n민서 “은결이가 옆 창을 가리켜. 우산 가져갈게!”']};
+      return;
+    }
+    if(key()==='13-2'&&a.facts['13-1']?.hands){
+      brief={...chapter.sites[a.site],after:'도윤 “4번은 문 번호고, 우린 네 명이잖아. 안쪽에 있는 애들도 헷갈리지 않게 저 사람 그림을 켜자.”'};
+      return;
+    }
+    if(key()==='13-3'&&a.facts['13-1']?.hands){
+      brief={...chapter.sites[a.site],clue:'진흙이 씻겨 나갔다. 은결이가 손가락 넷을 펴고 뒤를 본다. 안쪽에서 누가 다시 묻나 보다.',
+        after:'도윤 “저 안에서도 다 보이게 크게 켜자. 내가 숫자판 가져올게.”'};
       return;
     }
     if(key()==='11-5'){
@@ -285,6 +322,11 @@ export function expedition(store){
     save();return true;
   }
   function job(k=s.focus){
+    if(key()==='13-6'&&!map.oldDawn){
+      if(k==='C')return ['시간표 뒷면 펼치기','동관이랑 서관이 왜 선 하나로 이어져 있을까?',brief.pre];
+      if(k==='A')return [brief.job,'민서 “같이 열면 전력이 모자란대. 모형으로 먼저 해 보자. 줄 하나가 지나가는 데 1분이야.”',brief.after];
+      if(k==='B')return brief.extra;
+    }
     if(key()==='14-2'&&a.facts['14-2']&&k==='A')
       return [brief.job,'배수구의 비닐은 치웠다. 부표를 올리고 배수조의 물을 옮겨 수문을 열자.',brief.after];
     if(key()==='14-3'&&a.facts['14-2']&&k==='F')
@@ -302,6 +344,11 @@ export function expedition(store){
         '민서 “어제 비가 그치고 찍힌 자국이야. 동관 쪽에서 나와 반대편으로 꺾였어.”\n'+
         (s.trail?'샛문을 지도에 표시했다. ':'')+'14걸음 더 갈 수 있다.'];
       if(k==='>')return ['동관 숙소로 가기','민서가 우산을 창가에 세워 뒀다. 오늘은 여기서 쉬자.',''];
+    }
+    if(key()==='13-1'&&map.hands){
+      if(k==='C')return ['서관 창에 누가 왔는지 보기',brief.why,brief.pre];
+      if(k==='F')return ['리안과 창가 물길 얼리기','물살이 센 곳을 리안과 얼리면 식당 창으로 바로 갈 수 있다.',
+        '리안 “발밑은 얼렸어. 식탁보를 창에 걸고 뒤에서 비추자. 손 그림자라면 멀리서도 보일 거야.”',map.pair[3]];
     }
     if(key()==='11-5'&&s.solvedFloor?.focus==='B'){
       if(k==='C')return ['판독등이 비춘 글씨 읽기','판독대에 켜진 불빛이 바닥을 타고 이어진다. 이 선이 어디로 갈까?',brief.pre];
@@ -402,6 +449,12 @@ export function expedition(store){
     if(k==='B')return brief.extra||side[map.aux];
     if(k==='F'){
       const [job,why,done,obstacle]=map.pair;
+      if(key()==='14-1'){
+        const gate=facts()['13-6']?.fact;
+        if(gate==='eastFirst'||gate==='westFirst')return [job,why,
+          (gate==='eastFirst'?'도윤이 뒤를 돌아봤다. “우리 문 닫혔어. 이제 저쪽도 올라가겠지? …저기 봐. 서관에 불 켜졌어!”':
+            '도윤 “서관 셔터부터 열린 거 봤어. 우리 문도 열리니까 민서가 그제야 숨을 쉬더라.”')+'\n'+done,obstacle];
+      }
       const team=encounter(a.day,a.site);
       const clue=s.trail&&key()==='8-2'?'발자국을 따라 창가로 난 샛문을 찾았다. 남은 걸음이 14 늘었다.':s.trail?'발자국이 끊긴 곳에 샛문이 있었다. 지도에 표시했다. 14걸음 더 갈 수 있다.':done;
       if(team){
@@ -474,9 +527,12 @@ export function expedition(store){
     const slot=a.site+k;
     if(!Array.isArray(a.work[k])){
       a.layout={slot,...labPreset(a.day,a.site,k)};
+      if(key()==='13-6'&&map.oldDawn)delete a.layout.dawn;
+      if(a.layout.dawn)a.layout.pair=a.facts['13-5']?.fact==='together';
       if(key()==='1-2'&&k==='B'&&a.escape?.signalDry===true)a.layout.lantern=true;
       if(a.layout.cartScan)a.layout.track=facts()['12-3']?.fact||'';
       if(a.layout.rainMic)a.layout.trail=s.visited.includes('F');
+      if(a.layout.handScreen)a.layout.liftShade=a.pick===1;
       if(a.layout.shutterScan)a.layout.footSteps=s.visited.includes('F');
       if(a.layout.poolScan)a.layout.stamp=a.facts['11-3']?.fact==='seal';
       if(a.layout.foldScan){
@@ -505,6 +561,10 @@ export function expedition(store){
         a.facts[key()]={...s.evidence};
       }
       if(a.layout?.cartScan&&lab.receipt)a.facts[key()]={...lab.receipt};
+      if(a.layout?.dawn&&station==='A'&&lab.receipt){
+        s.evidence={...lab.receipt};a.facts[key()]={...s.evidence};
+        brief={...brief,clue:s.evidence.memory};
+      }
       if(lab.port==='intake'){
         s.evidence=lab.receipt;
         a.facts[key()]={...s.evidence};
@@ -557,7 +617,7 @@ export function expedition(store){
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
-    get instrument(){return lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종','기록기'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
+    get instrument(){return a.layout?.dawn&&lab?map.labels[station]:lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종','기록기','식당 창'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];

@@ -37,7 +37,7 @@ export function fourStage({S,F,sim,put,follow},id){
   sim.ents[13].leading=sim.ents[22].onShoulder=0;
   sim.ents[22].emptyHands=false;
   sim.me.doorGrip=sim.me.doorHelp=sim.ents[22].doorGaze=sim.ents[22].reply=null;
-  sim.ents[13].bagHand=sim.ents[13].doorGaze=null;
+  sim.ents[13].reply=sim.ents[13].bagHand=sim.ents[13].doorGaze=null;
   S.four=true;S.power=id==='intro'?1:.49;
   const car=sim.cars[4];
   for(let z=1;z<G.H-1;z++){
@@ -246,7 +246,8 @@ export function fourScript(t){
     art.set('glass',49.98,16.4);
     snd('rumble');api.shake?.(.18);
     yield* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm});
-    yield* enterCafe(t,reach);
+    yield* enterCafe(t,reach,markSafe);
+    if(F.cafeSignal)sendToBags();
     delete F.stepResume;
     S.framed=true;
     const ox=me.x,oy=me.y;
@@ -254,12 +255,22 @@ export function fourScript(t){
     min.grip='rail';min.dir=0;
     yield* focus(50.95,16.59,-.68);snd('cough');
     yield* knock('짐 뒤쪽 · 금속 난간',()=>{sim.gesture(min,'reach');art.tap?.('min');});
-    yield* say(1,'저 짐 뒤에 손 보여? 노란 난간을 두드리고 있어!');
-    yield* say(0,'한 번 더… 민서야! 내 목소리 안 들려? 나도 두드려 볼게.');
+    yield* say(1,F.cafeSignal?'창틀이 떨린 게 이 난간이었어. 이번엔 세 번이야!':'저 짐 뒤에 손 보여? 노란 난간을 두드리고 있어!');
+    yield* say(0,F.cafeSignal?'민서야, 네가 가리킨 문으로 왔어. 우리 박자로 답할게.':'한 번 더… 민서야! 내 목소리 안 들려? 나도 두드려 볼게.');
     yield* answer([51.14,16.84,.8],'노란 난간 두드리기','노란 난간','매점에 같이 가자는 박자로 답하자',1.18,()=>art.tap?.('me'));
     yield* knock('난간 반대쪽 · 민서',()=>{sim.gesture(min,'reach');art.tap?.('min');});
     yield* focus(50.53,16.35,-.46);
-    yield* say(13,'겨울아? 나 여기 있어! 가방끈이 짐 밑에 꼈어. 왼팔이 안 빠져!','fear');
+    if(F.cafeSignal){
+      min.grip=null;
+      hud.rescueShot={eye:[51.75,1.86,17.85],target:[50.95,1.19,16.58]};
+      yield* animate(.91,k=>{
+        const w=ease(Math.min(1,k*1.42));
+        min.bagHand={x:50.60+.11*w,y:1.04-.53*w,z:16.81+.055*w,weight:1};
+        art.taut?.(w);
+      });
+      hud.rescueShot=null;
+      yield* say(13,'창에서 불빛 봤어! 끈은 이만큼 당겼는데… 왼팔이 안 빠져!','fear');
+    }else yield* say(13,'겨울아? 나 여기 있어! 가방끈이 짐 밑에 꼈어. 왼팔이 안 빠져!','fear');
     S.flood.warning='짐 밑까지 물이 차기 전에';
     markSafe('lift');
     S.safePoint.beforePush=true;
@@ -301,6 +312,31 @@ export function fourScript(t){
     yield* say(1,'손 뗄 때 네가 손바닥을 쫙 폈어. 겨울아, 다시 해 봐!');
     markSafe('lift');
   }
+  const ease=v=>v*v*(3-2*v);
+  const support=[51.29,15.55],edge=[51.10,16.055];
+  function sendToBags(){
+    pal.lookId=-1;
+    npc(1,{mode:'goto',x:support[0],y:support[1],moving:true,keep:.412});
+  }
+  function* takeWeight(){
+    // 안쪽 통로를 걸어온 뒤 짐 모서리에 한쪽 무릎을 대고 손을 넣는다.
+    if(Math.hypot(pal.x-support[0],pal.y-support[1])>.68){
+      sendToBags();
+      yield* animate(.44,()=>{});
+    }
+    if(Math.hypot(pal.x-support[0],pal.y-support[1])>.91)return false;
+    const x=pal.x,z=pal.y;
+    npc(1,{aim:{x:support[0],y:16.28}});pal.pose='crouch';pal.lookId=-1;
+    yield* animate(.45,v=>{
+      const k=ease(v);
+      shift(pal,x+(support[0]-x)*k,z+(support[1]-z)*k,Math.PI/2);
+      steady(0,k);
+    });
+    return true;
+  }
+  function steady(up,weight=1){
+    pal.counterHand={x:edge[0],y:.82+.29*up,z:edge[1],weight};
+  }
   function* signal(){
     mountRear(t);
     prepareCafe(t);
@@ -310,21 +346,28 @@ export function fourScript(t){
       shift(me,51.86,16.35,Math.PI);view.yaw=Math.PI;view.pitch=-.46;
       put(1,52.52,17.22,null,Math.PI);pal.mood='fear';
       art.set('glass',49.98,16.4);
-      min.grip='rail';min.dir=0;
+      if(F.cafeSignal){
+        put(1,...support,null,Math.PI/2);
+        min.bagHand={x:50.71,y:.51,z:16.865,weight:1};
+        art.taut?.(1);
+      }else min.grip='rail';
+      min.dir=0;
     }else yield* findMin();
     const clasp=[51.56,16.27,.29];
     if(S.safePoint?.beforePush)yield* tryPush(clasp);
+    let steadying=false;
     for(let attempt=0;;attempt++){
-      const helped=attempt>0,duration=helped?10:6;
+      if(!steadying&&F.cafeSignal)steadying=yield* takeWeight();
+      const helped=steadying||attempt>0,duration=helped?10:6;
       yield* reach(clasp,helped?'리안과 다시 짐 띄우기':'짐 앞에서 다시 손 펴기',['민서 앞의 짐에 손바닥을 펴 봐.'],
         {r:.91,face:[50.95,16.31],reason:helped?'리안이 같이 받쳐 준다':'방금 손을 펼 때 짐이 따라 올라왔다'});
       S.keepLow=true;
       yield* focus(50.84,16.35,-.66);snd('whoosh');sim.gesture(me,'reach');
-      if(helped)sim.gesture(pal,'reach');
-      yield* animate(.73,v=>{palm(.24);art.lift?.(v);});
+      if(helped&&!steadying)sim.gesture(pal,'reach');
+      yield* animate(.73,v=>{palm(.24);art.lift?.(v);if(steadying)steady(v);});
       if(!attempt){
         // 안내를 읽는 동안에도 손은 편 채 유지한다. 버티는 시간은 대사 뒤부터 센다.
-        for(const frame of say(1,'떴어! 짐 밑에 노란 고리 보여? 그거 풀어!')){
+        for(const frame of say(1,steadying?'이쪽은 내가 받칠게. 민서가 당긴 노란 고리를 풀어!':'떴어! 짐 밑에 노란 고리 보여? 그거 풀어!')){
           palm(.24);yield frame;
         }
       }
@@ -340,12 +383,18 @@ export function fourScript(t){
       hud.lift=null;
       S.keepLow=false;
       if(freed)break;
-      snd('creak');yield* animate(.41,v=>art.lift?.(1-v*v));
+      snd('creak');yield* animate(.41,v=>{art.lift?.(1-v*v);if(steadying)steady(1-v*v);});
       snd('clunk');api.shake?.(.15);
       U('toast','짐이 내려앉았다',lift.remaining>0?'손이 너무 멀어졌다. 짐 옆에 붙어 있자.':'힘이 풀렸다. 다시 띄운 뒤 몸을 낮추자.',2.5);
       if(!helped)yield* say(1,'내가 옆에서 받칠게. 가까이 붙어서 한 번 더!');
     }
-    stop();S.safePoint=null;min.grip=null;snd('creak');yield* animate(.62,v=>{art.release?.(v);art.lift?.(1-v);});
+    stop();S.safePoint=null;min.grip=null;snd('creak');
+    yield* animate(.62,v=>{
+      if(steadying)steady(1-v,1-v);
+      if(min.bagHand)min.bagHand.weight=1-v;
+      art.release?.(v);art.lift?.(1-v);
+    });
+    min.bagHand=pal.counterHand=null;
     U('fade',1,.35);yield* animate(.39,()=>{});
   }
 
@@ -366,7 +415,7 @@ export function fourScript(t){
     shift(me,51.63,16.31,2.01);view.yaw=2.01;view.pitch=-.38;
     U('fade',0,.54);yield* animate(.56,()=>{});
     yield* lines('리안과 함께 민서를 매점 옆 발판에 앉혔다. 아직 발밑까지는 물이 차지 않았다.',
-      [13,'나 계속 두드렸는데… 왜 이제 와.','sorrow'],
+      [13,F.cafeSignal?'불빛이 멀어지길래… 그냥 가는 줄 알았어.':'나 계속 두드렸는데… 왜 이제 와.','sorrow'],
       [0,'혼자 가라고 해서 미안해. …야, 너 소매에 피가!'],
       [1,'민서야, 거기 계속 누르고 있어. 구급함 내가 꺼낼게.']);
     yield* reach([51.46,18.03,.74],'민서의 왼팔 살피기',

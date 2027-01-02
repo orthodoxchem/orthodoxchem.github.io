@@ -278,9 +278,12 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
  function choice(){
    const c=cases[day-1];
    const answer=day===13&&(game.record.latest?.[12]||game.record.days[11])?.facts?.['12-6']?.fact==='westAnswer';
+   const gate=day===14&&(game.record.latest?.[13]||game.record.days[12])?.facts?.['13-6'];
+   const morning=gate?.fact==='westFirst'?'서관에서 첫 줄이 움직였다. 도윤이 시계를 본다. “약속한 시간 됐어. 우리 차례야.” ':
+     gate?.fact==='eastFirst'?'민서가 뒤를 돌아봤다. “우리 문이 닫혀야 애들 쪽이 열려. 얼른 나가자!” ':'';
    modal('choice',`<div class="kicker">${day}일차　 /　 ${txt(c.place)}</div><h2>${txt(c.title)}</h2>
      ${game.watch.result(day-1)?'<p class="clue">'+txt(game.watch.result(day-1).morning)+'</p>':''}
-     <p>${txt(answer?'어젯밤 우산이 빙글 돌던 창이다. '+c.opening:c.opening)}</p><p class="rule">${txt(c.question)}</p>
+     <p>${txt(answer?'어젯밤 우산이 빙글 돌던 창이다. '+c.opening:morning+c.opening)}</p><p class="rule">${txt(c.question)}</p>
      ${c.options.map((o,i)=>btn('pick-'+i,txt(o.label)+'<small>'+txt(effects[o.effect])+'</small>','option')).join('')}
      ${row(homeButton())}`);
  }
@@ -896,7 +899,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
    }
-   if(page==='lab'&&game.lab?.title==='두 줄의 안내'){
+   if(page==='lab'&&['두 줄의 안내','식당의 손 그림자','빗물통 아래 시간표','내일의 두 문'].includes(game.lab?.title)){
      const i=({KeyA:2,ArrowLeft:2,KeyD:0,ArrowRight:0,KeyW:3,ArrowUp:3,KeyS:1,ArrowDown:1,Backspace:4,KeyE:5,Enter:5})[e.code];
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}

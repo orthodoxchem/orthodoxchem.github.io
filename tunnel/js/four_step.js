@@ -1,6 +1,7 @@
 // 3호차 옆문과 매점 사이. 화면에 보이는 물병, 물살, 밟는 발판과 두 학생이 한 상태를 쓴다.
 import { clamp, smooth, m } from './const.js';
 import { waterDepth } from './flood.js';
+import { cafeSignal } from './cafeSignal.js';
 import { pivot, pin, hold, span, deckY, localStep, stepHeight, stepTip, createStepArt, cafeDoors } from './stepArt.js';
 
 const near=[44.48,13.23,.54],brace=[45.47,13.39],far=[...pin,.63];
@@ -71,7 +72,9 @@ export function* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm}){
     q.phase=saved.phase;q.wash=1;
     if(q.phase==='crossed'){
       q.closed=true;F.stepCrossed=true;
-      shift(me,51.8,12.38,0);put(1,50.56,12.50,null,0);follow();
+      if(F.cafeSignal){shift(me,54.25,12.5,0);put(1,52.96,12.47,null,0);}
+      else{shift(me,51.8,12.38,0);put(1,50.56,12.50,null,0);}
+      follow();
       view.yaw=0;view.pitch=-.09;return;
     }
     shift(me,near[0],near[1],-.27);put(1,...brace,null,-.84);
@@ -201,27 +204,32 @@ export function* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm}){
     if(!sound&&pal.x>47.8){sound=true;snd(high?'splash':'creak');}
   });
   t.hud.rescueShot=null;
-  U('toast','홍리안','문틀이 휘었어! 창문 끝에 청록색 문 보여?',2.8);
+  U('toast','홍리안','이 문은 막혔어! 매점 입구는 창 끝 청록 문이야!',2.8);
 }
 
 // 민서는 바로 옆에 있지만, 첫 문은 충돌로 주저앉았다. 경로와 거리는 계속 민서까지 잰다.
-export function* enterCafe(t,reach){
-  const {S,me,U,snd,hints}=t,q=S.stepBridge;
+export function* enterCafe(t,reach,markSafe){
+  const {S,F,me,U,snd,hints}=t,q=S.stepBridge;
+  const window=cafeSignal(t,markSafe);
   const {shut,open}=cafeDoors;
   const cues={
     back:['발판을 건너 매점으로 가자','3호차 좌석 끝 왼쪽 옆문으로 나가.','발판을 건너서 창문 끝의 청록색 문까지 가.'],
-    shut:['휘어진 문을 지나 청록색 문으로','이 문은 찌그러졌어. 화살표를 따라가자.','붉은 X를 정면으로 보고 왼쪽, 창문 끝까지 따라가.'],
+    shut:['휘어진 문을 지나 청록색 문으로','빨간 X는 막힌 문이야. 창문 끝에 청록 문이 열려 있어.','첫 창에 숟가락이 떨려. 여유가 있으면 창에 불빛을 비춰 봐.'],
+    glass:['컵 쪽을 비추거나 청록 문으로','잠깐 멈춰. 노란 창틀 위 컵 쪽으로 돌아 봐.','물이 차면 바로 창 끝의 청록 문으로 뛰어도 돼.'],
+    reply:['손이 가리킨 청록색 문으로','첫 창에서 본 손이 가리킨 쪽이야. 청록 문으로 들어가.','유리창을 끝까지 따라가. 빨간 X 쪽은 막혔어.'],
     along:['창문 끝에 청록색 문이 있다','매점 창문을 따라가. 끝에 청록색 불이 켜진 문이 있어.','지도에서 붉은 X를 지나 청록색 문으로 들어가.'],
     turn:['청록색 문 안으로 들어가기','청록색 문틀 사이로 들어가. 문은 이미 열려 있어.','매점 안에서 오른쪽 통로로 돌아.'],
     inside:['주황색 가방 뒤에서 난 소리','통로 끝 주황색 가방이 쌓인 쪽으로 가 봐.','가방 뒤, 노란 난간을 잡은 손이 보여.']
   };
   const zone=()=>me.x<47?'back':me.y>=14&&me.x>=49&&me.x<62?'inside':
     me.y>10.65&&me.y<14&&Math.abs(me.x-open[0])<=1.06?'turn':
-    me.y>11.07&&me.y<13&&Math.abs(me.x-shut[0])<1.63?'shut':'along';
+    window.close()&&!F.cafeSignal?'glass':
+    me.y>11.07&&me.y<13&&Math.abs(me.x-shut[0])<1.63?'shut':F.cafeSignal?'reply':'along';
   let last='';
-  yield* reach([51.76,16.33,.43],'카페칸에서 민서 찾기',cues.shut.slice(1),{
+  const approach=()=>reach([51.76,16.33,.43],'카페칸에서 민서 찾기',cues[zone()].slice(1),{
     r:.78,pass:true,face:[50.7,16.31],place:'민서까지',
-    tick(g){
+    tick(g,dt){
+      if(window.tick(dt)===false)return false;
       const here=zone();
       if(last===here)return;
       last=here;
@@ -244,4 +252,9 @@ export function* enterCafe(t,reach){
       return true;
     }
   });
+  if((yield* approach())===false){
+    yield* window.reply();last='';
+    yield* approach();
+  }
+  window.clear();
 }

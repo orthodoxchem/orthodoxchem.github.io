@@ -1,5 +1,5 @@
 // 3호차에서 매점으로 이어진 접이식 발판. 실물의 회전축과 밟는 면을 함께 계산한다.
-import { clamp, smooth } from './const.js';
+import { clamp, smooth, hash } from './const.js';
 export const pivot=[45.72,12.50],span=5.66,deckY=.714;
 export const pin=[pivot[0]+span,pivot[1]];
 export const cafeDoors={shut:[52,13.5],open:[59,13.5]};
@@ -114,9 +114,41 @@ export function createStepArt(engine){
   mesh(bottle,new T.CylinderGeometry(.045,.046,.058,12),0xff703c,0,.27,0,'물병 뚜껑',true);
   mesh(bottle,new T.CylinderGeometry(.085,.09,.113,12),0xdbf6ee,0,-.04,0,'물병 라벨',true);
   const foam=Array.from({length:17},(_,i)=>box(root,.018,.013,.09+.038*(i%5),0x9fd8e5,0,0,0,'물결',true));
+  // 휜 문과 떨어진 첫 창의 금속 홈. 난간의 두 박에 고인 물과 창틀 고리가 함께 떤다.
+  const sill=group(root,'매점 · 첫 창의 물 고인 턱');
+  sill.position.set(53.52,1.677,13.346);
+  box(sill,.92,.056,.17,steel,0,0,0);
+  box(sill,.88,.039,.04,amber,0,.035,-.073,'두 박 · 노란 창틀',true);
+  box(sill,.68,.008,.105,0x78b8bf,-.07,.034,.004,'창턱에 고인 물',true);
+  // world_train의 네 번째 차량과 같은 기울기에서 첫 잔의 테두리를 찾는다.
+  const lean=(hash(3,77)-.5)*.022;
+  const spoon=group(root,'컵 위 작은 숟가락');
+  spoon.position.set(53.30,2.0367+2.76*lean,13.74+1.57*lean);
+  box(spoon,.015,.15,.014,steel,0,.04,0);
+  const bowl=mesh(spoon,new T.SphereGeometry(.029,8,6),0xc9d5d5,0,.125,0,'숟가락 끝',true);
+  bowl.scale.set(1,1.5,.45);
+  const reflection=mesh(spoon,new T.TorusGeometry(.064,.009,6,18),0xffdf8f,0,-.004,0,'컵에 비친 빛',true);
+  reflection.rotation.x=Math.PI/2;
+  const latch=mesh(sill,new T.TorusGeometry(.085,.018,7,18),amber,.298,-.083,-.064,'창틀 고리',true);
+  const ripples=Array.from({length:2},()=>mesh(sill,new T.TorusGeometry(.094,.009,6,30),0xfff5ce,-.07,.043,.004,'떨리는 물무늬',true));
+  const beads=Array.from({length:3},(_,i)=>mesh(sill,new T.SphereGeometry(.024-i*.003,6,5),0xb6f2ff,0,0,0,'튄 물방울',true));
   let disposed=false;
   function update(q){
     if(disposed)return;
+    const age=q.echo?q.time-q.echo.hit:4;
+    spoon.rotation.z=.091+.35*Math.exp(-6*age)*Math.sin(age*45);
+    reflection.visible=!!q.echo?.lit||age<.28;
+    latch.rotation.x=.27+.72*Math.exp(-6*age)*Math.sin(age*43);
+    for(const [i,o] of ripples.entries()){
+      const u=(age-i*.08)/.41;
+      o.visible=u>=0&&u<1;
+      if(o.visible){o.rotation.x=Math.PI/2;o.scale.set(2.95*u,.51*u,1-u);}
+    }
+    for(const [i,o] of beads.entries()){
+      const u=(age-.018*i)/.29;
+      o.visible=u>=0&&u<1;
+      if(o.visible)o.position.set(-.07+(i-1)*(.06+.14*u),.05+.53*u*(1-u),-.02);
+    }
     const knock=q.time-(q.rattle??-1);
     jamHandle.rotation.z=.18+(knock<.35 ? .18*Math.sin(knock*49)*(1-knock/.35) : 0);
     if(!q.pull)rope.visible=false;
