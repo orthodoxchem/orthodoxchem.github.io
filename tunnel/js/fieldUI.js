@@ -1074,7 +1074,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(page==='lab'&&(e.code==='Slash'||e.code==='KeyH'&&(game.lab?.mirrorKeys||game.lab?.switchKeys||0)<8)){
      e.preventDefault();if(!e.repeat)command('hint');return;
    }
-   if(page==='lab'&&['초소 손발전기','초소 통행 기록','빗물에 가린 문패','인화기 기록지','숙직실 전화','모종판 아래','우산 운반대'].includes(game.lab?.title)){
+   if(page==='lab'&&['관측창 차광막','고가교 관측판','초소 손발전기','초소 통행 기록','빗물에 가린 문패','인화기 기록지','숙직실 전화','모종판 아래','우산 운반대'].includes(game.lab?.title)){
      const i=({KeyA:2,ArrowLeft:2,KeyD:0,ArrowRight:0,KeyW:3,ArrowUp:3,KeyS:1,ArrowDown:1,Backspace:4,KeyE:5,Enter:5})[e.code];
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}

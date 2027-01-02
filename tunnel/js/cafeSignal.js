@@ -1,4 +1,4 @@
-// 매점 창틀. 단서를 따라 돌아보는 선택은 자유 이동 중의 시선으로만 받는다.
+// 첫 창의 두 박은 직접 비추거나 손전등을 드는 동작으로 확인할 수 있다.
 import { smooth } from './const.js';
 import { cafeDoors } from './stepArt.js';
 
@@ -17,7 +17,7 @@ export function cafeSignal(t,markSafe){
     if(q.echo)q.echo.hit=q.time;
     second=!second;
   }
-  function tick(dt){
+  function tick(dt,g){
     if(F.cafeSignal)return;
     if(me.y>=13||me.y<=10.65||me.x<49||me.x>55.98){
       clear();second=false;aim=0;return;
@@ -31,17 +31,27 @@ export function cafeSignal(t,markSafe){
       next=q.time+(second?.20:5.6);
     }
     if(!second&&q.time-q.echo.hit>.7)hud.knock=null;
-    if(!close()){q.echo.lit=false;aim=0;return;}
+    if(!close()){q.echo.lit=false;aim=0;delete g.windowYaw;return;}
     const stopped=Math.hypot(me.vx,me.vy)<.76;
     const dx=Math.cos(view.yaw),dz=Math.sin(view.yaw);
     const hit=me.x+dx*(13.47-me.y)/Math.max(.01,dz);
     // 첫 두 칸에서만. 빨간 X와 반대편 문, 보조 이동 중의 스침은 응답으로 세지 않는다.
     const beam=dz>.31&&hit>53.01&&hit<55.16&&view.pitch>-.83&&view.pitch<.74;
-    aim=stopped&&beam?aim+dt:0;
+    if(g.windowYaw!==undefined&&Math.abs(view.yaw-g.windowYaw)>.08)delete g.windowYaw;
+    aim=g.windowYaw===undefined&&stopped&&beam?aim+dt:0;
     q.echo.lit=beam;
     if(aim>.28&&!second){clear();return false;}
   }
-  function* reply(){
+  function* reply(shine){
+    if(shine){
+      const from=view.yaw,pitch=view.pitch,to=Math.atan2(13.47-me.y,53.70-me.x);
+      const diff=Math.atan2(Math.sin(to-from),Math.cos(to-from));
+      yield* animate(.41,v=>{
+        const k=smooth(0,1,v);
+        view.yaw=from+k*diff;view.pitch=pitch+(-.12-pitch)*k;
+        if(q.echo)q.echo.lit=k>.52;
+      });
+    }
     clear();second=false;
     const yaw=view.yaw,pitch=view.pitch;
     // 머리는 불빛을 따라가도 어깨는 계속 난간에 붙어 있어야 한다.

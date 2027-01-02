@@ -14,12 +14,15 @@ export function makeGuide({tale,ui,root,onReach}){
       tale.S.walkAhead=!tale.S.walkAhead;return;
     }
     if(!eligible()||target){cancel();return;}
+    if(tale.goal.sweep){tale.goal.sweep();return;}
     target=tale.goal;ttl=0;
     // 창가 짐까지 가는 도중 선반을 스쳐도, 방금 누른 G가 가리키던 물건을 계속 향한다.
     if(target.other)target.walkChoice=target.place;
   }
   el.addEventListener('click',()=>{
     el.blur();
+    // 터치는 '비추기'와 '청록 문으로'가 나란히 있다. 마우스로는 E와 같은 조사 버튼이다.
+    if(eligible()&&tale.goal.firstWindow&&!root.classList.contains('is-touch')){cancel();tale.interact();return;}
     if(eligible()&&tale.goal.rescue){cancel();onReach?.();tale.interact();return;}
     if(!near()){toggle();return;}
     cancel();
@@ -170,6 +173,11 @@ export function makeGuide({tale,ui,root,onReach}){
     if(target&&target!==g)cancel();
     // 자동 이동이 구조 결정을 대신하지 않도록 처음 지나칠 때만 멈춘다.
     if(target&&g.rescue&&!g.askedAtCart){cancel();g.askedAtCart=true;}
+    if(target&&g.firstWindow&&!g.askedAtWindow){
+      cancel();g.askedAtWindow=true;
+      // 자동 보행 시 카메라가 이미 창을 향하고 있어도 빛을 보낼지 선택하게 한다.
+      g.windowYaw=view.yaw;
+    }
     const touch=root.classList.contains('is-touch'),four=h.four;
     if(g.act==='dial'){
       el.hidden=true;cancel();
@@ -274,13 +282,22 @@ export function makeGuide({tale,ui,root,onReach}){
       action='도윤 곁에 남기';
       help=touch?'아래 버튼으로 돕기 · 계속 걸으면 옆문':walking?'E 도윤 돕기 · 옆문으로 이동 중':'E 도윤 돕기 · G 옆문부터 잡기';
     }
-    const inputKey=g.waitFlask?'':g.rescue?'E':k;
+    if(g.firstWindow){
+      action=touch?(walking?'자동 이동 멈추기':'청록 문으로'):'첫 창 비추기';
+      help=touch?(walking?'비추기 · 청록 문으로 이동 중':'비추기 · 급하면 청록 문으로'):
+        walking?'E 첫 창 비추기 · 청록 문으로 이동 중':'E 첫 창 비추기 · G 청록 문으로';
+    }
+    const inputKey=g.waitFlask?'':g.rescue||g.firstWindow?'E':k;
     const range=here?'도착':g.walkLeft||distance()||'경로 확인';
-    h.nav={id:g.id,title:g.rescue?'도윤 곁에 남을까?':arrival||g.label,reason:g.rescue?'도윤이 손잡이를 놓지 못한다':g.reason,
+    h.nav={id:g.id,showLight:!!g.sweep,title:g.rescue?'도윤 곁에 남을까?':arrival||g.label,reason:g.rescue?'도윤이 손잡이를 놓지 못한다':g.reason,
       place:g.rescue?'옆문까지':place(g),range,help,near:here,key:inputKey,walking,arrow,path:here?null:path};
+    if(g.firstWindow){
+      h.nav.firstWindow=true;
+      h.nav.title='리안과 창 너머를 살필까?';
+    }
     el.hidden=!!pass;
     el.disabled=!!(rest||g.waitFlask);
-    key.hidden=!inputKey;
+    key.hidden=!inputKey||touch&&g.firstWindow===true;
     if(rest)action=help;
     if(key.textContent!==inputKey)key.textContent=inputKey;
     if(text.textContent!==action)text.textContent=action;
@@ -342,7 +359,10 @@ export function makeGuide({tale,ui,root,onReach}){
       cancel();ttl=0;ui.toast('통로가 막혔어','지도를 열어 다른 입구를 확인해 봐.',2.5);return;
     }
     const dx=p[0]-me.x,dy=p[1]-me.y,d=Math.hypot(dx,dy)||1;
-    face(...p,-.15);
+    // 첫 창으로 다가갈 때 컵과 숟가락을 시야에 넣되, 다시 G를 누르면 열린 문을 본다.
+    if(g.cafeDoors&&!g.askedAtWindow&&!tale.S.flags.cafeSignal&&me.x>51.36&&me.x<53.25&&me.y>11.38&&me.y<13)
+      face(53.30,13.74,.02);
+    else face(...p,-.15);
     inp.mx=dx/d;inp.my=dy/d;
   }
   return {toggle,draw,steer,cancel,near};

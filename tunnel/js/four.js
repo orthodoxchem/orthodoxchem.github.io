@@ -14,8 +14,9 @@ import { waterDepth,exitDepth,signalDry,blockedByWater } from './flood.js';
 import { doorWitness } from './doorWitness.js';
 import { cartBrake } from './cartBrake.js';
 import { readDoor } from './doorTrace.js';
-import { doorApproach } from './doorApproach.js';
+import { doorApproach,doorCue,doorStep } from './doorApproach.js';
 import { crossCafe,keepCafe,prepareCafe } from './four_counter.js';
+import { cafePhone } from './cafePhone.js';
 
 export const fourChapters={
   intro: ['터널에 들어가기 전',39.52,17.5,0],
@@ -208,7 +209,7 @@ export function fourScript(t){
     yield* animate(.52,v=>{
       const k=v*v*(3-2*v);
       view.yaw=oa+k*Math.atan2(Math.sin(yaw-oa),Math.cos(yaw-oa));view.pitch=op+(pitch-op)*k;
-      shift(me,ox+k*(62.55-ox),oz+k*(15.49-oz),view.yaw);
+      shift(me,...doorStep(ox,oz,k),view.yaw);
     });
   }
   function pair(){
@@ -248,7 +249,9 @@ export function fourScript(t){
     yield* animate(.86,v=>{S.eye=-.79*(1-v);S.power=.152+.33*v;});
     flood(.015,.015,0,'');snd('drip');
     yield* checkRear(t,{focus,reach,knock});
-    yield* say(0,'잠깐, 저 소리… 민서 혼자 매점 갔잖아. 리안아, 옆문 좀 잡아 줘!');
+    yield* say(1,'이번엔 옆문 쪽이야. 두 번 치고… 끊겼어.');
+    yield* say(0,'매점에 민서 혼자 있잖아. 리안아, 옆문부터 열자!');
+    S.framed=false;
   }
 
   function sleeve(v=0){
@@ -443,7 +446,7 @@ export function fourScript(t){
     shift(me,51.63,16.31,2.01);view.yaw=2.01;view.pitch=-.38;
     U('fade',0,.54);yield* animate(.56,()=>{});
     yield* lines('리안과 함께 민서를 매점 옆 발판에 앉혔다. 아직 발밑까지는 물이 차지 않았다.',
-      [13,F.cafeSignal?'불빛이 멀어지길래… 그냥 가는 줄 알았어.':'나 계속 두드렸는데… 왜 이제 와.','sorrow'],
+      [13,F.cafeSignal?'창에서 네 불빛이 딱 보이는데… 그때부터 눈물이 나는 거야.':'나 계속 두드렸는데… 왜 이제 와.','sorrow'],
       [0,'혼자 가라고 해서 미안해. …야, 너 소매에 피가!'],
       [1,'민서야, 거기 계속 누르고 있어. 구급함 내가 꺼낼게.']);
     yield* reach([51.46,18.03,.74],'민서의 왼팔 살피기',
@@ -505,7 +508,9 @@ export function fourScript(t){
     yield* steady(animate(.43,v=>{hand.w=1-ease(v);roll.w=1-ease(v);}));
     me.doorHelp=pal.counterHand=null;
     yield* steady(say(13,'도윤이가 3호차에 물 찬다고 뛰어왔어. 근데… 나만 두고 5호차 문을 잠갔어.','sorrow'));
-    S.treat=null;me.doorHelp=hand;
+    S.treat=null;
+    yield* cafePhone(t,reach);
+    me.doorHelp=hand;
     yield* focus(50.97,18.24,-.46,.31);
     snd('cloth');
     yield* animate(.65,v=>{
@@ -643,8 +648,7 @@ export function fourScript(t){
     }else{
       snd('creak');
       const route=['매점에서 5호차 쪽을 봐. 통로 끝에 유리문이 있어.','물빛 고리를 따라 5호차 유리문 앞으로 가.'];
-      const approach='유리문 한가운데로 조금만 다가가. 문 오른쪽에서 물이 새고 있어.';
-      let byDoor=false;
+      let approach='';
       yield* reach([62.55,15.53,1.1],'5호차 문으로 가기',
         route,{...close,face:[64.52,15.51],reason:'사다리로 가는 유일한 길이다',
           arrival:'유리문 오른쪽 살피기',atHint:'문 오른쪽에 물이 튀어. 어디서 새는지 살펴봐.',
@@ -652,11 +656,13 @@ export function fourScript(t){
             approachLine?.tick(dt);
             const nearby=Math.hypot(g.x-me.x,g.y-me.y)<3;
             art.gate?.({trace:nearby?{y:(.018+.78*(S.flood.visibleLevel??S.flood.level))*4/3+.013}:null});
-            if(nearby!==byDoor){byDoor=nearby;hints(...(nearby?[approach]:route));}
+            g.lightCue=doorCue(t,g);
+            const tip=g.lightCue?.msg||'';
+            if(tip!==approach){approach=tip;hints(...(tip?[tip]:route));}
           },
           away(){
-            if(!byDoor)return false;
-            U('toast','5호차 유리문','문 앞 물빛 고리까지 와!',1.3);return true;
+            if(!approach)return false;
+            U('toast','5호차 유리문',approach,2.3);return true;
           }});
       S.framed=true;
       if(approachLine)yield* approachLine.enter();
@@ -1320,7 +1326,7 @@ export function fourScript(t){
     const result={four:true,title:'터널 밖으로',lines:['한겨울 · 홍리안 · 차민서 · 권도윤',F.strap?'민서의 가방끈은 끝까지 끊어지지 않았다.':'물에 잠긴 가방 하나가 끝까지 카트를 받쳤다.']};
     result.lines.push('사다리 아래 '+Math.floor(exitDepth(F.level)*100)+'cm · '+(F.signalDry?'도윤이 손등에서 느낀 박자로 비상등을 세 번 깜빡였다.':'물이 94cm 파란 띠를 덮었다. 비상등은 두고 넷이 함께 나왔다.'));
     api.ending(result);U('fade',0,1.25);yield* wait(2.63);
-    yield* say(1,'아침에 올린 단체 사진… 그 뒤론 단톡방에 아무 말도 없어. …겨울아, 저 소리 들려?');
+    yield* say(1,'밖에서도 119가 안 돼. 단톡방도 아침 단체 사진에서 멈췄어. …겨울아, 저 소리 들려?');
     const cue=beat=>safe(mods().ending,'drone',beat);
     cue('search');snd('whoosh');yield* animate(1.18,()=>{});
     const raised=F.signalDry?'도윤에게 들고 있는 비상등을 깜빡여 달라고 한다':'리안에게 휴대폰 불빛으로 신호를 부탁한다';

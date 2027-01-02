@@ -169,7 +169,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     npc(1);S.power=.54;
     // 리안이 먼저 살피러 가는 모습을 보여 준다. 민서는 아직 방금 앉힌 발판에 있다.
     yield* focus(58.44,16.38,-.07,.38);
-    U('toast','홍리안','대피도 봤어. 사다리는 5호차 끝이야! 내가 먼저 길 볼게.',2.88);
+    U('toast','홍리안','5호차 끝 사다리로 가자! 내가 먼저 길 볼게.',2.88);
     yield* animate(2.25,v=>{
       const k=blend(v);
       shift(pal,lerp(a,post[0],k),lerp(b,post[1],k)-.64*Math.sin(Math.PI*k),-.38);

@@ -630,7 +630,7 @@ export async function createUI(root, api) {
       const witness=st?.nav?.witness,fine=!!st?.instrument&&!witness;
       hatchAvailable=fine&&!!st?.nav?.hold;
       if(!hatchAvailable){input.holdCancel=input.hatchHeld=false;hatchFinger=null;}
-      if(st?.four)setTxt(actButtonText,'actionButton',witness?witness.phase===2&&witness.side===0?'손잡기':'부르기':hatchAvailable?(st.nav.liftLabel||'밀기'):fine?'확인':'사용');
+      if(st?.four)setTxt(actButtonText,'actionButton',st.nav?.firstWindow?'비추기':witness?witness.phase===2&&witness.side===0?'손잡기':'부르기':hatchAvailable?(st.nav.liftLabel||'밀기'):fine?'확인':'사용');
       show(tbPal,fine||!!(st?.hot?.near&&st.hot.key==='R'));
       setTxt(palButtonText,'palButton',st?.nav?.liftLabel?'리안':fine?'미세 조절':'지원');
       return;
@@ -680,7 +680,7 @@ export async function createUI(root, api) {
   }
   const scr = { x: 0, y: 0, z: 0 }, v3 = new THREE.Vector3();
   function updHot(ctx, st) {
-    const hot = st?.nav?.witness?null:st && st.hot, talk = vnOn, pr = !hot && ctx.prompt ? ctx.prompt : null;
+    const hot = st?.nav?.witness||st?.nav?.showLight?null:st && st.hot, talk = vnOn, pr = !hot && ctx.prompt ? ctx.prompt : null;
     let ring = false;
     if (hot && !talk && ctx.toScreen(hot.x, hot.y, hot.z, scr)) {
       const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
@@ -691,7 +691,7 @@ export async function createUI(root, api) {
     const near = !talk && ((hot && hot.near && !hot.guided) || pr), label = near ? (hot && hot.near ? hot.label : pr.text) || '' : '', key = near ? (hot && hot.near ? hot.key : pr.key) || 'F' : 'F';
     if (C.pn !== !!near) { C.pn = !!near; show(promptEl, !!near); }
     const waiting=st?.four&&(st.beats?.rest||st.tug&&!st.tug.ready);
-    const action=!talk&&!waiting&&st?.nav?.near?st.nav.key:'';
+    const action=!talk&&!waiting&&(st?.nav?.near||st?.nav?.firstWindow)?st.nav.key:'';
     cls(tbAct,'hot',!!near||action==='E');
     cls(tbPow,'hot',action==='Space');
     cls(tbPal,'hot',action==='R');

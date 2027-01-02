@@ -877,6 +877,38 @@ export function createFieldWorld(engine,chars){
     const dye=pins[c][0];
     if(station&&'ABF'.includes(c)||map.deskBell&&'ABC'.includes(c))return;
     b.shadow(x+.04,y+.02,z+.07,.92,.72);
+    if(map.hill&&'ABC'.includes(c)){
+      // 차광막의 두 광점, 창가의 장갑, 미닫이 관측판을 구별한다.
+      for(const d of [-1,1]){
+        box(x+d*.34,y+.43,z,.045,.85,.076,steel);
+        box(x+d*.34,y+.051,z,.125,.07,.5,black);
+      }
+      box(x,y+.52,z,.82,.073,.105,steel);
+      if(c==='B'){
+        box(x,y+.745,z,.82,.43,.061,black);
+        for(const side of [-1,1]){
+          const torn=map.tearLeft===(side<0);
+          light(x+side*.173,y+.737,z,torn?.097:.039,torn?.065:.039,.078,0xffdc98);
+          if(torn)rod(x+side*.133,y+.66,z+.043,x+side*.204,y+.83,z+.043,.016,amber);
+        }
+        box(x,y+.961,z,.89,.039,.08,amber);
+      }else if(c==='C'){
+        box(x,y+.815,z,.8,.046,.086,steel);
+        box(x,y+.677,z,.7,.23,.063,0x597f8c);
+        rod(x-.115,y+.544,z+.093,x+.041,y+.743,z+.093,.058,0x467494);
+        box(x+.061,y+.804,z+.093,.137,.14,.074,amber);
+        for(let j=0;j<4;j++)box(x+.005+j*.037,y+.903,z+.093,.025,.122-.02*Math.abs(1-j),.052,amber);
+        box(x-.03,y+.817,z+.093,.082,.042,.066,amber);
+      }else{
+        for(const d of [-1,1])box(x+d*.31,y+.56,z,.052,.052,.562,steel);
+        box(x,y+.736,z+.147,.755,.402,.051,black);
+        light(x,y+.742,z+.147,.687,.34,.057,0xadcacb);
+        box(x,y+.742,z+.147,.122,.092,.061,0x195c52);
+        box(x,y+.733,z-.265,.74,.39,.038,black);
+        light(x,y+.742,z-.265,.039,.042,.052,0xffdc98);
+      }
+      return;
+    }
     if(c==='>'){
       for(const d of [-1,1]){
         tube(x+d*.424,y+.53,z-.28,.084,1.07,.084,steel);

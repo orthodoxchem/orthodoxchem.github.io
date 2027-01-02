@@ -40,7 +40,7 @@ export function mountRear(t,fresh=false){
       if(!props&&engine.scene)props=createRearArt(engine,picked);
       time+=dt;
       if(!picked)props?.pulse(time);
-      else props?.rake(this.rake||0);
+      else props?.rake(this.rake||0,this.light);
       if(!lead)return;
       // 리안이 몸을 옆으로 빼야 겨울이 반대쪽 통로로 무리 없이 돌아갈 수 있다.
       if(!recess&&me.x<37.8)recess=true;
@@ -120,28 +120,75 @@ export function* checkRear(t,{focus,reach,knock}){
     view.yaw=wall+.19*Math.sin(v*Math.PI);
     view.pitch=-.25+.12*Math.sin(v*Math.PI);
   });
-  yield* say(1,'선생님이 맨 뒤에서 우릴 부르셨어. 근데… 여기서부터 기억이 안 나.','sorrow');
-
+  yield* say(1,'선생님이 뒤에서 우릴 부르셨거든. 저 돌 밑에 계시면 어떡해…','sorrow');
   pal.lookId=-1;
-  yield* animate(.84,v=>{
-    const k=smooth(0,1,v);view.yaw=wall+Math.PI*k;
-    view.pitch=mix(-.25,-.84,k);S.eye=-.1*(1-k);
+  const marks=[17.116,17.47,17.81],px=36.88,dx=px-35.84;
+  const beam=scene.light={z:marks[0],seen:[false,false,false]};
+  const yawAt=z=>Math.atan2(z-17.5,dx);
+  const pitchAt=z=>-Math.atan2(.71*4/3-.056,Math.hypot(z-17.5,dx));
+  const turnTo=yawAt(beam.z)-wall;
+  yield* animate(1.06,v=>{
+    const k=smooth(0,1,v);
+    view.yaw=wall+Math.atan2(Math.sin(turnTo),Math.cos(turnTo))*k;
+    view.pitch=mix(-.25,pitchAt(beam.z),k);
+    S.eye=mix(-.1,-.79,k);scene.rake=smooth(.45,1,v);
+    shift(me,mix(knee[0],35.84,k),17.50,view.yaw);
   });
-  view.yaw=0;
-  yield* reach([35.94,17.5,.075],'발자국을 따라 손전등 비추기',
-    ['돌무더기 앞 바닥을 봐. 작은 밑창 사이에 큰 구두 자국이 있어.'],{
-      r:.8,face:[37.19,17.55],place:'3호차 바닥',arrival:'구두 자국 비추기',
-      reason:'애들은 어느 쪽으로 갔을까?',atHint:'불빛이 바닥을 훑게 손전등을 낮추자.'});
-  const nx=me.x,nz=me.y,turnBack=Math.atan2(Math.sin(-view.yaw),Math.cos(-view.yaw)),a=view.yaw,p=view.pitch;
-  yield* animate(.68,v=>{
-    const k=smooth(0,1,v);shift(me,mix(nx,35.71,k),mix(nz,17.50,k),0);
-    view.yaw=a+turnBack*k;view.pitch=mix(p,-.80,k);S.eye=-.58*k;scene.rake=k;
-  });
-  yield* say(0,'운동화는 다 2호차 쪽인데… 이 구두만 우리 쪽으로 찍혔어.');
-  yield* say(1,'선생님이 애들 보내고 우리 데리러 오셨나 봐. 이 돌 밑에 계시면 어떡해…','sorrow');
-  yield* knock('닫힌 옆문 틈에서',null,true);
+  view.yaw=yawAt(beam.z);
+  yield* say(0,'여기 봐. 운동화 사이에 구두 자국도 있어.');
+  let pan=null,read=-1;
+  const names=['운동화 밑창 보기','구두 뒤축 보기','흰 가루 위 발자국 보기'];
+  const help=t.api.touch?'스틱 좌우로 비추고 사용':'A D로 비추고 E로 보기';
+  const next=()=>beam.seen[1]?2:1;
+  const point=()=>marks.findIndex(z=>Math.abs(beam.z-z)<.134);
+  const sweep=()=>{pan=marks[next()];};
+  while(!beam.seen[1]||!beam.seen[2]){
+    const first=!beam.seen[1]&&!beam.seen[2];
+    yield* reach([px,beam.z,.046],first?'선생님의 발자국 찾기':'같은 뒤축 자국 찾기',
+      [help,'한쪽 모서리가 닳은 구두 뒤축을 찾아봐.'],{
+        r:1.56,place:'3호차 바닥',reason:first?'선생님은 돌이 무너질 때 어디 계셨을까?':'뒤축 한쪽이 똑같이 닳았다면…',
+        tick(g,dt){
+          // 스틱과 A·D는 시선에 대한 좌우 성분만 쓴다. 마우스와 터치는 같은 빛을 돌린다.
+          const side=me.c.my*Math.cos(view.yaw)-me.c.mx*Math.sin(view.yaw);
+          const yaw=yawAt(beam.z),delta=view.yaw-yaw;
+          const drag=Math.atan2(Math.sin(delta),Math.cos(delta));
+          if(Math.abs(side)>.15||Math.abs(drag)>.004)pan=null;
+          if(pan!==null){
+            beam.z+=Math.max(-1.15*dt,Math.min(1.15*dt,pan-beam.z));
+            if(Math.abs(pan-beam.z)<.002)pan=null;
+          }else{
+            beam.z=Math.max(marks[0],Math.min(marks[2],beam.z+drag*dx+side*dt*.66));
+          }
+          g.y=beam.z;view.yaw=yawAt(beam.z);view.pitch=pitchAt(beam.z);
+          shift(me,35.84,17.5,view.yaw);
+          const i=point(),move=i<0||beam.seen[i];
+          g.sweep=sweep;g.nearHelp=help;
+          g.arrival=pan!==null?'비추는 중':move?(marks[next()]>beam.z?'오른쪽 비추기':'왼쪽 비추기'):names[i];
+          g.atHint=first?(beam.z<17.32?'불빛을 오른쪽으로 옮겨 네모난 뒤축을 봐.':'불빛 안에 모서리가 닳은 뒤축이 있어.'):
+            next()===2?'가루가 쌓인 오른쪽에도 발자국이 있어.':'가운데 구두에 불을 비춰 봐.';
+        },
+        accept(){
+          if(pan!==null)return false;
+          const i=point();
+          if(i<0||beam.seen[i]){sweep();return false;}
+          read=i;beam.seen[i]=true;
+          beam.z=marks[i];view.yaw=yawAt(beam.z);view.pitch=pitchAt(beam.z);
+          return true;
+        }});
+    if(!read){
+      t.U('toast','한겨울','운동화는 전부 2호차 쪽이야. 옆에 네모난 굽은…',2.1);
+    }else if(first){
+      yield* say(1,read===1?'굽 한쪽이 닳았어. 선생님 구두야. 우리 쪽으로 오셨잖아…':'돌가루를 밟고 2호차로 갔어. 굽 한쪽이 닳았는데…','fear');
+    }
+  }
+  yield* say(0,'봐, 여기 같은 굽. 우리 쪽으로 오시다가 돌가루를 밟고 돌아가셨어.');
+  yield* say(1,'그럼 저 너머에… 선생님! 들리세요?','sorrow');
+  const from=view.yaw,down=view.pitch;
   yield* animate(.58,v=>{
-    const k=smooth(0,1,v);S.eye=-.58*(1-k);view.pitch=mix(-.80,-.105,k);scene.rake=1-k;
+    const k=smooth(0,1,v);S.eye=-.79*(1-k);view.pitch=mix(down,-.105,k);
+    scene.rake=1-k;view.yaw=from*(1-k);
   });
-  view.yaw=0;S.framed=false;
+  scene.light=null;
+  yield* knock('닫힌 옆문 틈에서',null,true);
+  view.yaw=0;
 }

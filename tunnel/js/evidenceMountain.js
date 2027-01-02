@@ -13,7 +13,7 @@ const clock=t=>'17:'+String(t).padStart(2,'0');
 const result=(text,fact,route,memory)=>({text,fact,route,memory});
 const ready=(s,line)=>{s.ready=true;s.msg=line;};
 const choose=(s,i,answers)=>i===0||i===1?answers[i]:undefined;
-const lodgeVoice='선생님 “과학고 인솔 교사입니다. 학생 스물여섯 명은 산장에 도착했습니다. 뒤쪽 객차 네 명은 아직 못 찾았습니다. 대기실은 밤새 열어 둬 주세요.”';
+const lodgeVoice='선생님 “과학고 인솔 교사입니다. 학생 스물여섯 명은 산장에 도착했습니다. 3호차로 돌아가다 길이 막혔어요. 열차에 남은 네 명도 찾아 주세요. 대기실은 밤새 열어 둬 주세요.”';
 
 // 산장 무전함. 싱크 신호의 같은 폭과 같은 위치를 구분한다.
 // 단순 합성파를 보정하는 장면으로, 실제 음성이 이 두 수치로 복원된다는 뜻은 아니다.

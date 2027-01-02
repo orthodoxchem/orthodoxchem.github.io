@@ -223,15 +223,15 @@ export function* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm}){
 export function* enterCafe(t,reach,markSafe){
   const {S,F,me,U,snd,hints}=t,q=S.stepBridge;
   // 걸어도 첫 창 앞은 1초 안에 지나간다. 접근하기 전에 한 번만 선택지를 보여 준다.
-  if(!F.cafeSignal)U('toast','홍리안','이 문은 막혔어. 첫 창에 손전등 비춰 볼래? 급하면 청록 문으로!',3.1);
+  if(!F.cafeSignal)U('toast','홍리안','문이 막혔어. 첫 창을 비춰 줘. 내가 어디를 잡아야 할지 보게!',3.1);
   const noticeAt=q.time;
-  let readUntil=-1;
+  let readUntil=-1,shine=false;
   const window=cafeSignal(t,markSafe);
   const {shut,open}=cafeDoors;
   const cues={
     back:['발판을 건너 매점으로 가자','3호차 좌석 끝 왼쪽 옆문으로 나가.','발판을 건너서 창문 끝의 청록색 문까지 가.'],
     shut:['휘어진 문을 지나 청록색 문으로','빨간 X는 막힌 문이야. 창문 끝에 청록 문이 열려 있어.','첫 창에 숟가락이 떨려. 여유가 있으면 창에 불빛을 비춰 봐.'],
-    glass:['컵 쪽을 비추거나 청록 문으로','잠깐 멈춰. 노란 창틀 위 컵 쪽으로 돌아 봐.','물이 차면 바로 창 끝의 청록 문으로 뛰어도 돼.'],
+    glass:['창틀 위 컵이 두 번 떨렸다','창을 비추면 내가 어디를 받칠지 볼 수 있어. 직접 컵 쪽으로 돌아봐도 돼.','급하면 청록 문으로 가. 창으로 돌아와서 비춰도 돼.'],
     reply:['손이 가리킨 청록색 문으로','첫 창에서 본 손이 가리킨 쪽이야. 청록 문으로 들어가.','유리창을 끝까지 따라가. 빨간 X 쪽은 막혔어.'],
     along:['창문 끝에 청록색 문이 있다','매점 창문을 따라가. 끝에 청록색 불이 켜진 문이 있어.','지도에서 붉은 X를 지나 청록색 문으로 들어가.'],
     past:['청록 문을 지나쳤다','청록 문을 지나쳤어. 열차 벽을 따라 발판 쪽으로 조금만 돌아와.','빨간 X까지 가지 말고, 청록색 불이 켜진 입구로 들어가.'],
@@ -251,17 +251,19 @@ export function* enterCafe(t,reach,markSafe){
   const approach=()=>reach([51.76,16.33,.43],'카페칸에서 민서 찾기',cues[zone()].slice(1),{
     r:.78,pass:true,face:[50.7,16.31],place:'민서까지',
     tick(g,dt){
-      if(window.tick(dt)===false)return false;
+      if(shine||window.tick(dt,g)===false)return false;
       const here=zone();
       if(last===here)return;
       last=here;
       const [why,first,second]=cues[here];
+      g.firstWindow=here==='glass';
       g.reason=why;g.cafeDoors=['inside','far','wrong'].includes(here)?null:cafeDoors;
       hints(first,here==='shut'&&F.cafeSignal?cues.reply[1]:second);
     },
     away(){
       const here=zone();
       if(F.cafeSignal&&q.time<readUntil&&(here==='shut'||here==='reply'))return true;
+      if(here==='glass'){shine=true;return true;}
       if(here==='shut'){
         // 한 번의 철컥 소리만 낸다. 민서가 난간을 두드리는 박자와 구별한다.
         if(q.time-(q.rattle??-3)>=.86){
@@ -278,7 +280,7 @@ export function* enterCafe(t,reach,markSafe){
     }
   });
   if((yield* approach())===false){
-    yield* window.reply();last='';readUntil=q.time+2.9;
+    yield* window.reply(shine);shine=false;last='';readUntil=q.time+2.9;
     yield* approach();
   }
   window.clear();

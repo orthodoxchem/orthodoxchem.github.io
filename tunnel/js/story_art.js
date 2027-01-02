@@ -515,7 +515,7 @@ export function createFieldArt(engine,sim,view) {
       lastGoal=g.id; stepAt=clock+.29;
       path=near?[]:sim.findPath(me.x,me.y,g.x,g.y,me,6000)||[];
     }
-    route.visible=g.act!=='dial'&&!(near&&(g.rhythm||g.low));
+    route.visible=g.act!=='dial'&&!(near&&(g.rhythm||g.low||g.sweep));
     dots.forEach((o,i)=>{
       const p=path[i+1];o.visible=!!p&&!near;
       if(o.visible){

@@ -264,7 +264,7 @@ function frame(now) {
     if (!me.alive) { inp.mx = inp.my = 0; inp.atk = false; inp.use = -1; } else if (auto && mode === 'story') auto.input(dt, inp, view, story, sim); else if (!auto) {readInput(dt);guide.steer(dt,inp,view,sim);}
     const waking=tale.S.four&&tale.S.blur;
     if(waking){inp.mx=inp.my=0;inp.pow=false;}
-    moves.input(me.alive&&!waking&&!ending3d&&!story.lock&&!tale.S.dial&&!tale.S.ride,false,me,!!tale.S.keepLow);
+    moves.input(me.alive&&!waking&&!tale.goal?.sweep&&!ending3d&&!story.lock&&!tale.S.dial&&!tale.S.ride,false,me,!!tale.S.keepLow);
     if (!ending3d) sim.step(dt, inp); inp.jump=false;inp.gesture=''; inp.use = -1; inp.pow = false; story.update(dt, ctx); if(state==='surface')return; events(ctx);
   }
   if(story.choice && mouse.locked)unlock();
@@ -287,7 +287,7 @@ function frame(now) {
   // 근접 작업과 사다리 직전의 좁은 길에서는 선택한 시점을 바꾸지 않고 잠시 눈높이로 본다.
   const closeWork=!!(mode==='story'&&free&&tale.S.four&&tale.goal&&
     (tale.S.pushBag||tale.S.pullPin||tale.S.windowRail?.toLadder||(tale.S.framed||tale.goal.rhythm||ctx.glassesOffer)&&tale.nearGoal(tale.goal)));
-  moves.ready(canMove,mode==='battle',closeWork);
+  moves.ready(canMove&&!tale.goal?.sweep,mode==='battle',closeWork);
   minimap?.update(ctx,canMove,mode==='story'?tale.goal:null);
   canvas.classList.toggle('lost-focus',!!(playing&&mode==='story'&&tale.S.blur&&!calm.matches));
   if(ride){

@@ -1,3 +1,4 @@
+import {hillCamera} from './hillCamera.js';
 import {deskBell} from './deskBell.js';
 import {dynamo} from './ridgePost.js';
 import {lodgeCall} from './lodgeCall.js';
@@ -118,6 +119,7 @@ export function labPreset(day,site,station){
     ...(key==='1-6B'?{floatMast:true}:{}),
     ...(key==='14-5A'?{boothDoor:true}:{}),
     ...(key==='4-6B'||key==='4-6A'?{yard:true}:{}),
+    ...(key==='3-3A'||key==='3-3B'?{hill:station}:{}),
     ...(key==='2-1A'?{deskBell:true}:{}),
     ...(key==='1-4B'||key==='1-4A'?{post:station}:{}),
     ...(key==='1-1B'?{landing:true}:{}),
@@ -152,6 +154,7 @@ export function createLab(kind,seed=0,day=1,options={}){
     options.dawn&&kind==='echo'?gateDawn({svg,line,box,dot,txt,grid,btn},options.pair):
     options.dawn&&kind==='pipe'?railSpout({svg,line,box,dot,txt,grid,btn}):
     options.seedTray?seedTray({svg,line,box,dot,txt,grid,btn},options):
+    options.hill?hillCamera({svg,box,line,dot,txt,grid,btn},options):
     options.deskBell?deskBell({svg,box,line,dot,txt,grid,btn}):
     options.post==='A'?postFilm({svg,line,box,dot,txt,grid,btn}):
     options.post==='B'?dynamo({svg,line,box,dot,txt,grid,btn}):
