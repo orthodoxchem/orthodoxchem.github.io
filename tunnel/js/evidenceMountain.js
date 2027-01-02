@@ -19,8 +19,18 @@ const lodgeVoice='선생님 “과학고 학생 스물여섯 명과 산장에 �
 // 단순 합성파를 보정하는 장면으로, 실제 음성이 이 두 수치로 복원된다는 뜻은 아니다.
 const lodge={
  title:'꺼지기 전 마지막 녹음',job:'녹음과 수신기의 기준음 맞추기',instrument:'무전함 녹음기',
- start:()=>({cycles:2,shift:2,msg:''}),
+ start:()=>({cycles:2,shift:2,msg:'',call:0}),
  view(s){
+   if(s.call===1){
+     const antenna=seg(104,135,104,75,paper,6)+circle(104,72,7,mint)+seg(80,139,128,139,paper,5)+
+       [14,25,36].map(r=>path('M'+(104+r*.6)+' '+(72-r*.8)+' a'+r+' '+r+' 0 0 1 0 '+r*1.6,mint,2)).join('');
+     const body=strip('산장 무전함','일몰 직전')+antenna+label(104,165,'산장',mint)+
+       seg(160,95,320,95,line,3,'6 8')+box(328,65,112,58,'#152e40')+label(384,100,'중계소',paper)+
+       label(240,138,'호출 대기',sun);
+     return {scene:frame('산장에서 중계소로 구조 요청 전송 대기',body),line:lodgeVoice,
+       goal:'리안 “우리 여기까지 왔다고… 선생님한테 좀 전해 달라고 해 줘.”',
+       buttons:['구조대 호출 · 산장에 학생 4명'],hint:'정상에서는 안테나가 부러져 있었어. 이제 산장 무전함으로 연락해 보자.'};
+   }
    const aligned=s.cycles===3&&s.shift===0;
    const wave=(n,k,c,d)=>path(times(145,i=>(i?'L':'M')+(34+i*2.85).toFixed(1)+' '+(101-31*Math.sin((i/144*n-k/8)*Math.PI*2)).toFixed(1)),c,3,d);
    let body=strip('기준음  3번 진동','수신기  '+s.cycles+'번 진동');
@@ -31,8 +41,8 @@ const lodge={
       label(125+i*229,119,clock(30*i),'#203c4c',31))+label(240,167,'옆에 숙직실 안내도가 접혀 있다.',mint);
    else body+=label(240,190,aligned?'기준음 일치':s.cycles===3?'오른쪽으로 '+s.shift+'칸 어긋남':'주기부터 조절',aligned?mint:paper,15);
    return {scene:frame(s.ready?'숙박표 출발 도장 07시와 07시 30분':'녹음은 세 번, 수신기는 '+s.cycles+'번 진동. 오른쪽으로 '+s.shift+'칸 밀림',body),
-    line:s.ready?lodgeVoice:s.msg||'민서 “저거 선생님 목소리 맞지? 해 지기 전에 끝까지 들어 보자.”',
-    goal:s.ready?'우리 반 출발 도장이 두 개다. 내일 숙직실에서 확인할 수 있게 길을 표시해 두자.':aligned?'선이 겹쳤어. 녹음을 재생해 보자.':'먼저 두 줄의 봉우리 수를 맞추고, 노란 선을 왼쪽으로 옮겨 겹치자.',
+    line:s.ready?(s.call===2?'겨울 “산장에 학생 넷 있습니다. 들리세요? …여보세요?”　중계소 응답 없음 · 구조 요청은 무전함에만 저장됨':lodgeVoice):s.msg||'민서 “저거 선생님 목소리 맞지? 해 지기 전에 끝까지 들어 보자.”',
+    goal:s.ready?'민서 “아침에 문 열리면 숙직실 전화로 해 보자. 여기, 우리 반 출발 도장도 두 개야.”':aligned?'선이 겹쳤어. 녹음을 재생해 보자.':'먼저 두 줄의 봉우리 수를 맞추고, 노란 선을 왼쪽으로 옮겨 겹치자.',
     buttons:s.ready?['층별 약도 옮기기 · 지도','직원 통로 표시 · 샛문']:['진동 수 바꾸기','노란 선 ←','녹음 재생'],
     hint:s.ready?'약도는 숙직실 전체를 보여 주고, 직원 통로는 막힌 벽에 샛문을 열어.':'진동 수는 2 → 3 → 4 → 2 순서야. 세 번일 때 왼쪽으로 두 칸. 한 바퀴 돌면 다시 같은 선이 돼.'};
  },
@@ -40,10 +50,11 @@ const lodge={
    if(s.ready)return choose(s,i,[
     result('숙직실 약도를 베끼고 전화기 자리에 동그라미를 쳤다.','phoneMap','scan','선생님과 스물여섯 명이 산장에 도착했다. 출발 도장은 07:00과 07:30. 숙직실 약도에 내선 전화가 있다.'),
     result('숙직실로 통하는 직원 통로를 수첩에 옮겼다.','phoneDoor','trail','선생님과 스물여섯 명이 산장에 도착했다. 출발 도장은 07:00과 07:30. 직원 통로로 숙직실에 갈 수 있다.')]);
+   if(s.call===1){if(i===0){s.call=2;ready(s,lodgeVoice);}return;}
    if(i===0)s.cycles=s.cycles===4?2:s.cycles+1;
    if(i===1)s.shift=(s.shift+7)%8;
    const match=s.cycles===3&&s.shift===0;
-   if(i===2&&match){ready(s,lodgeVoice);return;}
+   if(i===2&&match){s.call=1;return;}
    s.msg=match?'잡음이 걷히고 누군가 숨을 고르는 소리가 난다.':s.cycles!==3?'“…고…스…”　같은 시간에 흔들리는 횟수가 달라.':'“과학…스물…”　목소리가 두 겹으로 들린다.';
  }
 };

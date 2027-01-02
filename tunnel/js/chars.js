@@ -279,6 +279,12 @@ export async function createChars(engine, sim, opts = {}) {
     let dW = e.walk - c.lastWalk; c.lastWalk = e.walk; if (!(dW > 0) || dW > 2) dW = 0;
     const back = (e.vx * Math.cos(e.dir) + e.vy * Math.sin(e.dir)) < -0.35 * sp ? -1 : 1;
     motion.state(c,e,dt,dW,back);
+    // 통로에서는 발걸음의 실제 이동량으로 보폭을 정한다. 매점에서의 옆걸음이 남지 않게 한다.
+    if(c.doorStep){
+      c.walkZ=c.duckForward=1;
+      c.walkX=c.duckSide=0;
+      wMove=Math.max(wMove,smooth(.06,1.32,sp));
+    }
     const wRun=(c.player||S.multiplayer)?c.sprint:smooth(2.52,3.69,c.sp);
     const span=(c.model.boneLen[BI.leftUpperLeg]+c.model.boneLen[BI.leftLowerLeg])*c.mscale;
     c.stride=clamp(span,.72,.855)*lerp(1.84,2.48,wRun);
@@ -435,7 +441,8 @@ export async function createChars(engine, sim, opts = {}) {
     else c.padTime??=t;
     const protect=stage>0&&free&&e.pose!=='cold';
     const tending=protect&&!ctx.firstAid&&e.pose!=='hold';
-    ease(c,'forearm',protect?(tending?1:.65):0,12,dt);
+    const guard=ctx.story?.scene==='door'&&c.id===13;
+    ease(c,'forearm',protect?(tending||guard?1:.65):0,12,dt);
     ease(c,'support',tending?1:0,13,dt);
     ease(c,'press',stage>=3?1:0,8,dt);
     const w=c.forearm;
@@ -495,20 +502,32 @@ export async function createChars(engine, sim, opts = {}) {
     if(c.phone)c.phone.visible=false;
     if(cart){
       // 무릎을 조금 굽혀 손잡이에 체중을 싣고 양발은 바닥에 둔다.
-      const drop=(.181+.231*c.wCrouch)*k;
-      setWorldRot(q,BI.hips,0,0,0,1);
-      P.hips[0]=0;P.hips[1]=1-drop/md.hipsHeight;P.hips[2]=-.07*k/md.hipsHeight;
+      // 마지막 답 뒤에는 카트에 실은 체중을 두 발로 옮겨 일어난다.
+      const rising=e.reply?.rise!=null,w=rising?1-e.reply.rise:1;
+      const drop=(rising ? .412*w : .181+.231*c.wCrouch)*k;
+      const stance=rising?smooth(0,.24,w):1;
+      setWorldRot(q,BI.hips,0,0,0,1,w);
+      P.hips[0]*=1-w;P.hips[1]=lerp(P.hips[1],1,w)-drop/md.hipsHeight;
+      P.hips[2]=lerp(P.hips[2],-.07*k,w);
       for(const leg of [sLegL,sLegR]){
-        const sg=leg===sLegL?1:-1,[u,l,f]=leg,dx=sg*.053*k,dz=(.07+.128*sg)*k;
-        const A=md.boneLen[u],B=md.boneLen[l],dy=md.restPos[f*3+1]-md.restPos[u*3+1]+drop;
+        const sg=leg===sLegL?1:-1,[u,l,f]=leg,dx=sg*.053*k*w,dz=(.07+.128*sg)*k*w;
+        const step=rising?Math.sin(Math.PI*clamp((e.reply.rise-(sg<0 ? .12 : .56))/.44,0,1)):0;
+        const A=md.boneLen[u],B=md.boneLen[l],dy=md.restPos[f*3+1]-md.restPos[u*3+1]+drop+.075*k*step;
         const d=Math.hypot(dy,dz),along=(A*A-dx*dx-B*B+d*d)/(2*d);
         const bend=Math.sqrt(Math.max(0,A*A-dx*dx-along*along));
         const y=(dy*along+dz*bend)/d,z=(dz*along-dy*bend)/d;
-        aimBone(q,u,md.restDir.subarray(3*u),dx,y,z);
-        aimBone(q,l,md.restDir.subarray(3*l),0,dy-y,dz-z);
-        setWorldRot(q,f,0,.048*sg,0,.99885);
+        aimBone(q,u,md.restDir.subarray(3*u),dx,y,z,stance);
+        aimBone(q,l,md.restDir.subarray(3*l),0,dy-y,dz-z,stance);
+        setWorldRot(q,f,0,.048*sg,0,.99885,stance);
       }
-      rotX(q,BI.spine,.18);rotX(q,BI.chest,.083);rotX(q,BI.head,-.107);
+      rotX(q,BI.spine,.18*w);rotX(q,BI.chest,.083*w);rotX(q,BI.head,-.107*w);
+      // 신호를 마친 손은 손잡이를 다시 잡지 않고 옆으로 내려간다.
+      if(rising){
+        jointPos(P,md,BI.leftFoot,footL);jointPos(P,md,BI.rightFoot,footR);
+        const dy=Math.max(md.restPos[BI.leftFoot*3+1]-footL[1],md.restPos[BI.rightFoot*3+1]-footR[1]);
+        P.hips[1]+=dy/md.hipsHeight;
+        return;
+      }
     }else{
       rotX(q,BI.spine,.077);rotX(q,BI.head,-.067);
     }
@@ -553,7 +572,7 @@ export async function createChars(engine, sim, opts = {}) {
     c.wAngry = Math.max(0, c.wAngry - dt * 0.7);
     const swingK = c.swingT > 0 ? 1 - c.swingT / 0.4 : -1, throwK = c.throwT > 0 ? 1 - c.throwT / 0.5 : -1;
     const bracing=e.grip==='cart'||e.grip==='frost'||e.grip==='rail';
-    if(bracing)c.wHold=0;
+    if(bracing||e.emptyHands||e.onShoulder)c.wHold=0;
     else ease(c, 'wHold', c.hasLight && c.recover<.15 && c.offer<.1 && c.wSit < .3 && c.crawl<.1 && !(e.jumpH>.02) && c.sprint<.4 && c.wCold < .3 && c.wGrip < .3 && !(c.id === 1 && e.talk > 0) ? 1 : 0, 6, dt);
     if(c.phone)c.phone.visible=c.wHold>.5&&c.crawl<.35;
 
@@ -913,10 +932,11 @@ export async function createChars(engine, sim, opts = {}) {
         (ctx.story?.talk && close<5.8 && (e.pose==='sit'||e.pose==='crouch') && dxMe*fdx+dzMe*fdz<-.35));
       c.eye=view.y-gy;
       if (e.alive) {
-        const dir=c.addressing?Math.atan2(dzMe,dxMe):e.dir;
+        c.doorStep=ctx.story?.scene==='door'&&e.counterSpeed!=null;
+        const dir=c.addressing&&!c.doorStep?Math.atan2(dzMe,dxMe):e.dir;
         let d=(Math.PI/2-dir)-c.yaw;d-=Math.round(d/TAU)*TAU;
         const rate=c.addressing?6:c.player?11:8;
-        if(bracing)c.yaw=Math.PI/2-dir;
+        if(bracing||c.doorStep)c.yaw=Math.PI/2-dir;
         else c.yaw+=clamp(d*(1-Math.exp(-dt*rate)),-8.8*dt,8.8*dt);
       }
       root.rotation.set(0, c.yaw, 0);
@@ -943,6 +963,7 @@ export async function createChars(engine, sim, opts = {}) {
       if (dist < 26) setFace(c, e, adt, time,ctx);
       if (!c.player&&c.phone?.visible&&front > -1 && dist < 30) spotUsers.push(c);
     }
+    if(S.stepLine)S.stepLine(chars[0].inst.bonePos(BI.leftMiddleProximal,hand));
     // ── 학생 손전등: 가까운 몇 명에게만 진짜 SpotLight 를 준다 ──
     const L = engine.lights, n = L && L.spot ? (L.spotCount || 0) : 0;
     if (n > 0) {

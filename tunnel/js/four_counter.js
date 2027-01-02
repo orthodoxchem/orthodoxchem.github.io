@@ -291,6 +291,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
   }
   stop();S.safePoint=null;delete F.counterResume;F.counterRoute=q.route;
   min.bagHand=null;min.counterSpeed=0;q.hand=false;min.mood='sorrow';
+  F.rejoined=lost;
   snd('cloth');ev('crossed',{route:q.route,lost});
   if(through){
     const from=q.shelf;

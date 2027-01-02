@@ -59,6 +59,10 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
  }
  function ridgeView(called=false){
    day=1;const c=cases[0];
+   const trail=store.get('escapeTrail',null);
+   const start=trail?.version===1?(trail.strap?
+     '도윤이 손바닥을 폈다. 가방끈에 눌린 자국이 아직 선명하다.':
+     '도윤이 빈손을 내려다봤다. “민서야, 네 가방… 카트 밑에 두고 왔어.”'):'터널에서 빠져나온 건 우리 넷이다.';
    if(!ridge&&ending){
      ending.show({four:true});
      ending.drone('ridge');ridge=true;
@@ -72,7 +76,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
        <p>민서가 손을 흔들었다. 드론이 멎었다가 다시 멀어진다. 리안이 길가를 가리켰다. “방금 저 거울이 번쩍였어. 따라가 보자!”</p>
        <p class="supply">물이 바위 위로 올라온다. 하나만 챙겨서 비탈 거울로 가자.</p>
        <div class="grab">${c.options.map((o,i)=>btn('pick-'+i,'<b>'+(i+1)+'</b> '+txt(o.label)+'<small>'+txt(effects[o.effect])+'</small>','option')).join('')}</div>`:
-       `<p>열차에서 나온 건 우리 넷뿐이다. 민서가 드론을 올려다본다. “겨울아, 우리 여기 있다고 해 봐!”</p>
+       `<p>${txt(start)} 민서가 무전기를 가리켰다. “겨울아, 우리 여기 있다고 해 봐!”</p>
          ${btn('radio','송신 버튼 누르기　E','primary')}`}
      </section></div>`;
    $('.summit section').focus({preventScroll:true});
@@ -223,7 +227,14 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      hold=null;
      const k=s.focus,out=game.operate();
      if(!out)return note(s.floor.hint);
-     if(day===14&&map.site===4&&s.floor?.q.step===1)sound('knock');
+     if(day===1&&map.site===4){
+       sound('clunk');
+       if(out.done){
+         const stage=s.solvedFloor;
+         for(const delay of [290,545])setTimeout(()=>{if(live&&game.s?.solvedFloor===stage)sound('knock');},delay);
+       }
+     }
+     else if(day===14&&map.site===4&&s.floor?.q.step===1)sound('knock');
      else if(k==='>'&&s.floor?.q.stage===2)sound('clunk');
      else if(k==='>'&&s.floor?.q.stage===3)sound('pick');
      else sound(out.done?'pick':s.floor?.beat?'mtick':'whoosh');

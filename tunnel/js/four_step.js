@@ -1,0 +1,174 @@
+// 3호차 옆문과 매점 사이. 화면에 보이는 물병, 물살, 밟는 발판과 두 학생이 한 상태를 쓴다.
+import { clamp, smooth, m } from './const.js';
+import { waterDepth } from './flood.js';
+import { pivot, pin, hold, span, localStep, stepHeight, stepTip, createStepArt } from './stepArt.js';
+
+const near=[44.48,13.23,.54],brace=[45.47,13.39],far=[...pin,.63];
+const warning='카페칸 통로가 잠기기 전에';
+const gap=(p,x,z)=>Math.hypot(p.x-x,p.y-z);
+
+function mount(t,q){
+  const {engine,sim,S,pal}=t;
+  let props;
+  S.stepBridge=q;
+  sim.stepHeight=(x,z)=>stepHeight(q,x,z);
+  S.stepScene={
+    update(dt){
+      q.time+=dt;
+      if(q.crossing&&pal.ai.s?.arrived){q.crossing=false;t.follow();}
+      if(q.closed&&(S.ending||t.me.x>62.5)){
+        props?.dispose();props=null;return;
+      }
+      if(!props&&(!q.closed||t.me.x<61))props=createStepArt(engine);
+      if(!props)return;
+      const w=S.flood;
+      // 이 구간은 수위가 프레임마다 연속 상승한다. 수면 렌더 직전이라 같은 프레임의 목표 수위를 쓴다.
+      q.water=m(.35+waterDepth(w?.level??.015));
+      if(q.bracing){
+        if(q.phase==='loose'&&q.bracing===1){
+          // 몸이 부딪혀도 한 손이 고정된 바깥 손잡이에서 떨어지지 않는다.
+          const [x,z]=brace,dx=t.me.x-x,dz=t.me.y-z,d=Math.hypot(dx,dz);
+          if(d<.60&&d>.001)sim.shift(t.me,dx*(.60/d-1),dz*(.60/d-1));
+          t.shift(pal,x,z,-.84);
+        }
+        const dy=engine.heightAt(pal.x,pal.y);
+        pal.counterHand={x:hold[0],y:hold[1]-dy-.018,z:hold[2],weight:q.bracing};
+      }
+      props.update(q);
+      if(q.pull)sim.stepLine=props.tether;else if(sim.stepLine)delete sim.stepLine;
+    },
+    dispose(){
+      props?.dispose();
+      if(q.bracing)pal.counterHand=null;
+      delete sim.stepLine;
+      delete sim.stepHeight;S.stepBridge=null;
+    }
+  };
+  S.stepScene.update(0);
+}
+
+// 발판을 걸고 매점에 들어온 뒤에는 되돌아가도 그 자리에 놓여 있다.
+export function keepStep(t){
+  if(!t.S.stepScene&&t.F.stepCrossed)
+    mount(t,{phase:'crossed',time:0,angle:0,drop:0,wash:1,closed:true,bracing:0,pull:false});
+}
+
+export function* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm}){
+  const {sim,me,pal,S,F,view,snd,api,shift,npc,put,follow,animate,record,U}=t;
+  const saved=S.safePoint?.kind==='step'?S.safePoint:F.stepResume;
+  const q={phase:'approach',time:0,angle:0,drop:0,wash:0,closed:false,bracing:0,pull:false};
+  mount(t,q);
+  const save=phase=>{
+    q.phase=phase;markSafe('step');
+    Object.assign(S.safePoint,{phase,place:phase==='crossed'?'매점 문 아래':'3호차 옆문'});
+    F.stepResume={...S.safePoint};
+    record('signal',true);
+  };
+  // 복귀점에는 시간과 진행만 보존한다. NPC나 메시의 참조를 저장하지 않는다.
+  if(saved){
+    S.safePoint={...saved};resumeAt('step',.28,warning);
+    q.phase=saved.phase;q.wash=1;
+    if(q.phase==='crossed'){
+      q.closed=true;F.stepCrossed=true;
+      shift(me,51.8,12.38,0);put(1,50.56,12.50,null,0);follow();
+      view.yaw=0;view.pitch=-.09;return;
+    }
+    shift(me,near[0],near[1],-.27);put(1,...brace,null,-.84);
+    view.yaw=-.27;view.pitch=-.4;q.angle=.352;q.drop=.135;
+  }else{
+    flood(.015,.28,53,warning);follow();
+    let section='';
+    yield* reach(near,'3호차 왼쪽 옆문으로 나가기',
+      ['통로를 따라 마지막 좌석을 지나 왼쪽으로 돌아.','바닥에 이어지는 물빛 고리가 옆문까지 가.'],
+      {r:.64,pass:true,place:'3호차 옆문',reason:'옆 칸에서 누가 두 번 두드렸다',
+        tick(g){
+          const zone=me.x<43.28?'aisle':me.y>15.75?'turn':Math.abs(me.x-44.5)>.62?'edge':'exit';
+          if(zone!==section){
+            section=zone;
+            if(zone==='aisle')t.hints('통로를 따라 마지막 좌석까지 가. 좌석 사이로는 못 나가.','의자에 걸렸으면 가운데 통로로 한 발 물러서 봐.');
+            if(zone==='turn')t.hints('좌석이 끝나는 곳에서 왼쪽 벽을 봐. 문이 열려 있어.','옆문 바닥에 있는 물빛 고리까지 가.');
+            if(zone==='edge')t.hints('문 가장자리야. 걸리면 바닥 고리 쪽으로 한 발 옮겨.','문 한가운데로 들어가면 돼.');
+            if(zone==='exit')t.hints('열린 문으로 한 걸음 더 나가. 바깥에 발판이 있어.');
+          }
+          if(me.y<13.65&&me.x>=43.22&&me.x<43.92){g.x=me.x;g.y=me.y;}
+        }});
+    // 물병이 흐르는 방향을 먼저 본다. 잠시 뒤 같은 물살이 발판의 먼 쪽을 꺾는다.
+    npc(1,{mode:'goto',x:brace[0],y:brace[1],moving:true,keep:.25});
+    yield* focus(47.9,12.72,-.42,.41);
+    snd('hiss');
+    yield* animate(1.35,v=>{
+      q.wash=smooth(0,.94,v);
+      if(v>.43&&!q.slip){q.slip=true;snd('creak');api.shake?.(.12);}
+      const k=smooth(.43,1,v);
+      q.angle=.352*k+.054*Math.sin(Math.PI*k);q.drop=.135*k;
+    });
+    // AI가 마지막 칸의 중심에 닿으면 한 발 뻗어 손잡이를 잡는다.
+    const ax=pal.x,az=pal.y;
+    npc(1,{aim:{x:hold[0],y:hold[2]}});pal.lookId=-1;
+    yield* animate(Math.max(.29,gap(pal,...brace)/2.6),v=>{
+      const k=smooth(0,1,v);
+      shift(pal,ax+(brace[0]-ax)*k,az+(brace[1]-az)*k,-.84);
+      q.bracing=k;
+    });
+    U('toast','홍리안','이쪽은 내가 잡을게! 끝에 주황 고리 보여?',2.6);
+    save('loose');
+  }
+  pal.mood='fear';pal.lookId=-1;npc(1,{aim:{x:hold[0],y:hold[2]}});
+  q.bracing=1;
+  const move=(angle,drop,dt)=>{
+    const [u,v]=localStep(q,me.x,me.y);
+    const riding=u>.06&&u<span-.03&&Math.abs(v)<.45&&!me.jumpH;
+    q.riding=riding;
+    q.angle=angle;q.drop=drop;
+    if(riding){
+      // 발이 닿은 지점은 회전판에 붙어 움직인다. 벽으로 밀리지 않도록 원래 충돌을 쓴다.
+      const c=Math.cos(angle),s=Math.sin(angle);
+      sim.shift(me,pivot[0]+c*u+s*v-me.x,pivot[1]-s*u+c*v-me.y);
+    }else if(me.x>47.05&&me.x<48.96&&me.y>10.34&&me.y<14.2&&!me.jumpH){
+      const speed=(1.22+q.water*.8)*smooth(10.34,11.2,me.y);
+      sim.shift(me,0,-speed*dt);
+      if(!q.swept){snd('hiss');q.swept=true;U('toast','홍리안','물병 쓸려간 쪽으로 돌아가도 고리에 닿아!',2.4);}
+    }
+  };
+  for(;;){
+    const [x,z]=stepTip(q);
+    yield* reach([x,z,.54],'발판 끝의 주황 고리 잡기',
+      ['물살에 발판 끝이 바깥으로 밀렸어.','발판을 밟거나 물병이 떠내려간 쪽으로 돌아가.'],
+      {r:.89,place:'두 객차 사이',reason:'리안이 붙잡은 발판 한쪽이 빠졌다',atHint:'끝에 달린 주황 고리를 잡아.',
+        tick(g,dt){
+          if(dt>0){
+            const weight=q.riding ? .064 : 0;
+            const target=.35+.038*Math.sin(q.time*2.5);
+            move(q.angle+(target-q.angle)*(1-Math.exp(-dt*6)),
+              q.drop+(.135+weight-q.drop)*(1-Math.exp(-dt*7)),dt);
+          }
+          [g.x,g.y]=stepTip(q);
+        }});
+    q.pull=true;snd('mtick');
+    const start=Math.max(.001,q.angle),from=me.y;
+    const target=pin[1]-.24;
+    const ok=yield* reach(far,'고리를 매점 문 아래 노란 턱에 걸기',
+      ['손을 뻗은 채로 매점 쪽을 향해 걸어.','닫힌 문 바로 아래 노란 받침에 발판을 걸자.'],
+      {r:.37,pass:true,place:'매점 문 아래',reason:'발판을 걸어야 리안이 건널 수 있다',
+        away(){U('toast','홍리안','주황 고리를 든 채로 노란 턱까지 걸어와! 내가 이쪽을 잡고 있을게.',2.1);return true;},
+        tick(g,dt){
+          const k=clamp((me.y-from)/Math.max(.32,target-from),0,1);
+          // 문 쪽으로 걸으면 즉시 돌아오고 뒤로 물러나면 물살을 따라 다시 흘러간다.
+          // 가장자리에서 뛰어내릴 때는 고리를 놓는다. 벌점 없이 같은 자리에서 다시 잡는다.
+          const a=start*(1-k);
+          q.angle=a;q.drop=.135*(a/start);
+          palm(.39);
+          return gap(me,...stepTip(q))<1.55;
+        }});
+    q.pull=false;me.gesture='';me.gestureT=0;
+    if(ok)break;
+    snd('creak');U('toast','고리를 놓쳤다','흘러가는 발판 끝을 다시 잡아.',2);
+  }
+  q.angle=q.drop=0;q.closed=true;q.crossing=true;q.riding=false;F.stepCrossed=true;
+  snd('clunk');api.shake?.(.08);
+  // 발판이 걸리면 반대쪽에서 바로 손을 놓고 건너온다. 다음 목표로 가는 동안에도 따라온다.
+  q.bracing=0;pal.counterHand=null;
+  npc(1,{mode:'goto',x:50.56,y:12.5,moving:true,keep:.24});
+  U('toast','홍리안','걸렸다! 이 문은 막혔어. 벽 따라 끝까지 가!',2.6);
+  save('crossed');
+}

@@ -481,6 +481,8 @@ export async function buildTrain(engine, sim, env) {
   }
 
   function heightAt(x, z) {
+    const step=sim.stepHeight?.(x,z);
+    if(step!=null)return step;
     for (let k = 0; k < sim.cars.length; k++) {
       const c = sim.cars[k]; if (x < c.x0 - .6 || x > c.x1 + 1.6 || z < c.y0 - .6 || z > c.y1 + 1.6) continue;
       if (x >= c.x0 + .5 && x <= c.x1 + .5 && z >= c.y0 + .5 && z <= c.y1 + .5) return FH;

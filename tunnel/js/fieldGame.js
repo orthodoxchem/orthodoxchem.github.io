@@ -93,6 +93,11 @@ export function expedition(store){
   function begin(day,pick){
     if(a||day<1||day>Math.min(14,record.days.length+1)||!cases[day-1]?.options[pick])return false;
     a={day,pick,site:0,carry:0,pack:0,spent:0,fails:0,work:{},field:null,log:[],seconds:0};
+    // 첫날을 걷는 중에 터널을 다시 플레이해도 도윤이 기억하는 선택은 바뀌지 않는다.
+    if(day===1){
+      const memory=store.get('escapeTrail',null);
+      if(memory?.version===1&&typeof memory.strap==='boolean')a.escape={...memory};
+    }
     load();return true;
   }
   function retry(){

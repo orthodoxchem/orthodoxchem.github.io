@@ -325,7 +325,7 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
   yield* focus(dy.x,dy.y,-.15,.31);
   yield* say(0,'도윤아, 이번엔 같이 가자.');
   sim.gesture(dy,'reach');
-  yield* say(22,'응. …이번엔 바로 뒤에 있을게.');
+  yield* say(22,'응. …나 바로 뒤에 있어.');
   npc(22,{mode:'follow',who:0,keep:1.15});S.framed=false;
   yield* focus(75.48,22.68,-.06,.42);
   yield* reach([75.43,22.47,1.15],'사다리 앞에서 넷이 모이기',

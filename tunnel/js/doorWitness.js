@@ -136,8 +136,12 @@ export function* doorWitness(t){
   yield* animate(2.18,v=>{
     const k=ease(v),w=1-ease(clamp((v-.29)/.23));
     const exit=ease(clamp((v-.74)/.26));
-    const x=sx+(65.64-sx)*k,z=sz+(15.40-sz)*ease(clamp(k*1.6));
-    shift(min,x,z,.54*(1-k));
+    // 문틀 끝 x=63.71에 닿기 전에 열린 한 칸(z=15.29~15.71) 안에 먼저 발을 놓는다.
+    const x=sx+(65.64-sx)*k,z=sz+(15.30-sz)*ease(clamp(v/.216))+.10*ease(clamp((k-.26)/.38));
+    const travel=Math.hypot(x-min.x,z-min.y);
+    shift(min,x,z,1.18*(1-ease(clamp(v/.27))));
+    min.walk+=travel;
+    min.counterSpeed=travel/Math.max(.001,S.dt);
     const look=clamp((x-origin[0]+.26)/.81);
     if(w>0){
       min.bagHand={x:x+.18-.43*look,y:1.22+.14*k,z:z+.58-.39*look,weight:w};
@@ -150,6 +154,7 @@ export function* doorWitness(t){
     me.doorGrip.w=1-exit;
     gate(.9+.1*exit);
   });
+  delete min.counterSpeed;
   me.doorGrip=null;boy.doorGaze=null;
   min.lookId=22;boy.lookId=13;F.sawMin=true;
   yield* say(13,'나 건넜어. 도윤아, 너도 와.');

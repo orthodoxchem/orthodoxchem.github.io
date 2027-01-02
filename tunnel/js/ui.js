@@ -541,6 +541,7 @@ export async function createUI(root, api) {
     home.className=d.four&&!continueField?'btn-main':'btn-sub';
     home.textContent=d.four?'처음 화면으로':'처음으로';
     if(d.four){
+      if(d.escape?.version===1)api.store.set('escapeTrail',d.escape);
       api.store.set('four',null);
       $('.res-kick').textContent='1부 끝 · 터널 탈출';
       show($('.res-next'),false);

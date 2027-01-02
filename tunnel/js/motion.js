@@ -62,6 +62,7 @@ export function createMotion(P,jointPos,ikArm,handQuat,curl) {
   // 진행 방향을 몸 기준으로 바꿔 뒷걸음과 옆걸음을 구분한다. 발마다 별도의 보행선을 유지한다.
   function gait(c,dt){
     const w=c.wMove*(1-c.wSit)*(1-c.crawl);
+    if(!c.doorStep||w<.8)c.doorFeet=null;
     if(!(w>.001)){
       if(c.wSit>.01||c.crawl>.01||c.wHover>.01)return;
       const md=c.model;
@@ -92,8 +93,27 @@ export function createMotion(P,jointPos,ikArm,handQuat,curl) {
       const travel=c.stride*(phase<contact?contact/2-phase:contact*(smooth(0,1,swing)-.5));
       const u=BI[side+'UpperLeg'],l=BI[side+'LowerLeg'],f=BI[side+'Foot'];
       jointPos(P,md,u,joint);
-      const dx=(sign*(.083+.084*lateral)+sideway*travel*.246)*k-joint[0];
-      const dy=md.restPos[f*3+1]+lift*k-joint[1],dz=fw*travel*k-joint[2];
+      let dx=(sign*(.083+.084*lateral)+sideway*travel*.246)*k-joint[0],dz=fw*travel*k-joint[2];
+      const dy=md.restPos[f*3+1]+lift*k-joint[1];
+      // 좁은 유리문 앞에서 방향을 바꿀 때, 디딘 발은 발을 들 때까지 그 바닥에 남긴다.
+      if(c.doorStep&&w>=.8){
+        const feet=c.doorFeet??={},anchor=feet[side],p=c.inst.root.position;
+        const a=Math.cos(c.yaw),b=Math.sin(c.yaw),s=c.scale;
+        if(phase>=contact){
+          if(anchor&&swing<.3){
+            const ease=1-smooth(0,.3,swing);
+            dx+=(anchor.dx||0)*ease;dz+=(anchor.dz||0)*ease;
+          }else feet[side]=null;
+        }else if(!anchor){
+          const x=dx+joint[0],z=dz+joint[2];
+          feet[side]={x:p.x+s*(a*x+b*z),z:p.z+s*(a*z-b*x)};
+        }else{
+          const x=(anchor.x-p.x)/s,z=(anchor.z-p.z)/s;
+          anchor.dx=clamp(a*x-b*z-joint[0]-dx,-.18*k,.18*k);
+          anchor.dz=clamp(b*x+a*z-joint[2]-dz,-.18*k,.18*k);
+          dx+=anchor.dx;dz+=anchor.dz;
+        }
+      }
       placeAnkle(q,md,u,l,dx,dy,dz,sign*.055,w);
       const pitch=.5*(.23+.34*run)*arc*(1-swing);
       setWorldRot(q,f,Math.sin(pitch),0,0,Math.cos(pitch),w);

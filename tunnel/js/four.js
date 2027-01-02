@@ -1,4 +1,5 @@
 // 기본 본편. 저장점은 낙오자를 발견한 자리와 실제로 도착한 자리 사이에만 둔다.
+import { crossStep, keepStep } from './four_step.js';
 import { crash } from './story_book.js';
 import { createFrost, createCollapse } from './frost.js';
 import { cartTilt,cartStop,cartBagX } from './story_art.js';
@@ -7,6 +8,7 @@ import { oppositeDoor } from './oppositeDoor.js';
 import { holdExit,takeShoulder } from './evacPair.js';
 import { G } from './const.js';
 import { doorWitness } from './doorWitness.js';
+import { doorApproach } from './doorApproach.js';
 import { crossCafe,keepCafe,prepareCafe } from './four_counter.js';
 
 export const fourChapters={
@@ -28,6 +30,7 @@ function setGate(sim,S,closed){
 }
 export function fourStage({S,F,sim,put,follow},id){
   sim.ents[13].leading=sim.ents[22].onShoulder=0;
+  sim.ents[22].emptyHands=false;
   sim.me.doorGrip=sim.me.doorHelp=sim.ents[22].doorGaze=sim.ents[22].reply=null;
   sim.ents[13].bagHand=null;
   S.four=true;S.power=id==='intro'?1:.49;
@@ -201,23 +204,29 @@ export function fourScript(t){
     yield* crash(t);
     yield* say(1,'겨울아. 야, 눈 좀 떠 봐. …나 보여? 여기, 네 안경.','sorrow');
     yield* reach(1,'리안에게 안경 받기',['눈앞에 리안이 있어.','E를 누르거나 안경 받기를 눌러.'],{r:2.4,reason:'앞이 흐려서 보이지 않는다'});
+    // 쓰러진 채 고개를 돌렸더라도 손이 안경을 받기 전에는 리안을 다시 본다.
+    const off=Math.atan2(pal.y-me.y,pal.x-me.x)-view.yaw;
+    if(Math.abs(Math.atan2(Math.sin(off),Math.cos(off)))>.25||Math.abs(view.pitch)>.55)
+      yield* focus(pal.x,pal.y,-.12,.48);
     S.blur=false;pal.pose=null;
     yield* animate(.86,v=>{S.eye=-.79*(1-v);S.power=.152+.33*v;});
     flood(.015,.015,0,'');snd('drip');
     yield* say(1,'선생님이 애들 내보내고 우리 데리러 오셨어. 근데 바로 눈앞에서 통로가… 무너졌어.','fear');
     yield* knock('옆 칸 너머',null,true);
-    yield* say(0,'잠깐, 방금 두 번… 민서야? 아까 내가 매점에 혼자 가랬는데. 리안아, 저 옆문으로 가 보자!');
+    yield* say(0,'잠깐. 두 번… 민서야? 매점에 혼자 보냈는데. 리안아, 옆문 열려 있어!');
   }
 
   function* findMin(){
-    flood(.015,.28,39,'카페칸 통로가 잠기기 전에');follow();S.power=.49;
+    S.power=.49;
     art.set('glass',49.98,16.4);
     snd('rumble');api.shake?.(.18);
+    yield* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm});
     yield* cross([51.76,16.33,.43],'카페칸에서 민서 찾기',{
       '3호차':['앞쪽 좌석 끝에서 왼쪽 옆문으로 나가.','바닥에 보이는 물빛 고리가 옆문까지 이어져.'],
-      outside:['옆 칸이 매점이야. 물빛 고리를 따라 카페칸으로 들어가.','막힌 문을 지나서 고리가 꺾이는 쪽에 열린 문이 있어.'],
+      outside:['닫힌 문을 지나 매점 벽 끝까지 가. 거기 열린 문이 있어.','바닥의 물빛 고리가 꺾이는 곳에서 안으로 들어가.'],
       '카페칸':['안쪽에 주황색 가방이 쌓여 있어. 그쪽으로 가 봐.','주황색 가방 뒤, 노란 난간을 잡은 손이 보여.']
     },{r:.78,pass:true,face:[50.7,16.31],reason:'매점 쪽에서 두 번 두드리는 소리가 났다'});
+    delete F.stepResume;
     S.framed=true;
     const ox=me.x,oy=me.y;
     yield* animate(.32,v=>shift(me,ox+(51.86-ox)*v,oy+(16.35-oy)*v,view.yaw));
@@ -274,6 +283,7 @@ export function fourScript(t){
   function* signal(){
     prepareCafe(t);
     if(resumeAt('lift',.28,'짐 밑까지 물이 차기 전에')){
+      delete F.stepResume;keepStep(t);
       S.framed=true;S.power=.49;
       shift(me,51.86,16.35,Math.PI);view.yaw=Math.PI;view.pitch=-.46;
       put(1,52.52,17.22,null,Math.PI);pal.mood='fear';
@@ -323,6 +333,7 @@ export function fourScript(t){
     art.satchel?.({x,y,z,turn,detached});
   }
   function* care(){
+    keepStep(t);
     prepareCafe(t);
     flood(Math.max(.14,F.level||0),.28,0,'');F.aidStage=1;
     S.framed=true;S.power=.55;
@@ -372,9 +383,11 @@ export function fourScript(t){
   }
 
   function* counter(){
+    keepStep(t);
     yield* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm});
   }
   function* door(){
+    keepStep(t);
     if(F.counterRoute&&!S.resumeCart){
       // 새 저장에서만 세 사람 모두 카운터 건너편에서 이어 간다.
       const end=F.counterRoute==='front'?17.22:15.86;
@@ -387,7 +400,9 @@ export function fourScript(t){
     if(!F.counterRoute&&!S.resumeCart&&me.x<53){
       view.yaw=me.dir=Math.atan2(16.38-me.y,61-me.x);
     }
-    keepCafe(t);pair();S.power=.58;S.collapse?.reveal();pipe(0);
+    keepCafe(t);S.power=.58;S.collapse?.reveal();pipe(0);
+    const approachLine=F.counterRoute&&!S.resumeCart?doorApproach(t):null;
+    if(!approachLine)pair();
     put(22,67.38,15.5,null,Math.PI);doyun.mood='fear';doyun.grip='cart';
     function moveCart(roll,open=0,aside=0){
       shift(doyun,67.38-1.13*roll*(1-open),15.5-.82*aside,Math.PI);
@@ -413,7 +428,8 @@ export function fourScript(t){
       yield* reach([62.55,15.53,1.1],'5호차 문으로 가기',
         route,{...close,face:[64.52,15.51],reason:'사다리로 가는 유일한 길이다',
           arrival:'유리문 오른쪽 살피기',atHint:'문 오른쪽에 물이 튀어. 어디서 새는지 살펴봐.',
-          tick(g){
+          tick(g,dt){
+            approachLine?.tick(dt);
             const nearby=Math.hypot(g.x-me.x,g.y-me.y)<3;
             if(nearby!==byDoor){byDoor=nearby;hints(...(nearby?[approach]:route));}
           },
@@ -422,8 +438,11 @@ export function fourScript(t){
             U('toast','5호차 유리문','문 앞 물빛 고리까지 와!',1.3);return true;
           }});
       S.framed=true;
-      put(1,63.41,17.01,null,-.67);pal.mood='fear';pal.grip='frost';
-      put(13,63.54,14.63,null,.74);min.mood='sorrow';
+      if(approachLine)yield* approachLine.enter();
+      else{
+        put(1,63.41,17.01,null,-.67);pal.mood='fear';pal.grip='frost';
+        put(13,63.54,14.63,null,.74);min.mood='sorrow';
+      }
       yield* frameGate(.48,-.29);snd('hiss');api.shake?.(.15);
       yield* lines([1,'아, 차가워! 이거 왜 이래?','fear'],'리안이 손을 뗀 자리에 하얗게 성에가 앉았다.');
       S.freeze=.33;snd('ice');yield* wait(.37);S.freeze=0;
@@ -600,6 +619,7 @@ export function fourScript(t){
     doyun.gripLift=cartTilt(cartStop).dy/.15;
   }
   function* run(){
+    keepStep(t);
     keepCafe(t);
     openDoor();pipe(1);
     pair();S.power=.52;
@@ -612,8 +632,10 @@ export function fourScript(t){
     S.allowWalkAhead=true;
     yield* focus(74.4,15.5,-.06);
     snd('rumble');api.shake?.(.41);S.freeze=0;snd('hiss');
+    const runTips=()=>me.x<73.24?'좌석 사이를 따라 맨 끝까지 달려. 끝에서 오른쪽으로 꺾어.':me.x>74.98?'문을 지났어. 한 걸음 돌아와서 옆문으로 나가.':me.y<15?'통로로 나와서 반대편 옆문으로 뛰어.':'여기야! 창문 사이로 열린 옆문을 통과해.';
+    let runTip=runTips();
     yield* reach([74.37,17.36,1],'5호차 끝 · 옆문으로 뛰기',
-      ['좌석 사이를 똑바로 달려.','끝에서 오른쪽 문으로 가.'],{r:1.17,pass:true,face:[74.34,19.36],reason:'얼음이 깨졌다. 물이 밀려온다'});
+      [runTip],{tick(){const next=runTips();if(next!==runTip)hints(runTip=next);},r:1.17,pass:true,face:[74.34,19.36],reason:'얼음이 깨졌다. 물이 밀려온다'});
     F.exitLeft=S.flood.remaining;
     stop();snd('dark');S.power=.12;
     yield* say(13,'겨울아! 잠깐, 도윤이 안 왔어!');
@@ -775,9 +797,12 @@ export function fourScript(t){
         hand.pressure=k;
       });
     }
-    hand.beat=0;doyun.grip=null;
+    // 신호를 놓으며 무릎을 편다. 일반 쪼그림 자세로 되돌아가지 않는다.
+    hand.beat=0;doyun.pose=null;
     yield* animate(.58,v=>{
       const k=ease(v),release=ease((v-.15)/.85);
+      hand.rise=k;
+      shift(doyun,doyun.x,doyun.y,at(Math.PI,.76,ease((v-.22)/.86)));
       hand.y=1.29+.053*ease(v*4);palm.y=1.188-.09*ease(v*4);
       hand.w=hand.release.w=1-release;palm.w=1-ease(v/.7);
       S.eye=lean*(1-k);view.pitch=at(pitch,-.31,k);
@@ -837,11 +862,14 @@ export function fourScript(t){
       put(13,66.32,16.75,null,-1.21);min.mood='sorrow';
     }else yield* fetchDoyun();
     doyun.grip=null;doyun.pose=null;doyun.lookId=0;doyun.mood='sorrow';
+    // 손을 놓은 순간부터 민서의 어깨를 잡을 때까지 휴대폰을 꺼내지 않는다.
+    doyun.emptyHands=true;
     npc(22);npc(13);
     S.power=.49;snd('rumble');api.shake?.(.36);
     if(!resumed)yield* lines('도윤이 내 손을 두 번, 한 박자 쉬고 한 번 더 눌렀다.',
       [13,'도윤아, 이쪽 어깨 잡아. 같이 가.'],[1,'옆문 내가 잡고 있어! 빨리!']);
     const partners=yield* takeShoulder(t,resumed);
+    doyun.emptyHands=false;
     S.allowWalkAhead=true;
     yield* focus(74.4,15.44,-.05);
     yield* finishRail(partners,false);
@@ -864,6 +892,7 @@ export function fourScript(t){
     flood(S.flood.level,1,Math.max(11,S.flood.remaining),'비상 사다리가 잠기기까지',failuresHere());
   }
   function* last(){
+    keepStep(t);
     keepCafe(t);
     if(S.resumeHatch){
       const {x,z}=S.A.ladder;
@@ -889,6 +918,7 @@ export function fourScript(t){
     safe(mods().ending,'drone','radio');
     yield* wait(.78);
     yield* say(0,'무전기야. …안테나가 부러졌어.');
+    result.escape={version:1,strap:!!F.strap,cafe:F.counterRoute||'',rejoined:!!F.rejoined};
     S.lock=true;api.result(result);
   }
   return {intro,signal,care,counter,door,run,last};

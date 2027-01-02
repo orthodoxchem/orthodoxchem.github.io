@@ -1,4 +1,5 @@
 // 걸어 다니며 진행하는 현장. 원래 칸과 충돌 정보는 그대로 두고 현재 조작 위치만 이동한다.
+import {floorYoke} from './floorYoke.js';
 import {floorCart} from './floorCart.js';
 import {floorPier} from './floorPier.js';
 import {floorPulse} from './floorPulse.js';
@@ -11,7 +12,7 @@ import {floorCrossing} from './floorCrossing.js';
 import {floorBeacon} from './floorBeacon.js';
 import {floorPond} from './floorPond.js';
 
-const actions=[floorBeacon,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorTeam,floorCrossing];
+const actions=[floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorTeam,floorCrossing];
 export const floorFor=map=>actions.find(a=>a.key===map.day+'-'+(map.site+1));
 
 export function refreshFloor(map,s,active,prior){
@@ -29,7 +30,7 @@ export function refreshFloor(map,s,active,prior){
   if(!q){
     const history=prior?.()||active.facts||{};
     if(cfg.enabled&&!cfg.enabled(s,history))return;
-    q=cfg.start(map,s,history);
+    q=cfg.start(map,s,history,active.escape);
   }
   s.floor={focus:cfg.focus,q,...cfg.view(q,map,s)};
   const names={
