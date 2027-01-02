@@ -186,7 +186,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      <section tabindex="-1" aria-live="polite">
        <h2>${called?'대답이 없다':'드론이 내려 준 무전기'}</h2>
        ${called?`<p>치지직. 화면에 한 줄만 떠 있다. <strong>산장 무전함은 해가 지면 꺼집니다.</strong></p>
-       <p>리안 “신고가 됐을까? 비탈 거울에 햇빛이 튀니까 드론이 멈췄어. 다시 비춰 보자!”</p>
+       <p>${trail?.ridge==='wave'?'민서 “내가 소리칠 땐 가 버리더니… 저기 거울 봐. 빛이 닿을 때만 멈추잖아!”':trail?.ridge==='light'?'도윤 “아까 네가 불빛 보내니까 멈췄잖아. 저 비탈 거울로 한 번 더 해 보자!”':'리안 “신고가 됐을까? 비탈 거울에 햇빛이 튀니까 드론이 멈췄어. 다시 비춰 보자!”'}</p>
        <p class="supply">바위까지 물이 찼다. 출구가 잠기기 전에 하나만 챙겨 비탈 거울로 가자.</p>
        <div class="grab">${c.options.map((o,i)=>btn('pick-'+i,'<b>'+(i+1)+'</b> '+txt(o.label)+'<small>'+txt(effects[o.effect])+'</small>','option')).join('')}</div>`:
        `<p>${txt(start)}</p><p>민서 “안테나가 부러졌어도 들릴지 몰라. 겨울아, 우리 넷 여기 있다고 해 봐!”</p>
@@ -993,7 +993,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
    }
-   if(page==='lab'&&['두 줄의 안내','식당의 손 그림자','빗물통 아래 시간표','내일의 두 문'].includes(game.lab?.title)){
+   if(page==='lab'&&['두 줄의 안내','식당의 손 그림자','빗물통 아래 시간표','내일의 두 문','송신실 미닫이문'].includes(game.lab?.title)){
      const i=({KeyA:2,ArrowLeft:2,KeyD:0,ArrowRight:0,KeyW:3,ArrowUp:3,KeyS:1,ArrowDown:1,Backspace:4,KeyE:5,Enter:5})[e.code];
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}

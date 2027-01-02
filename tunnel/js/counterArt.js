@@ -111,6 +111,10 @@ export function createCounterArt(engine,sim){
     box(o,-.12,.078,.305,.049,.072,.012,color).rotation.z=.13;
     rows.push(o);
   }
+  // 수하물 왼쪽에 달린 고리도 같은 가방과 함께 들어 올린다.
+  rod(rows[0],steel,-.32,.15,0,-.415,.497,0,.024);
+  const nearRing=loop(rows[0],-.419,.549,0,amber);
+  nearRing.name='민서 쪽 창가 고리';
   const weight=group(root,'여행용 배낭');
   mesh(weight,shell(.69,.45,.485),0x285572,0,0,0);
   box(weight,0,.096,.24,.47,.047,.042,ivory);
@@ -122,7 +126,7 @@ export function createCounterArt(engine,sim){
   // 색상과 기하가 같은 부품은 하나의 인스턴스 묶음으로 그린다.
   const batches=new Map();
   root.traverse(o=>{
-    if(!o.isMesh||o===pin||o===ring||o===hook||magnets.includes(o))return;
+    if(!o.isMesh||o===pin||o===ring||o===nearRing||o===hook||magnets.includes(o))return;
     const key=o.geometry.id+'-'+o.material.id;
     if(!batches.has(key))batches.set(key,[]);
     batches.get(key).push(o);
@@ -170,6 +174,7 @@ export function createCounterArt(engine,sim){
     weight.position.set(56.486+.135*lift,.989+1.35*lift+.59*wave+drift,16.69+lift*1.646);
     weight.rotation.z=.16*wave;
     ring.material=paint(q.route==='front'||c>.7?mint:amber,true);
+    nearRing.material=ring.material;
     hook.position.y=1.26+.24*c;
     hook.material=paint(c>.93?mint:amber,true);
     const x=weight.position.x+.31,y=weight.position.y+.04,z=weight.position.z;

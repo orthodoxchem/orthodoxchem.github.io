@@ -1,6 +1,7 @@
 // 12-1 북쪽 비상 광장. 찌그러진 표지 뒤에 가린 민서와 터널 밖에 멈춘 도윤을 잇는다.
 function start(map,s,history={}){
-  return {stage:0,answer:history['11-6']?.fact||'',done:false};
+  const ribbon=map.ribbon==='gripRibbon'?'near':map.ribbon==='doorRibbon'?'far':'';
+  return {stage:0,answer:history['11-6']?.fact||'',ribbon,done:false};
 }
 function geometry(map,s,q){
   const [x,z]=map.marks.A;
@@ -47,9 +48,14 @@ function act(q,map,s){
   if(q.done)return {done:true,msg:'도윤이 민서와 나란히 걷기 시작했다.'};
   const {reached}=geometry(map,s,q);
   if(!reached||s.focus!=='A'||s.lost)return {done:false,msg:view(q,map,s).hint};
-  if(q.stage===0){q.stage=1;return {done:false,msg:'겨울 “나도 여기선 안 보여. 내가 모퉁이로 가 볼게. 넌 그대로 있어.”'};}
+  if(q.stage===0){q.stage=1;return {done:false,msg:q.ribbon?
+    '도윤 “어제도 저렇게 사라졌는데….” 겨울 “나 돌아올 때까지 여기 있어 줘. 어젯밤처럼.”':
+    '겨울 “나도 여기선 안 보여. 내가 모퉁이로 가 볼게. 넌 그대로 있어.”'};}
   if(q.stage===1){q.stage=2;return {done:false,msg:'민서가 찌그러진 표지 뒷면에서 반사판을 떼어 줬다. 겨울이 판을 띄웠다.'};}
-  if(q.stage===2){q.stage=3;return {done:false,msg:'축이 맞물렸다. 손전등 빛이 아직 도윤 쪽까지 꺾이지 않는다.'};}
+  if(q.stage===2){q.stage=3;return {done:false,msg:q.ribbon==='near'?
+    '도윤이 건넨 민트색 끈을 당기는 쪽에 맸다. “겨울아, 끈이 여기 닿을 때까지 뒤로 와.”':q.ribbon==='far'?
+    '민서가 건넨 주황 끈을 반사판 바로 아래에 맸다. “도윤아, 여기 끈이 내려오면 나도 보여?”':
+    '축이 맞물렸다. 손전등 빛이 아직 도윤 쪽까지 꺾이지 않는다.'};}
   if(q.stage===3){q.stage=4;return {done:false,msg:'민서가 손전등을 두 번, 한 박자 쉬고 한 번 더 깜빡였다. 매점에 같이 가자는 신호다.'};}
   q.done=true;
   return {done:true,msg:'도윤이 두 번, 쉬고 한 번 손을 흔들었다. “민서야, 같이 가자.” 반사판 아래 대피로에도 빛이 닿았다.'};
@@ -94,6 +100,12 @@ function draw(b,at,map,s,q){
     // 노란 줄은 두 매듭을 지나며 팽팽해진다. 되돌아서면 판도 되감긴다.
     const end=mz+.34+pull*.93;
     rod(mx,.432,mz,mx,.418,end,.039,amber,'lit');
+    if(q.ribbon){
+      const far=q.ribbon==='far',p=far?mz+.10+pull*.35:end-.10;
+      const c=far?0xff673a:teal;
+      tube(mx,.442,p,.131,.189,.131,c,Math.PI/2,0,0,'lit');
+      for(const d of [-1,1])box(mx+d*.094,.574,p,.097,.273,.047,c,-d*.51,0,0,'lit');
+    }
     for(let i=1;i<=2;i++)tube(mx,.414,mz+.34+i*.93,.123,.102,.123,i<=pull?teal:metal);
     const dx=Math.cos(a*2),dz=Math.sin(a*2),len=aimed?1.923:1.116;
     rod(mx+.077*dx,y,mz+.077*dz,mx+len*dx,y,mz+len*dz,.035,aimed?teal:amber,'lit');

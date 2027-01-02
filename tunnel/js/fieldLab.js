@@ -1,4 +1,5 @@
 import {gateDawn} from './gateDawn.js';
+import {boothDoor} from './boothDoor.js';
 import {railSpout} from './railSpout.js';
 import {rainMic} from './stationBell.js';
 import {trackLock} from './trackLock.js';
@@ -89,6 +90,7 @@ export function labPreset(day,site,station){
   return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',boothScan:key==='8-4B',bridgeScan:key==='3-6B',pondScan:key==='5-2B',...(key==='8-6A'?{deckScan:true}:{}),...(key==='13-2A'?{foldScan:true}:{}),flowerScan:key==='4-5B',flowerCall:key==='4-5A',
     ...(key==='14-2B'?{cartScan:true}:key==='14-2A'?{trackLock:true}:{}),
     ...(key==='14-4B'?{rainMic:true}:{}),
+    ...(key==='14-5A'?{boothDoor:true}:{}),
     ...(key==='11-1B'?{shutterScan:true}:{}),
     ...(key==='9-4B'?{fountainScan:true}:key==='9-4A'?{fountain:true}:{}),
     ...(key==='10-5B'?{earLead:true}:{}),
@@ -114,6 +116,7 @@ export function createLab(kind,seed=0,day=1,options={}){
     options.port==='forms'||options.port==='intake'?intakeTask({svg,box,line,txt,dot,grid,btn},options.port):
     options.port?portTask({svg,box,line,txt,dot,grid,btn},options):
     kind==='pipe'&&options.rainMic?rainMic({svg,line,box,dot,txt,grid,btn},options.trail):
+    kind==='echo'&&options.boothDoor?boothDoor({svg,line,box,dot,txt,grid,btn},options.bell,options.role):
     kind==='balance'&&options.earLead?earLead({svg,line,box,dot,txt,grid,btn},options.north):
     kind==='tide'&&options.handScreen?diningHands({svg,line,box,dot,txt,grid,btn},options.liftShade):
     kind==='echo'&&options.northTape?relayTape({svg,line,box,txt,grid,btn}):

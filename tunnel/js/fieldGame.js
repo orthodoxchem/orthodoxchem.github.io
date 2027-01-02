@@ -68,6 +68,23 @@ export function expedition(store){
     return '운전 기록  서관 '+t(g.westAt)+' 개방 · 동관 '+t(g.eastAt)+' 개방 · '+t(g.westAt+3)+' 서관 세 줄 통과';
   }
   function supportName(){
+    if(key()==='14-5'){
+      // 옛 호출기를 연 빈 배열도 이미 시작한 장비다. 재개·초기화까지 원래 음을 쓴다.
+      map.oldDoor=!a.layout?.boothDoor&&(Array.isArray(a.work.A)||s.visited.includes('A'));
+      brief=chapter.sites[a.site];
+      map.labels.A=map.oldDoor?'호출기':'미닫이문';
+      if(!map.oldDoor){
+        const bell=a.facts['14-4']?.fact;
+        const line=bell==='bellWest'?'서쪽':bell==='bellEast'?'동쪽':'';
+        brief={...brief,job:'도윤과 송신실 문 열기',
+          why:'구조 열차에 답하려면 송신실까지 가야 한다. 두 문 앞에서 짐수레가 덜컹거린다.',
+          pre:'역무실의 두 방송선이 문 위까지 이어진다. '+(line?'민서 “아까 '+line+'에서 한 번 울렸어. 오늘은 그쪽이 2번이야.”':'한 번 울리는 종 옆에 2번 승강장과 마이크 그림이 있다.'),
+          clue:'도윤이 문을 붙들었다. “겨울아, 먼저 들어가.” 셋이 지나자 도윤도 안으로 들어와 문을 천천히 닫았다.',
+          after:'리안 “밖에서 오는 말은 들려. 근데 우리 마이크 쪽은 전원 네 칸이 다 꺼져 있어.”',
+          extra:[brief.extra[0],brief.extra[1],'수레 뒤에서 두 문이 드러났다. 안에서 철컥, 철컥. 문 아래 빗장이 떨린다.']};
+      }
+      return;
+    }
     if(key()==='14-1'){
       brief={...chapter.sites[0],clue:'물줄기가 걷혔다. ‘송신실 → 버스 대합실 건너편’. 그 아래로 서관 확인소에서 오는 짐수레 레일이 이어진다.',
         after:eastAhead()?'무전기에서 선생님 목소리가 튀어나왔다. “겨울아! 인원표를 노란 짐수레에 걸어 뒀어. 대합실에서 불 켜 주면 밀게.”':
@@ -263,6 +280,7 @@ export function expedition(store){
     a.facts??={};
     if(a.day===8&&a.site===1)map.earbuds=a.facts['8-1']?.fact;
     if(a.day===8&&!a.site)map.wetSide=a.pick===1?1:-1;
+    if(a.day===12&&!a.site)map.ribbon=(record.latest?.[11]||record.days[10])?.night?.fact;
     // 구버전 송신기에서 중단했어도 녹음은 당시에 남긴 문장 그대로 들려준다.
     if(key()==='14-6'&&a.team?.state&&a.facts['14-4']?.fact){
       for(const step of [a.team.state,...(a.team.past||[])])step.bell??=a.facts['14-4'].fact;
@@ -355,6 +373,10 @@ export function expedition(store){
     save();return true;
   }
   function job(k=s.focus){
+    if(key()==='14-5'&&!map.oldDoor){
+      if(k==='C')return ['문 위의 방송선 따라가기','어느 문이 오늘 쓰는 송신실로 이어질까?',brief.pre];
+      if(k==='A')return [brief.job,'도윤 “문은 내가 잡을게. 겨울아, 네가 먼저 길을 봐 줘.”',brief.after];
+    }
     if(key()==='13-6'&&!map.oldDawn){
       if(k==='C')return ['시간표 뒷면 펼치기','동관이랑 서관이 왜 선 하나로 이어져 있을까?',brief.pre];
       if(k==='A')return [brief.job,'민서 “같이 열면 전력이 모자란대. 모형으로 먼저 해 보자. 줄 하나가 지나가는 데 1분이야.”',brief.after];
@@ -589,6 +611,10 @@ export function expedition(store){
         else {a.layout.route=facts()['13-6']?.fact||'';a.layout.cart=a.facts[key()]?.fact;}
       }
       if(a.layout.rainMic)a.layout.trail=s.visited.includes('F');
+      if(a.layout.boothDoor){
+        if(map.oldDoor)delete a.layout.boothDoor;
+        else {a.layout.bell=a.facts['14-4']?.fact||'';a.layout.role=a.facts[key()]?.fact||'';}
+      }
       if(a.layout.handScreen)a.layout.liftShade=a.pick===1;
       if(a.layout.shutterScan)a.layout.footSteps=s.visited.includes('F');
       if(a.layout.poolScan)a.layout.stamp=a.facts['11-3']?.fact==='seal';
@@ -678,7 +704,7 @@ export function expedition(store){
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
-    get instrument(){return (a.layout?.dawn||a.layout?.trackLock)&&lab?map.labels[station]:lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종','기록기','식당 창'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
+    get instrument(){return (a.layout?.dawn||a.layout?.trackLock||a.layout?.boothDoor)&&lab?map.labels[station]:lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종','기록기','식당 창'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];

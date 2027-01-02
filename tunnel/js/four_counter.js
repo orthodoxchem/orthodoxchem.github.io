@@ -3,7 +3,6 @@ import { G, clamp } from './const.js';
 import { waterDepth } from './flood.js';
 import { createCounterArt } from './counterArt.js';
 
-const rear=[59.33,14.54,1.16],front=[57.56,16.57,.78];
 const stool=[50.66,18.36],post=[58.36,15.42];
 const lerp=(a,b,k)=>a+(b-a)*k;
 const blend=k=>k*k*(3-2*k);
@@ -51,6 +50,11 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
   const min=sim.ents[13],w='카페칸에 물이 차기 전에';
   const memo=S.safePoint?.kind==='counter'?S.safePoint:F.counterResume;
   let phase=memo?.phase||'start';
+  // 이미 혼자 건너간 옛 저장에서는 건너편의 손잡이와 복귀 경로를 그대로 쓴다.
+  const paired=!memo||phase==='start'||!!memo.paired;
+  const rear=paired?[53.49,14.54,1.5]:[59.33,14.54,1.16];
+  const front=paired?[54.34,16.64,.88]:[57.56,16.57,.78];
+  let lost=!!memo?.lost;
   const q={phase,t:0,fall:memo?1:0,shelf:0,cargo:0,route:memo?.route||'',hand:false};
   const props=S.counterScene?.waiting?S.counterScene.props:createCounterArt(engine,sim),tiles=new Map();
   S.counter=q;S.framed=false;S.power=.48;
@@ -64,10 +68,11 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     delete sim.counterGate;
   }
   function block(){
-    const shut=phase==='start';
+    const shut=paired?q.shelf<.98:phase==='start';
     mark(54,14,shut);
     for(let x=55;x<=56;x++)for(let z=16;z<=18;z++)mark(x,z,q.cargo<1||z===18);
-    sim.counterGate=shut?'shelf':q.cargo===1?'window':'bags';
+    // 지도는 열린 통로가 달라지는 순간에 다시 그린다.
+    sim.counterGate=q.cargo===1?(shut?'windowOnly':'window'):shut?'shelf':'bags';
   }
   function sceneHands(){
     if(q.shelf>0)pal.counterHand={x:57.98,y:1.27+.70*q.shelf,z:15.02,weight:Math.min(1,q.shelf*4)};
@@ -89,6 +94,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
         if(me.stance==='stand'){me.stance='sit';me.slow=Math.max(me.slow,.12);}
         me.jumpH=0;
       }
+      if(S.lock&&q.hand&&phase==='choose')giveHandle(1);
       sceneHands();props.update(q);
     },
     dispose(){
@@ -101,7 +107,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
   function save(where,place){
     phase=q.phase=where;
     markSafe('counter');
-    Object.assign(S.safePoint,{phase,place,route:q.route});
+    Object.assign(S.safePoint,{phase,place,route:q.route,paired,lost});
     // 위치와 선택, 도달 당시의 물높이는 새로고침 후에도 같다.
     F.counterResume={...S.safePoint};record('counter',true);
   }
@@ -141,7 +147,15 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
   }
   if(memo){
     S.safePoint={...memo};resumeAt('counter',.45,w);
-    if(phase==='choose')arrive(58.53,14.52,Math.PI*.44);
+    if(paired&&phase!=='start'){
+      const ahead=phase==='walk',isRear=q.route==='rear';
+      if(phase==='choose')arrive(51.46,17.51,-1.02);
+      else if(isRear)arrive(ahead?55.54:53.47,14.54,0);
+      else arrive(ahead?55.54:54.34,ahead?16.65:17.68,ahead?0:-.63);
+      put(13,me.x-.94*Math.cos(view.yaw),me.y-.94*Math.sin(view.yaw),null,view.yaw);
+      min.grip=null;giveHandle(1);
+    }else if(paired)arrive(51.04,17.66,2.07);
+    else if(phase==='choose')arrive(58.53,14.52,Math.PI*.44);
     else if(phase==='back')arrive(q.route==='front'?57.6:59.33,q.route==='front'?17.65:14.55,Math.PI);
     else arrive(51.47,17.5,phase==='walk'?0:-.66);
     if(phase==='back'||phase==='walk'){
@@ -155,6 +169,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     npc(1);S.power=.54;
     // 리안이 먼저 살피러 가는 모습을 보여 준다. 민서는 아직 방금 앉힌 발판에 있다.
     yield* focus(58.44,16.38,-.07,.38);
+    U('toast','홍리안','대피도 봤어. 사다리는 5호차 끝이야! 내가 먼저 길 볼게.',2.88);
     yield* animate(2.25,v=>{
       const k=blend(v);
       shift(pal,lerp(a,post[0],k),lerp(b,post[1],k)-.64*Math.sin(Math.PI*k),-.38);
@@ -164,52 +179,53 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     api.shake?.(.29);snd('rumble');
     yield* animate(.85,v=>{q.fall=blend(v);});
     snd('clunk');block();
-    yield* say(1,'짐이 쏟아졌어! 겨울아, 매점 뒤로 돌아와!');
     pairShot(true);S.framed=!!t.hud.rescueShot;
     const face=view.yaw;
     if(S.framed)me.dir=view.yaw=Math.atan2(min.y-me.y,min.x-me.x);
     yield* say(13,'겨울아… 나 또 두고 갈 거야?','fear');
-    yield* say(0,'아니, 너 팔 짚으면 또 피 나잖아. 잠깐만. 내가 길 내고 데리러 올게.');
     if(S.framed)me.dir=view.yaw=face;
     t.hud.rescueShot=null;S.framed=false;
-    yield* focus(53.27,14.54,-.14,.56);
+    yield* focus(min.x,min.y,-.24,.32);
     save('start','매점 발판');
   }
   if(phase==='start'){
-    yield* reach([53.27,14.54,.62],'매점 뒤 선반 아래 살피기',
-      ['민서가 앉은 발판에서 매점 왼쪽 끝을 돌아.','선반 밑에 한 사람이 몸을 낮추고 지날 틈이 있어.'],
-      {r:.72,low:true,place:'매점 안쪽',face:[55.1,14.52],reason:'민서가 팔을 짚지 않고 지날 길을 찾자'});
-    phase=q.phase='scout';block();S.keepLow=true;
-    yield* reach([58.44,14.52,1.06],'선반 밑으로 리안에게 가기',
-      ['선반 밑을 따라 끝까지 가. 리안이 건너편에 있어.'],
-      {pass:true,r:.72,place:'매점 뒤',reason:'선반을 받치거나 창가 짐을 옮길 수 있다'});
-    S.keepLow=false;save('choose','매점 건너편');
-    yield* say(1,'왼쪽 선반은 내가 들 수 있어. 오른쪽 짐은… 아까처럼 띄울 수 있겠어?');
+    yield* reach(13,'민서에게 가방 고리 내밀기',
+      ['방금 받은 가방의 노란 고리를 민서 오른손에 대 줘.'],
+      {r:1.12,place:'매점 발판',reason:'겨울 “같이 가자.”'});
+    yield* standUp();
+    S.framed=true;
+    yield* say(13,'잡았어. 천천히 걸어 줘. 뛰면 놓쳐.');
+    t.hud.rescueShot=null;S.framed=false;
+    save('choose','매점 발판');
   }
+  // 길을 고르는 동안에도 고리를 잡은 채 같은 모퉁이를 돈다.
+  let line=[[me.x,me.y]],dash=0,stuck=0;
+
   if(phase==='choose'){
     let chosen='rear';
-    yield* reach(rear,'선반 받치기 또는 창가 짐 옮기기',
-      ['선반 끝까지 나와. 왼쪽에 손잡이, 오른쪽 창가에 주황색 고리가 있어.','선반을 받치면 매점 뒤로, 짐을 옮기면 창가로 민서가 지나갈 수 있어.'],
-      {r:.8,place:'선반 손잡이',reason:'민서가 다친 팔을 쓰지 않고 지날 길을 찾자',
+    yield* accompany(rear,'선반 받치기 또는 창가 짐 옮기기',
+      [paired?'매점 왼쪽 끝을 돌아 선반에 붙거나, 오른쪽 창가 짐의 주황 고리 앞으로 가.':'선반 끝까지 나와. 왼쪽에 손잡이, 오른쪽 창가에 주황색 고리가 있어.','선반을 받치면 매점 뒤로, 짐을 옮기면 창가로 민서가 지나갈 수 있어.'],
+      {r:.8,place:'선반 손잡이',reason:'민서와 5호차 끝 사다리까지 가자',
         tick(g){
-          const far=g.walkChoice?g.walkChoice==='창가 짐':dist(me,...front)<dist(me,...rear);
+          const far=g.walkChoice?g.walkChoice==='창가 짐':paired?me.x>52.7&&me.y>=15.62:dist(me,...front)<dist(me,...rear);
           chosen=far?'front':'rear';
           const [x,y,h]=far?front:rear,[ox,oy]=far?rear:front;
           Object.assign(g,{x,y,h,arrival:far?'창가 짐 띄우기':'리안과 선반 받치기',
-            place:far?'창가 짐':'선반 손잡이',face:far?[56.94,16.69]:[58.17,14.91],
-            atHint:far?'짐 밑에 손을 뻗어. 다시 선반 쪽으로 가도 돼.':'리안과 선반을 들거나, 창가 짐 앞에서 다른 길을 열어.',
+            place:far?'창가 짐':'선반 손잡이',face:far?[paired?54.92:56.94,16.69]:[paired?54.27:58.17,14.91],
+            atHint:far?'짐 밑에 손을 뻗어. 다시 선반 쪽으로 가도 돼.':paired?'이쪽 끝을 띄워. 리안이 반대쪽에서 받칠 수 있어.':'리안과 선반을 들거나, 창가 짐 앞에서 다른 길을 열어.',
             other:{x:ox,y:oy,name:far?'선반':'창가 짐'}});
         }});
     q.route=chosen;holdAtPost();
     if(chosen==='rear'){
       snd('creak');sim.gesture(pal,'reach');
-      yield* focus(58.1,15.08,-.16);
+      yield* focus(paired?54.44:58.1,paired?14.54:15.08,-.16);
       yield* animate(1.12,v=>{q.shelf=blend(v);palm(.28);});
-      snd('clunk');U('toast','홍리안','내가 이쪽에서 들고 있을게. 민서 데려와!',2.1);
+      snd('clunk');block();
+      U('toast','홍리안',paired?'내가 끝까지 들고 있을게. 둘 다 천천히 와!':'내가 이쪽에서 들고 있을게. 민서 데려와!',2.1);
     }else{
       for(;;){
         snd('whoosh');sim.gesture(pal,'reach');
-        yield* focus(56.68,16.98,-.26);
+        yield* focus(paired?54.93:56.68,16.76,-.26);
         yield* animate(.54,v=>{q.cargo=.12*v;palm(.24);});
         const cues={
           push:['리안이 끈을 당긴다. 손은 짐 가까이에 두자','짐 옆에 붙어서 창가로 한 걸음 더 움직여 봐.'],
@@ -217,7 +233,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
           back:['창문에서 반걸음 물러나기','짐 옆 표시를 지나쳤어. 창에서 반걸음만 떨어져 봐.']
         };
         let last='push';
-        const moved=yield* reach([57.57,17.85,.78],'짐을 창가 표시까지 옮기기',
+        const moved=yield* accompany([paired?54.34:57.57,17.85,.78],'짐을 창가 표시까지 옮기기',
           [cues.push[1]],
           {pass:true,r:.35,place:'창가',reason:cues.push[0],
             tick(g,dt){
@@ -227,16 +243,16 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
               }
               palm(.24);
               q.cargo=.12+.86*clamp((me.y-16.57)/1.23,0,1);
-              return me.x<58.63&&me.y>15.45;
+              return (paired?me.x>53.38:me.x<58.63)&&me.y>15.45;
             }});
         if(moved)break;
         q.cargo=0;snd('clunk');
-        yield* reach(front,'짐 옆으로 돌아와 다시 띄우기',['손이 너무 멀어졌어. 창가 짐에 다시 붙어.'],
+        yield* accompany(front,'짐 옆으로 돌아와 다시 띄우기',['손이 너무 멀어졌어. 창가 짐에 다시 붙어.'],
           {r:.73,reason:'리안이 반대쪽 끈을 잡아 줬다'});
       }
       yield* animate(.32,v=>{q.cargo=lerp(q.cargo,1,v);});
       snd('clunk');block();
-      U('toast','홍리안','앞쪽 길 열렸어! 민서가 있는 데까지 보여.',2);
+      U('toast','홍리안',paired?'앞이 트였어! 가방 바퀴 조심해.':'앞쪽 길 열렸어! 민서가 있는 데까지 보여.',2);
     }
     save('back','열어 둔 통로');
   }
@@ -252,7 +268,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     min.bagHand=weight>0?{x,y,z,weight}:null;
     q.hand=weight>.1;
   }
-  if(phase==='back'){
+  if(!paired&&phase==='back'){
     yield* reach(13,'민서에게 다시 돌아가기',
       [through?'리안이 든 선반 밑으로 되돌아가.':'짐을 치운 앞 통로로 바로 돌아가.','민서는 아까 앉았던 발판에 있어.'],
       {r:1.12,place:'매점 발판',reason:'등에 멘 가방의 노란 고리를 민서의 오른손에 대 주자',arrival:'민서에게 가방 고리 내밀기'});
@@ -261,7 +277,8 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
   function* standUp(){
     min.grip=null;min.pose=null;min.lookId=0;
     pal.mood='fear';
-    const gx=through?52.48:55.68,gz=through?14.69:16.76;
+    const toShelf=paired||q.route==='rear';
+    const gx=toShelf?52.48:55.68,gz=toShelf?14.69:16.76;
     yield* focus(gx,gz,-.15,.45);
     // 문턱 구석에서 고리를 내밀면 등이 벽을 향한다. 그때만 민서 옆으로 돌아 통로를 향한다.
     if(sim.block(me.x-.97*Math.cos(view.yaw),me.y-.97*Math.sin(view.yaw))){
@@ -293,7 +310,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
       giveHandle(k);
     });
   }
-  if(phase==='walk'){
+  if(!paired&&phase==='walk'){
     yield* standUp();
     if(!memo||memo.phase!=='walk'){
       S.framed=true;
@@ -302,16 +319,26 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     }
     t.hud.rescueShot=null;
   }
-  let lost=false;
-  for(;;){
-    if(lost){
+  function* accompany(where,label,tips,options){
+    if(!paired&&phase==='choose')return yield* reach(where,label,tips,options);
+    for(;;){
+      let dropped=false;
+      const reached=yield* reach(where,label,tips,{...options,tick(g,dt){
+        if(!followBag(dt)){dropped=true;return false;}
+        return options.tick?.(g,dt);
+      }});
+      if(!dropped){min.counterSpeed=0;return reached;}
+      if(phase==='choose'&&q.cargo)q.cargo=0;
+      min.bagHand=null;q.hand=false;lost=true;
+      snd('cloth');U('toast','차민서',me.sprint?'겨울아, 뛰지 마! 고리 놓쳤어!':'잠깐, 놓쳤어! 나 여기 있어!',2.3);
       min.counterSpeed=0;
       yield* reach(13,'멈춰 선 민서에게 돌아가기',
         ['민서가 놓친 자리로 돌아가.','등에 멘 가방 고리를 다시 잡게 해 줘.'],
         {r:1.17,place:'민서',reason:'민서가 혼자 남았다',arrival:'민서에게 다시 고리 건네기'});
       snd('cloth');
       pairShot();
-      yield* focus(through&&me.x<57.8?58.48:end[0],through&&me.x<57.8?14.52:end[1],-.13,.34);
+      const target=phase==='choose'?(q.route==='front'?front:where):q.route==='rear'&&me.x<57.8?[58.48,14.52]:end;
+      yield* focus(target[0],target[1],-.13,.34);
       // 고리가 손끝보다 멀면 민서가 남은 반 걸음을 다가온다. 고리는 겨울의 등에 그대로 있다.
       const ax=min.x,az=min.y,dx=me.x-.38*Math.cos(view.yaw)-ax,dz=me.y-.38*Math.sin(view.yaw)-az;
       const span=Math.hypot(dx,dz),closer=Math.min(.25,Math.max(0,span-.528))/(span||1);
@@ -326,55 +353,57 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
       min.counterSpeed=0;
       t.hud.rescueShot=null;
       if(q.hand)U('toast','차민서','다시 잡았어. 같이 걸어.',1.85);
+      line=[[me.x,me.y]];dash=stuck=0;
+      if(phase==='choose'&&q.route==='front'&&options.pass)return false;
     }
-    // 지나온 길을 따라간다. 멀리 떨어진 채 카운터를 가로지르거나 뒤에서 순간 이동하지 않는다.
-    const line=[[me.x,me.y]];
-    let dash=0,stuck=0,nearExit=false;
-    const tips=[through?'리안이 든 선반 아래로 걸어가.':'짐을 치운 앞 통로를 따라 걸어가.',
-      '민서와 보폭을 맞추며 매점 끝까지 가. 저 앞 5호차 유리문이 보여야 해.'];
-    const crossed=yield* reach(end,through?'민서와 매점 뒤로 건너기':'민서와 창가 앞 통로 건너기',
-      tips,
-      {pass:true,r:.49,accept:()=>false,place:through?'매점 뒤':'매점 앞',reason:'뛰지 말고 민서와 함께 걷자',
-        tick(g,dt){
-          const prev=line[line.length-1];
-          if(dist(me,...prev)>.075)line.push([me.x,me.y]);
-          const gap=dist(min,me.x,me.y);
-          dash=me.sprint?dash+dt:Math.max(0,dash-2*dt);
-          if(gap>2.42||(dash>.31&&gap>1.27))return false;
-          while(line.length>1&&dist(min,...line[0])<.17)line.shift();
-          // 두 걸음 앞을 따라잡았으면 지나온 지점도 지워야 다음 모퉁이로 진행한다.
-          if(line.length>2&&dist(min,...line[0])<.29&&sim.los(min.x,min.y,...line[2]))line.splice(0,2);
-          const [tx,tz]=line[0];
-          const len=dist(min,tx,tz)||1;
-          const amount=Math.min(len,dt*(me.sprint?1.44:3.61),Math.max(0,gap-.88));
-          const oldX=min.x,oldZ=min.y;
-          if(amount>0)sim.shift(min,(tx-min.x)*amount/len,(tz-min.y)*amount/len);
-          const moved=dist(min,oldX,oldZ);
-          min.counterSpeed=moved/Math.max(.001,dt);
-          if(moved>.001)min.walk+=moved;
-          min.dir=Math.atan2(me.y-min.y,me.x-min.x);
-          giveHandle(1);
-          if(gap>.8)min.lookId=0;
-          // 민서가 모퉁이를 다 돌아야 리안이 손을 놓는다.
-          const clear=min.x>=58.06;
-          const next=me.x>=57.65;
-          if(nearExit!==next){
-            nearExit=next;
-            if(next)t.hints('매점 끝이야. 5호차 유리문이 보이는 가운데 통로로 조금만 더 걸어가.');
-            else t.hints(...tips);
-          }
-          // 양쪽 통로가 만나는 길목이다. 민서까지 모퉁이를 돌면 작은 원으로 되돌아갈 필요가 없다.
-          if(clear&&me.x>=59.1&&me.y>=15.12&&me.y<=17.77){
-            g.x=me.x;g.y=me.y;
-          }
-          g.pass=clear||dist(me,...end)>.49;
-          stuck=gap>1.24&&moved<.002?stuck+dt:0;
-          if(stuck>.52)return false;
-        }});
-    if(crossed&&min.x>=58.06)break;
-    min.bagHand=null;q.hand=false;lost=true;
-    snd('cloth');U('toast','차민서',me.sprint?'겨울아, 뛰지 마! 고리 놓쳤어!':'잠깐, 놓쳤어! 나 여기 있어!',2.3);
   }
+  function followBag(dt){
+    const prev=line[line.length-1];
+    if(dist(me,...prev)>.075)line.push([me.x,me.y]);
+    const gap=dist(min,me.x,me.y);
+    dash=me.sprint?dash+dt:Math.max(0,dash-2*dt);
+    if(gap>2.42||(dash>.31&&gap>1.27))return false;
+    while(line.length>1&&dist(min,...line[0])<.17)line.shift();
+    // 두 걸음 앞을 따라잡았으면 지나온 지점도 지워야 다음 모퉁이로 진행한다.
+    if(line.length>2&&dist(min,...line[0])<.29&&sim.los(min.x,min.y,...line[2]))line.splice(0,2);
+    const [tx,tz]=line[0];
+    const len=dist(min,tx,tz)||1;
+    const amount=Math.min(len,dt*(me.sprint?1.44:3.61),Math.max(0,gap-.88));
+    const oldX=min.x,oldZ=min.y;
+    if(amount>0)sim.shift(min,(tx-min.x)*amount/len,(tz-min.y)*amount/len);
+    const moved=dist(min,oldX,oldZ);
+    min.counterSpeed=moved/Math.max(.001,dt);
+    if(moved>.001)min.walk+=moved;
+    min.dir=Math.atan2(me.y-min.y,me.x-min.x);
+    giveHandle(1);
+    if(gap>.8)min.lookId=0;
+    stuck=gap>1.24&&moved<.002?stuck+dt:0;
+    return stuck<=.52;
+  }
+  // 옛 저장에서는 혼자 건넌 뒤 발판에서 고리를 건넨다.
+  if(!paired)line=[[me.x,me.y]];
+  let nearExit=false;
+  const tips=[through?'리안이 든 선반 아래로 걸어가.':'짐을 치운 앞 통로를 따라 걸어가.',
+    '민서와 보폭을 맞추며 매점 끝까지 가. 저 앞 5호차 유리문이 보여야 해.'];
+  yield* accompany(end,through?'민서와 매점 뒤로 건너기':'민서와 창가 앞 통로 건너기',
+    tips,
+    {pass:true,r:.49,accept:()=>false,place:through?'매점 뒤':'매점 앞',reason:'뛰지 말고 민서와 함께 걷자',
+      tick(g){
+        if(paired&&phase==='back'&&min.x>=54.36)save('walk',through?'매점 뒤':'매점 앞');
+        // 민서가 모퉁이를 다 돌아야 리안이 손을 놓는다.
+        const clear=min.x>=58.06;
+        const next=me.x>=57.65;
+        if(nearExit!==next){
+          nearExit=next;
+          if(next)t.hints('매점 끝이야. 5호차 유리문이 보이는 가운데 통로로 조금만 더 걸어가.');
+          else t.hints(...tips);
+        }
+        // 양쪽 통로가 만나는 길목이다. 민서까지 모퉁이를 돌면 작은 원으로 되돌아갈 필요가 없다.
+        if(clear&&me.x>=59.1&&me.y>=15.12&&me.y<=17.77){
+          g.x=me.x;g.y=me.y;
+        }
+        g.pass=clear||dist(me,...end)>.49;
+      }});
   stop();S.safePoint=null;delete F.counterResume;F.counterRoute=q.route;
   min.bagHand=null;min.counterSpeed=0;q.hand=false;min.mood='sorrow';
   F.rejoined=lost;

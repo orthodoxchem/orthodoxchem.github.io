@@ -1050,9 +1050,12 @@ export async function createChars(engine, sim, opts = {}) {
           setWorldRot(q,BI.rightHand,careHand.x,careHand.y,careHand.z,careHand.w,w);
           const phone=smooth(1.94,2.95,time);
           if(c.phone){
-            c.phone.visible=phone>.1;c.led.visible=false;c.led.parent.children[2].visible=false;
-            aimBone(q,BI.rightUpperArm,md.restDir.subarray(BI.rightUpperArm*3),-.16,-.86,.42,phone);
-            aimBone(q,BI.rightLowerArm,md.restDir.subarray(BI.rightLowerArm*3),.44,.61,.74,phone);
+            const at=ctx.signalTime||0,light=ctx.flash==='phone';
+            const up=light?smooth(.05,.46,at)*(1-smooth(1.16,1.82,at)):0;
+            c.phone.visible=phone>.1;
+            c.led.visible=c.led.parent.children[2].visible=light&&at>=.43&&at<1.16;
+            aimBone(q,BI.rightUpperArm,md.restDir.subarray(BI.rightUpperArm*3),-.16-.25*up,-.86+.98*up,.42+.39*up,phone);
+            aimBone(q,BI.rightLowerArm,md.restDir.subarray(BI.rightLowerArm*3),.44-.25*up,.61+.28*up,.74-.33*up,phone);
             setWorldRot(q,BI.rightHand,HQ_PHONE.x,HQ_PHONE.y,HQ_PHONE.z,HQ_PHONE.w,phone);
             curl(q,'right',.5*phone,.75*phone,.4*phone,.25*phone);
             rotX(q,BI.head,.255*phone*(ctx.answered?.19:1));

@@ -254,6 +254,7 @@ export function makeGuide({tale,ui,root,onReach}){
       else if(g.rhythm){action='두드리기';help=touch?'아래 버튼으로 두드리기':'E로 두드리기';}
       else if(k==='R'){action='리안에게 부탁하기';help=touch?'지원 누르기':'R 한 번 · 리안에게 부탁';}
       else if(k==='E')help=touch?'사용 누르기':'E 누르기';
+      if(here&&g.nearHelp)help=g.nearHelp;
       if(g.other){
         const other=g.other.name==='선반'?'매점 뒤 선반':'창가 주황 고리';
         help=here?(touch?'아래 버튼으로 선택':'E로 선택')+' · 다른 길은 '+other:

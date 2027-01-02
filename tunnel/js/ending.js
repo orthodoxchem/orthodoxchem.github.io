@@ -142,31 +142,48 @@ function rescueDeck(engine){
   strut([-.146,.139,.004],[-.165,.125,.006],.011,amber,radio);
   let flying=false,unroll=false,airtime=0,progress=0,drop=0;
   let leaving=false,flightTime=0;
+  let searching=false,turning=false,ack=-1,approachX=null,arm=false,away=0;
   function drone(beat){
     if(beat==='called'){leaving=true;return;}
     flying=true;flight.visible=true;
+    if(beat==='search'){searching=true;return;}
+    if(beat==='wave'){arm=true;return;}
+    if(beat==='lamp'||beat==='phone'){
+      turning=true;ctx.flash=beat;ctx.signalTime=0;return;
+    }
     if(beat==='radio'||beat==='ridge')unroll=true;
     if(beat==='ridge'){
       // 2부 첫 입력은 1부에서 무전기가 내려온 바로 그 높이에서 시작한다.
       leaving=false;flightTime=0;cable.visible=true;
-      progress=drop=1;ctx.answered=true;ctx.wave=1;
+      progress=drop=1;ctx.answered=true;ctx.wave=0;ctx.signalTime=4;
     }
   }
   const ease=x=>x*x*(3-2*x);
   function deliver(dt,z,aperture){
     if(!flying)return 0;
     airtime+=dt;
-    progress=Math.min(1,progress+dt*(unroll?1.9:.345));
+    if(arm)away=Math.min(1,away+dt*.86);
+    if(turning)ctx.signalTime+=dt;
+    // 기체가 옆을 지나가다가 빛이 도달한 위치에서만 진행 방향을 바꾼다.
+    const pass=clamp(airtime/1.36,0,1);
+    const sweep=-.91+1.15*ease(pass)+.61*ease(away)+.056*Math.sin(airtime*1.7);
+    if(searching&&turning&&ctx.signalTime>=(ctx.flash==='lamp'?1.43:.57)){
+      searching=false;approachX=sweep;ack=0;
+    }
+    if(ack>=0)ack+=dt;
+    if(!searching)progress=Math.min(1,progress+dt*(unroll?1.35:.52));
     // 좁은 화면에서는 아이들의 얼굴을 가리지 않도록 카메라와의 거리를 맞춘다.
     const dist=clamp(.96/aperture,2.22,3.25),nearX=.48*dist/(z+1.33),extra=(dist-2.22)*.35;
     const u=ease(progress),phase=Math.sin(airtime*2.75);
-    const farX=-Math.min(4.65,aperture*(13.7+z)*.78);
+    const farX=(searching?sweep:approachX??-1)*Math.min(4.65,aperture*(13.7+z)*.78);
     const x=farX+(nearX-farX)*u+.49*Math.sin(progress*Math.PI)+phase*.029;
     const y=4.62+(2.155+extra-4.62)*u+.024*Math.sin(airtime*3.4);
     const az=-13.7+(z-dist+13.7)*u;
     airframe.position.set(x,y,az);airframe.rotation.set(.021+.16*(1-u),-.34+.24*u,.056*Math.cos(airtime*2.04));
     for(let i=0;i<rotors.length;i++)rotors[i].rotation.y+=dt*(i%2?-1:1)*(64+i*2.4);
     beacon.scale.setScalar(.12+1.15*(1-u));beacon.material.opacity=(.64+.32*Math.cos(airtime*7))*(1-.78*u);
+    if(ack>=0&&ack<1.2){beacon.material.color.setHex(0x7efadc);beacon.material.opacity=.96;}
+    else beacon.material.color.setHex(0xffce7e);
     if(unroll&&progress>.79)drop=Math.min(1,drop+dt*1.36);
     const fall=ease(drop),swing=.034*Math.sin(airtime*5.4)*(.46+.54*fall);
     radio.position.set(x+swing,y-.357-(.472+extra)*fall,az+.042+fall*.065);
@@ -193,6 +210,7 @@ function rescueDeck(engine){
   function enter(c,flags){
     leaving=false;flightTime=0;cable.visible=true;
     flying=unroll=flight.visible=false;airtime=progress=drop=0;
+    arm=searching=turning=false;ack=-1;away=0;approachX=null;ctx.flash='';
     ctx.aidStage=flags?.aidStage||0;
     ctx.signalDry=!!flags?.signalDry;ctx.signalTime=0;
     ctx.answered=false;ctx.wave=0;
@@ -203,7 +221,7 @@ function rescueDeck(engine){
   function draw(c,dt,t){
     ctx.speaker=window.T30?.story?.S?.speaker??-1;
     if(ctx.speaker===1)ctx.answered=true;
-    if(ctx.speaker===13||ctx.answered&&ctx.speaker!==1)ctx.wave=Math.min(1,ctx.wave+dt*2.6);
+    ctx.wave=clamp(ctx.wave+(arm&&ack<.3?2.6:-1.85)*dt,0,1);
     const ratio=engine.size.w/Math.max(1,engine.size.h);
     const u=clamp(t/2.84,0,1),v=u*u*(3-2*u);
     camera.aspect=ratio;camera.fov=ratio<1?66:53;camera.updateProjectionMatrix();
@@ -211,7 +229,6 @@ function rescueDeck(engine){
     const z0=Math.max(.36,1.34/aperture-1.1),z=Math.max(1.15,1.71/aperture-1.35);
     camera.position.set(m(.037*Math.sin(t*1.26)),m(.51+1.102*v+.011*Math.sin(t*2)),m(z0+v*(z-z0)));
     const pan=deliver(dt,z,aperture);
-    ctx.signalTime=airtime;
     camera.lookAt(0,m(1.395-.2*v+.34*pan),m(-1.36));
     for(const {light,glow} of lamps){
       const bright=.5+.5*Math.sin(t*3.65);
