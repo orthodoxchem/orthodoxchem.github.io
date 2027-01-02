@@ -224,6 +224,8 @@ export function* enterCafe(t,reach,markSafe){
   const {S,F,me,U,snd,hints}=t,q=S.stepBridge;
   // 걸어도 첫 창 앞은 1초 안에 지나간다. 접근하기 전에 한 번만 선택지를 보여 준다.
   if(!F.cafeSignal)U('toast','홍리안','이 문은 막혔어. 첫 창에 손전등 비춰 볼래? 급하면 청록 문으로!',3.1);
+  const noticeAt=q.time;
+  let readUntil=-1;
   const window=cafeSignal(t,markSafe);
   const {shut,open}=cafeDoors;
   const cues={
@@ -243,7 +245,7 @@ export function* enterCafe(t,reach,markSafe){
     me.y>=14&&me.x>=49&&me.x<62?'inside':
     me.x>open[0]+1.06?'past':
     me.y<14&&Math.abs(me.x-open[0])<=1.06?'turn':
-    window.close()&&!F.cafeSignal?'glass':
+    window.close()?(F.cafeSignal?'reply':'glass'):
     me.y>11.07&&me.y<13&&Math.abs(me.x-shut[0])<1.63?'shut':F.cafeSignal?'reply':'along';
   let last='';
   const approach=()=>reach([51.76,16.33,.43],'카페칸에서 민서 찾기',cues[zone()].slice(1),{
@@ -259,13 +261,16 @@ export function* enterCafe(t,reach,markSafe){
     },
     away(){
       const here=zone();
+      if(F.cafeSignal&&q.time<readUntil&&(here==='shut'||here==='reply'))return true;
       if(here==='shut'){
         // 한 번의 철컥 소리만 낸다. 민서가 난간을 두드리는 박자와 구별한다.
         if(q.time-(q.rattle??-3)>=.86){
           q.rattle=q.time;snd('clunk');
           if(q.time-(q.calledAt??-3)>=2.5){
             q.calledAt=q.time;
-            U('toast','홍리안','겨울아, 문이 꼈어! 화살표 따라 창문 끝으로 가!',2.8);
+            U('toast','홍리안',!F.cafeSignal&&q.time-noticeAt<3.1?
+              '여긴 안 열려! 첫 창을 비춰 봐. 급하면 끝에 청록 문으로!':
+              '겨울아, 문이 꼈어! 화살표 따라 창문 끝으로 가!',2.8);
           }
         }
       }else U('toast','홍리안',cues[here][1],2.45);
@@ -273,7 +278,7 @@ export function* enterCafe(t,reach,markSafe){
     }
   });
   if((yield* approach())===false){
-    yield* window.reply();last='';
+    yield* window.reply();last='';readUntil=q.time+2.9;
     yield* approach();
   }
   window.clear();

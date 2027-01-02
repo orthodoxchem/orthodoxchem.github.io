@@ -65,12 +65,48 @@ body:has(#field:not([hidden])){touch-action:pan-y}
 #field .summit strong{color:var(--amber)}
 #field .summit .primary{justify-self:start;padding:12px 25px;margin-top:6px}
 #field .summit .supply{color:var(--mint);font-size:14px}
+#field .drift{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;outline:0;background:linear-gradient(#03131d8f,transparent 21%,transparent 60%,#03131dba)}
+#field .drift header{display:flex;gap:12px;align-items:center;width:100%;padding:12px max(12px,env(safe-area-inset-left));text-shadow:0 2px 4px #071219;font-weight:800}
+#field .drift header b{margin-left:auto;border:1px solid #81c7d555;color:var(--amber);background:#0c202def;white-space:nowrap;padding:.4em .8em;border-radius:8px;font-size:15px}
+#field .drift header b.danger{background:#691f1f;color:#fff3c7}
+#field .drift section{width:min(590px,100%);padding:14px 21px max(16px,env(safe-area-inset-bottom));border-radius:18px 18px 0 0;border:1px solid #91eed755;background:#071b28f7}
+#field .drift strong{color:var(--mint);font-size:clamp(17px,2.5vw,22px)}
+#field .drift p{margin:2px 0 11px}
+#field .drift-buttons{display:grid;grid-template-columns:1fr minmax(51%,auto) 1fr;gap:9px}
+#field .drift-buttons button{min-height:46px;padding:7px 4px}
+@media(max-width:540px){#field .drift header{font-size:13px;padding:max(6px,env(safe-area-inset-top)) 8px 6px;gap:6px}#field .drift header :is(b,button){font-size:12px;padding:6px}#field .drift section{font-size:14px;padding:12px 12px max(10px,env(safe-area-inset-bottom))}}
+@media(max-height:510px) and (min-width:460px){
+ #field .drift header{font-size:14px;padding:3px max(9px,env(safe-area-inset-right)) 3px max(9px,env(safe-area-inset-left))}
+ #field .drift section{display:flex;align-items:center;justify-content:space-between;width:100%;border-radius:0;gap:8px;padding:5px max(10px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));font-size:13px;line-height:1.3}
+ #field .drift strong{font-size:15px}#field .drift p{margin:0}
+ #field .drift-buttons{flex:0 0 clamp(212px,44%,335px);gap:4px;grid-template-columns:minmax(42px,1fr) minmax(115px,1.9fr) minmax(42px,1fr)}
+ #field .drift button{font-size:12px;padding:3px}
+}
 #field .summit .grab{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 #field .summit .grab button{margin:0;text-align:left;border-color:#7ac7bb7a;padding:12px 14px}
 #field .summit .grab b{color:var(--mint);margin-right:5px}
 #field .summit .grab small{display:block;font-weight:500;margin-top:4px}
 @media(max-width:600px){#field .summit{gap:26vh}#field .summit section{font-size:14px}#field .summit .grab{grid-template-columns:1fr}#field .summit .grab button{padding:9px 12px}}
-@media(max-height:540px) and (min-aspect-ratio:13/9){#field .summit{display:grid;grid-template-columns:1fr minmax(360px,48%);gap:0;align-items:start}#field .summit section{border-radius:0;font-size:14px;gap:7px;align-self:stretch;align-content:center;padding:18px 20px}#field .summit .split{flex-direction:column;align-items:start}}
+@media(max-height:690px){
+ #field .summit{gap:20vh}
+ #field .summit>.split{padding:7px 10px}
+ #field .summit section{font-size:14px;line-height:1.35;gap:6px;padding:12px 15px max(12px,env(safe-area-inset-bottom))}
+ #field .summit .primary{padding:8px 16px;min-height:44px;margin-top:0}
+}
+@media(max-height:620px) and (min-aspect-ratio:13/9){
+ #field .summit{display:grid;grid-template-columns:minmax(0,1fr) minmax(min(300px,56vw),48%);grid-template-rows:minmax(0,1fr);gap:0;align-items:start}
+ #field .summit>.split{flex-wrap:nowrap;gap:6px;padding:6px 8px 6px max(8px,env(safe-area-inset-left))}
+ #field .summit .kicker{font-size:11px;line-height:1.3}
+ #field .summit .split button{white-space:nowrap;font-size:12px;padding:6px}
+ #field .summit section{min-height:0;overflow-y:auto;overscroll-behavior:contain;border-radius:0;align-self:stretch;align-content:safe center;padding:12px max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) 14px}
+ #field .summit .grab{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #field .summit .grab button{padding:7px 8px;font-size:14px}
+ #field .summit .grab small{font-size:12px}
+}
+@media(max-height:370px) and (min-aspect-ratio:13/9){
+ #field .summit section,#field .summit .supply{font-size:13px;line-height:1.3}
+ #field .summit section{padding-block:8px max(8px,env(safe-area-inset-bottom))}
+}
 #field .agenda button{display:grid;align-content:space-between;min-width:0;gap:7px;font-size:13px;padding:10px 6px;text-align:left}
 #field .agenda button b{font-size:18px;color:inherit}#field .agenda .cleared{border-color:#91eed77d;color:var(--mint)}
 #field .option{display:flex;flex-direction:column;text-align:left;gap:3px;padding:12px 15px;font-size:16px}

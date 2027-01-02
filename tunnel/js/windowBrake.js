@@ -1,6 +1,7 @@
 /* 창 양쪽의 역할을 나눈다. 겨울이 비출 곳을 짚고, 민서가 등을 고정한다.
    도윤이 떨림을 멎게 해도 끊어진 연결봉 너머로는 효과가 전해지지 않는다. */
 const bars=[67.2,68.53],mark=i=>bars[i]-.46,level=19.58;
+const middle=(mark(0)+mark(1))/2,between=(bars[0]+bars[1])/2;
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 const ease=x=>x*x*(3-2*x);
 const labels=['한 줄','두 줄'];
@@ -27,7 +28,7 @@ export function windowHandles({root,group,box,tube,steel,brass,rubber,yellow,min
     // 깨진 봉은 아래쪽만 흔들리고, 멀쩡한 봉은 꺾인 부분까지 고리와 함께 뛴다.
     const rod=group(root,labels[i]+' 띠 · 연결봉',x,1.64,21.86);
     tube(rod,steel,0,0,.16,.073,.35,'z');
-    const top=i?1.08:.52;
+    const top=i?1.08:.47;
     tube(rod,brass,0,top/2,0,.052,top);
     const head=box(rod,rubber,0,.29,-.065,.50,.28,.089);
     const bands=[];
@@ -40,15 +41,18 @@ export function windowHandles({root,group,box,tube,steel,brass,rubber,yellow,min
       tube(root,steel,x,2.45,21.86,.052,.23);
       tube(root,rubber,x,2.555,21.86,.09,.11);
     }
-    return {bar,rod,head,bands};
+    // 흰 반사판 두 개로 비춘 띠를 감싸서 색깔만으로 고르지 않게 한다.
+    const edges=[-1,1].map(side=>box(rod,glass,.282*side,.29,-.10,.042,.31,.045));
+    return {bar,rod,head,bands,edges};
   });
   return q=>{
     const b=q.brake;
     hook.rotation.z=1.45*(1-(b?.locked||0)*(1-q.gate));
-    rods.forEach(({bar,rod,head,bands},i)=>{
+    rods.forEach(({bar,rod,head,bands,edges},i)=>{
       bar.name=(b?.side??0)===i?name:'옆 제동 손잡이';
       rod.position.y=bar.position.y=1.64+brakeMotion(q,i);
-      const lit=b&&q.phase==='hold'&&Math.abs(q.lamp-bars[i])<.53;
+      const lit=b&&q.phase==='hold'&&(b.stage==='aim'?b.aim===i:Math.abs(q.lamp-bars[i])<.53);
+      for(const edge of edges)edge.visible=!!lit;
       head.material=lit?steel:rubber;
       for(const band of bands)band.material=lit?(i&&q.wobble===0?mint:glass):yellow;
     });
@@ -56,7 +60,7 @@ export function windowHandles({root,group,box,tube,steel,brass,rubber,yellow,min
 }
 export function* windowBrake(t,q,{focus,reach,slide}){
   const {S,sim,me,snd,animate,say,hud,U,npc}=t,min=sim.ents[13],dy=sim.ents[22];
-  const b=q.brake={side:0,loose:.073,stage:'inspect',wrong:false,drops:0};
+  const b=q.brake={side:0,loose:.073,stage:'inspect',wrong:false,drops:0,seen:0,aim:-1};
   function light(x,dt){
     q.lamp=x;
     min.bagHand.x=x;
@@ -95,37 +99,58 @@ export function* windowBrake(t,q,{focus,reach,slide}){
       r:.28,pass:true,place:'민서 옆',reason:'민서가 이동등으로 손잡이 위를 비춘다'
   });
   yield* focus(67.82,21.86,.06,.34);
-  yield* say(13,'네가 가리키는 데 비출게. 어느 쪽이 고리랑 연결돼 있어?');
+  yield* say(13,'네가 옆으로 움직이면 따라 비출게. 어느 봉이 고리까지 이어져?');
+  const move=t.api.touch?'스틱으로 옆걸음':'A·D로 옆걸음';
+  const nudge=t.api.touch?'창을 보고 스틱을 옆으로 살짝 밀어 봐.':'창을 보고 A나 D를 짧게 눌러 봐.';
+  const compare='손잡이 위를 봐. 고리가 튈 때 어느 봉이 끝까지 같이 움직여?';
+  const assist='두 줄 띠의 봉이 고리까지 이어져 있어. 거기서 도윤이를 불러.';
   for(;;){
     b.stage='aim';
-    const retry=b.wrong||b.drops>0;
-    let aim=1;
-    const tip=retry?'민서 옆, 두 줄 띠 앞에 서서 도윤이를 불러.':'민서 옆에서 창을 따라 옆으로 움직여. 손잡이 위의 봉을 비춰 봐.';
+    b.aim=-1;
+    // 한쪽만 슬쩍 본 상태에서는 자동 이동도, 바닥 표시도 정답을 고르지 않는다.
+    const helped=()=>b.seen===3||b.drops>0;
+    const tip=()=>helped()?assist:b.wrong?'한 줄 띠 쪽은 이미 봤어. 옆으로 걸어서 다른 봉도 비춰 봐.':nudge;
     const title=b.drops?'불빛을 돌려 도윤에게 다시 잡아 달라 하기':b.wrong?'이어진 봉 쪽으로 불빛 옮기기':'창가에서 두 손잡이 비춰 보기';
-    yield* reach([mark(1),level,1.4],title,[tip,'고리가 튀어 오를 때 같이 흔들리는 봉을 찾아.'],{
-      r:.51,place:retry?'두 줄 띠':'두 손잡이',reason:'민서 옆에서 움직이면 빛이 따라온다',face:[bars[1],21.86],
+    yield* reach([middle,level,1.4],title,['민서 옆으로 돌아와. '+tip(),compare],{
+      r:.29,place:'두 손잡이',reason:'민서 옆에서 움직이면 빛이 따라온다',face:[between,21.86],
       tick(g,dt){
         const x=clamp(me.x+.46,bars[0],bars[1]+1.10);
         light(q.lamp+clamp(x-q.lamp,-dt*3.8,dt*3.8),dt);
-        // 두 위치에 하나의 도착 판정을 쓴다. 이미 끊어진 걸 본 뒤에는 그쪽에 다시 세우지 않는다.
-        aim=!retry&&!hud.nav?.walking&&Math.hypot(me.x-mark(0),me.y-level)<=.46?0:1;
-        g.x=mark(aim);g.face[0]=bars[aim];
-        g.r=Math.abs(q.lamp-bars[aim])<.53?.51:0;
-        g.arrival=labels[aim]+' 띠 손잡이 짚기';
-        g.atHint=aim?'이 봉은 고리랑 같이 흔들려. 도윤이한테 잡아 달라고 하자.':'손잡이 위에 틈이 보여. 창을 따라 옆 손잡이도 비춰 봐.';
-        const hint=me.x<66.07||me.y>20.96?'창 끝을 돌아 민서의 이동등 옆으로':
-          q.lamp>69.06?'두 줄 띠를 지나쳤다 · 한 발 돌아오기':
-          q.lamp<67.73?'한 줄 띠 · 봉 중간이 끊겼다':q.lamp>68?'두 줄 띠 · 고리와 같이 흔들린다':'두 띠 사이 · 옆걸음으로 빛 맞추기';
-        g.reason=hud.quest.text=hint;
+        const i=me.x<middle?0:1;
+        const walking=hud.nav?.id===g.id&&hud.nav.walking;
+        const onBar=Math.abs(me.x-middle)>.31&&Math.hypot(me.x-mark(i),me.y-level)<=.5&&Math.abs(q.lamp-bars[i])<.43;
+        const lit=onBar&&(!walking||(helped()&&i===1));
+        if(lit)b.seen|=1<<i;
+        b.aim=lit&&!(i===0&&(b.wrong||b.drops))?i:-1;
+        const chosen=b.aim>=0,help=helped(),where=chosen?i:help?1:-1;
+        g.x=where<0?middle:mark(where);
+        g.face[0]=where<0?between:bars[where];
+        g.r=chosen?.5:help?0:.29;
+        g.place=where<0?'두 손잡이':labels[where]+' 띠';
+        g.arrival=chosen?g.place+' 손잡이 짚기':'옆걸음으로 두 봉 비추기';
+        g.pickBar=!chosen&&!help;
+        g.nearHelp=chosen?null:move;
+        g.atHint=help?assist:chosen?compare:tip();
+        const reason=me.x<66.07||me.y>20.96?'창 끝을 돌아 민서의 이동등 옆으로':
+          me.x>mark(1)+.5||me.x<mark(0)-.5?'손잡이를 지나쳤다 · 한 발 돌아오기':
+          chosen?g.place+' · 위쪽 봉의 움직임을 보자':help?'두 줄 띠 쪽에 불빛 맞추기':
+          b.wrong?'끊어진 봉 옆도 비춰 보자':'두 띠 사이 · 옆걸음으로 빛 맞추기';
+        if(help&&!g.helpShown){g.helpShown=true;t.hints(assist);}
+        g.reason=hud.quest.text=reason;
       },
-      away(){U('toast','차민서',tip,1.8);return true;}
+      accept(){
+        if(b.aim>=0)return true;
+        U('toast','차민서','어느 쪽이야? '+tip(),2.2);return false;
+      },
+      away(){U('toast','차민서',tip(),2.2);return true;}
     });
+    const aim=b.aim;
     sim.gesture(me,'reach');
     yield* focus(bars[aim],21.86,.055,.27);
     yield* catchBar(aim);
     if(!aim){
       b.wrong=true;
-      yield* say(22,'여긴 중간이 끊어졌어. 다른 쪽 좀 비춰 줘!');
+      yield* say(22,'아래만 멎고 고리는 또 튀네. 여기, 중간이 끊어졌어!');
       release();snd('clunk');continue;
     }
     if(!b.drops)yield* say(22,'이쪽이야! 나 잡고 있을게. 고리 좀 봐 줘!');

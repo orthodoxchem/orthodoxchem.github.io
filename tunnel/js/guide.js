@@ -22,7 +22,7 @@ export function makeGuide({tale,ui,root,onReach}){
     el.blur();
     if(!near()){toggle();return;}
     cancel();
-    if(tale.goal.pass||tale.goal.rhythm?.rest)return;
+    if(tale.goal.pass||tale.goal.pickBar||tale.goal.rhythm?.rest)return;
     if(low(tale.goal)){
       // '앉기'를 직접 눌렀을 때만 동작 메뉴와 같은 자세로 전환한다.
       const sit=Array.from(root.querySelectorAll('.mv-keys kbd')).find(k=>k.textContent==='C');
@@ -193,7 +193,7 @@ export function makeGuide({tale,ui,root,onReach}){
       return;
     }
     const here=near(),walking=!!target&&!here,sit=here&&low(g);
-    const pass=four&&here&&g.pass,rest=four&&here&&g.rhythm?.rest;
+    const pass=four&&here&&(g.pass||g.pickBar),rest=four&&here&&g.rhythm?.rest;
     const tug=four&&here&&h.tug;
     const k=!here?'G':sit?'C':pass||rest||(tug&&!tug.ready)?'':g.act==='pal'?'R':h.hot?.key||'E';
     if(!here)plan(g);

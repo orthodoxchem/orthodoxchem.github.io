@@ -42,6 +42,7 @@ export function getRecord(store){
 }
 export function fieldTitle(store){
   const r=getRecord(store),a=r.active;
+  if(!a&&!r.days.length&&r.surge?.v===1)return '1일차 · 해치 위 물살';
   if(!a&&r.watchDay&&r.watches?.[r.watchDay])return r.watchDay+'일 밤 · 이어하기';
   return a?a.day+'일차 · '+(a.site+1)+'/6':r.days.length===14?'구조 기록':r.days.length?(r.days.length+1)+'일차':'14일 생존';
 }
@@ -68,6 +69,14 @@ export function expedition(store){
     return '운전 기록  서관 '+t(g.westAt)+' 개방 · 동관 '+t(g.eastAt)+' 개방 · '+t(g.westAt+3)+' 서관 세 줄 통과';
   }
   function supportName(){
+    if(key()==='1-1'){
+      // 이미 안내 문구를 전부 읽었거나 구 저울을 열었다면 예전 저울의 입력과 재시작을 보존한다.
+      map.oldLanding=s.visited.includes('A')&&!s.photoHook||Array.isArray(a.work.B)&&!a.layout?.landing;
+      brief=chapter.sites[0];
+      if(map.oldLanding)brief={...brief,extra:['드론 착륙대 수평 맞추기','드론 다리 한쪽이 자꾸 뜬다. 양쪽 짐을 옮겨 착륙대를 수평으로 만들자.',
+        '드론 다리가 모두 판에 닿았다. 산장 무전함 사진이 나오고 드론이 등산로 안내함을 비춘다. 웬 상자가 덮개를 누르고 있다.']};
+      map.labels.B=map.oldLanding?'저울':'착륙대';
+    }
     if(key()==='5-1'){
       // 예전 분전반을 연 적이 있다면 같은 날의 송수관까지 유지한다.
       map.oldStorm=!a.layout?.storm&&(Array.isArray(a.work.A)||Array.isArray(a.work.B)||s.visited.includes('B'));
@@ -311,6 +320,36 @@ export function expedition(store){
         after:'리안 “식당 칠판 앞이야! 다들 계획대로 탔는지 거기서 확인하자.”'};
       return;
     }
+    if(key()==='1-2'){
+      // 예전 반사경의 고정된 거울 번호와 L 입력은 처음 열었던 배열에 그대로 돌려준다.
+      map.oldTrail=!s.strip&&!a.layout?.trailLight&&(Array.isArray(a.work.B)||s.visited.includes('B')||Array.isArray(a.work.A)||
+        s.visited.includes('C')&&!s.trailScan);
+      if(!map.oldTrail)s.trailScan=true;
+      brief=chapter.sites[a.site];
+      if(!map.oldTrail){
+        map.labels.B='손전등 받침';
+        brief={...brief,why:'사진 속 무전함은 해가 지면 꺼진다. 아래 길로 가도 되는지 안내함을 열어 보자.',
+          pre:'도윤 “저 아래서 반짝였어. 누가 우릴 부르나 봐!” 도윤이 물가로 뛰어갔다.',
+          extra:['도윤이 본 불빛 확인하기','겨울이 손전등을 거치대에 얹었다. 어디서 반짝이는지 확인하자.',
+            '도윤 “저기서 우릴 부른 줄 알았어. 그런데 저 난간에 매달린 건 뭐야?” 덮개 안에 전선이 끊어져 있다.'],
+          clue:'안내판에 잠긴 아래 길과 산장으로 이어지는 두 갈래 길이 떴다. 왼쪽 돌담 난간에 우리 학교 가방 표찰이 걸렸다.',
+          after:'민서 “누가 저 아래로 내려갔으면 어떡해? 저 점검 로봇으로 이름부터 확인하자.”'};
+      }
+      return;
+    }
+    if(key()==='1-3'){
+      // 옛 탐사차와 3칸짜리 로봇의 입력 기록은 처음 사용한 렌즈와 길로 복원한다.
+      map.wetRail=!!a.layout?.wetRail||!Array.isArray(a.work.A)&&!s.visited.includes('A');
+      const trail=a.facts['1-2']?.fact==='trailBadge';
+      if(map.wetRail)brief={...brief,
+        why:trail?'안내함에서 본 주황 끈이다. 표찰 주인이 잠긴 길로 갔을까?':brief.why,
+        pre:'민서 “난간에 걸린 건 학교 표찰이야. 그런데 물속에도 같은 색 끈이 보여.”',
+        clue:'주황 끈에 달린 표찰은 하나였다. 조은결과 민서의 반쪽 파도를 맞추니 높은 돌담에 그려진 파도와 같았다. 옆엔 ‘초소 →’.',
+        after:'민서 “은결이가 나 보라고 그렸나 봐. 잠긴 길 말고, 저 파도 따라 초소로 가자.”'};
+      else if(trail)brief={...brief,why:'표찰 주인이 잠긴 길로 갔을까? 물이 불어 난간에 손이 닿지 않는다.',
+        pre:'민서 “학교 표찰 맞아. 물에 반짝여서 이름이 안 보여. 로봇 렌즈에 편광 필터가 달렸어.”'};
+      return;
+    }
     if(key()==='9-2'){
       // 저장된 배관 입력이나 해결 상태가 남아 있다면 기존 전원을 켜서 마친다.
       map.oldBoard=!s.channel&&!a.layout?.sign&&(Array.isArray(a.work.A)||Array.isArray(a.work.B)||s.visited.includes('B'));
@@ -408,8 +447,10 @@ export function expedition(store){
   }
   function begin(day,pick){
     if(a||day<1||day>Math.min(14,record.days.length+1)||!cases[day-1]?.options[pick])return false;
+    delete record.surge;
     a={day,pick,site:0,carry:0,pack:0,spent:0,fails:0,work:{},field:null,log:[],seconds:0};
     if(day===9){
+      if((record.latest?.[1]||record.days[0])?.facts?.['1-3']?.fact==='railEcho')a.sawBadge=true;
       const kit=(record.latest?.[8]||record.days[7])?.night?.fact;
       if(kit==='chalkLine'||kit==='blankTicket')a.stationKit=kit;
     }
@@ -472,6 +513,7 @@ export function expedition(store){
     // 동료와 만나면 남은 급류가 같이 얼어붙는다. 그 전에 직접 건넌 방법만 기억한다.
     const approach=k==='F'&&key()==='1-5'&&s.repairs?.['1,4'];
     if(!take(map,s,k))return false;
+    if(k==='A'&&key()==='1-1')s.photoHook=true;
     if(approach)s.rapidCrossing=approach;
     // 방류는 해결 순간 한 번만 적용한다. 저장·복구와 길 안내도 실제 수위를 쓴다.
     if(k==='A'&&key()==='9-4')s.water=.04+Math.max(0,s.water-.04)*.16;
@@ -486,12 +528,20 @@ export function expedition(store){
     save();return true;
   }
   function job(k=s.focus){
+    if(key()==='1-2'&&!map.oldTrail){
+      if(k==='B')return [brief.extra[0],a.escape?.signalDry?
+        '거치대에 손전등을 올렸다. 도윤의 비상등을 빌리면 빛이 돌아오는 길이 파란 점선으로 보인다.':brief.extra[1],brief.extra[2]];
+      if(k==='A')return [brief.job,'덮개는 열렸다. 해가 지기 전에 안내판 전선을 이어 산장 가는 길을 확인하자.',brief.after];
+    }
     if(key()==='9-2'&&!map.oldBoard){
       if(k==='C')return ['병원행 표지 살피기',brief.why,brief.pre];
-      if(k==='F')return ['리안에게 편광 필름 받기','동쪽 통로 옆에 리안이 있다.',
+      if(k==='F')return ['리안에게 편광 필름 받기',a.sawBadge?
+        '민서 “은결이 표찰 찍을 때 렌즈 앞에서 돌린 거 있잖아. 리안이 손에 든 거, 그거랑 닮았어!”':'동쪽 통로 옆에 리안이 있다.',
         (s.channel==='right'?'리안 “저 모서리에서 떨어진 거야.':'리안 “도윤아, 조금만 더 기다려 줘.')+
         ' 이걸 돌리니까 흰 바탕에 글자가 비쳐.”\n리안이 파편을 밀어 동쪽 길을 열었다. “저 틈으로 가면 북쪽 벽에 전광판 있어.”',map.pair[3]];
-      if(k==='A')return [brief.job,'북쪽 벽을 봐. 필름은 겨울이 띄우고, 글자가 보일 때 도윤이 사진을 찍는다.',brief.after];
+      if(k==='A')return [brief.job,'북쪽 벽 전광판 앞에 필름을 띄워 보자. '+(a.sawBadge?
+        '도윤 “그땐 물에 비친 게 사라졌는데… 이번엔 글자가 보여! 내가 찍을게.”':
+        '도윤 “겨울아, 네가 돌려 봐. 글자가 보이면 내가 찍을게.”'),brief.after];
     }
     if(key()==='9-3'&&k==='C'&&a.facts['9-2']){
       const left=a.facts['9-2'].fact==='filmLeft';
@@ -649,12 +699,14 @@ export function expedition(store){
       const title=['비탈 거울 살피기','안내함 덮개 살피기','로봇을 넣을 자리 살피기','초소에서 열차 승객 안내 찾기','수레가 기운 쪽 살피기','무전함의 목소리 확인하기'];
       return [title[a.site],brief.why,brief.pre];
     }
+    if(map.wetRail&&k==='A')
+      return [brief.job,lab?.receipt?.paired?'민서와 은결의 반쪽을 붙여 사진에 담았다.':'로봇 바퀴 앞에 턱이 갈라진다. 물속에도 표찰이 걸렸을까?',brief.after];
     if(key()==='1-3'&&k==='A'&&(!Array.isArray(a.work.A)||a.layout?.tagScan))
       return [brief.job,'민서 “저기 끈 보이지? 로봇 카메라로 표찰을 찍어 줘.”',brief.after];
     if(k==='B'&&key()==='1-2'&&(a.layout?.lantern||!Array.isArray(a.work.B)&&a.escape?.signalDry===true))
       return [brief.extra[0],'도윤이 덮개 쪽에서 비상등을 겨눈다. 불을 켜 달라고 하면 파란 점선이 마름모로 통하는 길을 보여 준다.',brief.extra[2]];
     if(k==='A'&&key()==='1-1'&&s.solvedFloor?.focus==='C')
-      return [brief.job,'작은 거울로는 잠깐 멈췄을 뿐이야. 정차대 반사경으로 빛을 모아 기체 밑의 마름모에 보내자.',brief.after];
+      return [brief.job,'기체는 낮아졌는데 아직 떠 있어. 정차대의 큰 반사경으로 착륙 신호를 보내자.',brief.after];
     if(key()==='3-4'&&k==='A'){
       const via=s.repairs?.['10,3'];
       const tip=via==='power'?'도윤 “내가 떨림을 잡았어. 이쪽으로 로봇 보내.”':
@@ -682,6 +734,8 @@ export function expedition(store){
     if(k==='B')return brief.extra||side[map.aux];
     if(k==='F'){
       const [job,why,done,obstacle]=map.pair;
+      if(key()==='1-1'&&!map.oldLanding)return [job,'사진 끝이 물에 닿는다. 먼저 리안과 물살을 막자.',
+        '리안이 착륙대 아래로 밀려드는 물을 얼렸다. “아직 왼쪽이 처져 있어. 겨울아, 받침 좀 옮겨 줘!”',obstacle];
       if(key()==='1-5'){
         const via=s.visited.includes('F')?s.rapidCrossing:s.repairs?.['1,4'];
         if(via)return ['리안과 수레 뒤쪽 받치기',
@@ -772,6 +826,10 @@ export function expedition(store){
     if(!Array.isArray(a.work[k])){
       a.layout={slot,...labPreset(a.day,a.site,k)};
       if(a.layout.storm&&map.oldStorm)delete a.layout.storm;
+      if(a.layout.landing){
+        if(map.oldLanding)delete a.layout.landing;
+        else {a.layout.pick=a.pick;a.layout.boards=s.bridge;}
+      }
       if(a.layout.roofRadio){
         if(map.oldReceiver)delete a.layout.roofRadio;
         else a.layout.westTower=a.facts['14-1']?.fact==='whiteRadio';
@@ -779,7 +837,10 @@ export function expedition(store){
       if(key()==='2-3'&&map.labels.B!=='사진 받침')delete a.layout.atticPhoto;
       if(key()==='13-6'&&map.oldDawn)delete a.layout.dawn;
       if(a.layout.dawn)a.layout.pair=a.facts['13-5']?.fact==='together';
-      if(key()==='1-2'&&k==='B'&&a.escape?.signalDry===true)a.layout.lantern=true;
+      if(key()==='1-2'&&k==='B'){
+        if(map.oldTrail)delete a.layout.trailLight;
+        if(a.escape?.signalDry===true)a.layout.lantern=true;
+      }
       if(a.layout.atticPhoto==='A')a.layout.photoClip=s.photoClip;
       if(a.layout.cartScan)a.layout.track=facts()['12-3']?.fact||'';
       if(a.layout.trackLock){
@@ -832,6 +893,11 @@ export function expedition(store){
         s.evidence=lab.trace;
         a.facts[key()]={...s.evidence};
       }
+      if(a.layout?.trailLight&&lab.receipt)s.strip=lab.receipt.light;
+      if(key()==='1-3'&&station==='A'&&a.layout?.wetRail&&lab.receipt?.paired)
+        a.facts[key()]={fact:'railEcho',memory:brief.clue,text:brief.clue};
+      if(key()==='1-2'&&station==='A'&&s.strip)
+        a.facts[key()]={fact:'trailBadge',light:s.strip,memory:brief.clue,text:brief.clue};
       if(a.layout?.sign==='B'&&lab.receipt){
         s.channel=lab.receipt.channel;s.flowMemory=lab.receipt.memory;
       }
@@ -850,6 +916,10 @@ export function expedition(store){
         if(a.layout.sign&&s.flowMemory)s.evidence.memory=s.flowMemory+'\n'+s.evidence.memory;
         a.facts[key()]={...s.evidence};
         brief={...brief,clue:s.evidence.memory};
+      }
+      if(a.layout?.landing&&station==='B'&&lab.receipt){
+        a.facts[key()]={...lab.receipt};
+        a.log[Math.max(0,a.log.length-1)]='드론은 무전기만 배달했다. '+lab.receipt.memory;
       }
       if(lab.port==='intake'){
         s.evidence=lab.receipt;
@@ -903,7 +973,7 @@ export function expedition(store){
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
-    get instrument(){return (a.layout?.sign||a.layout?.waterDial||a.layout?.roofRadio||a.layout?.atticPhoto||a.layout?.dawn||a.layout?.trackLock||a.layout?.boothDoor||a.layout?.storm||a.layout?.yard)&&lab?map.labels[station]:lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종','기록기','식당 창'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
+    get instrument(){return (a.layout?.trailLight||a.layout?.landing||a.layout?.sign||a.layout?.waterDial||a.layout?.roofRadio||a.layout?.atticPhoto||a.layout?.dawn||a.layout?.trackLock||a.layout?.boothDoor||a.layout?.storm||a.layout?.yard)&&lab?map.labels[station]:lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종','기록기','식당 창'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];

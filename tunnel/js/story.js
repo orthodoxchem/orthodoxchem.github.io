@@ -266,6 +266,12 @@ export function createStory(env) {
       const active=options.tick?.(g,S.dt);
       if(short&&active===false){S.goal=null;hud.hot=null;return false;}
       if(g.pass&&nearGoal(g))break;
+      // 목표 바로 앞에서 마지막 걸음보다 먼저 누른 조사. 같은 목표·시야·거리일 때만 한 번 받아들인다.
+      if(g.arriving>0){
+        g.arriving-=S.dt;
+        if(g.arriving>=-1e-8&&nearGoal(g))break;
+        if(g.arriving<=0)U('toast',g.label,'표시된 곳까지 조금만 더 가까이 와.',1.4);
+      }
       if(g.act==='float' && sim.floating(me) && dist(me,g)<=g.r) {
         if(options.autoRise) break;
         g.label=options.raised||'떠 있는 동안 기록하기';
@@ -461,7 +467,15 @@ export function createStory(env) {
     if(hud.talk){ S.advance=true; return; }
     const g=S.goal;
     if(!g||S.lock) return;
-    if(!nearGoal(g)){if(!g.away?.())U('toast',g.label,'바닥의 표시를 따라 조금 더 가까이 와.',1.5);return;}
+    if(!nearGoal(g)){
+      const closing=(g.x-me.x)*me.vx+(g.y-me.y)*me.vy;
+      if(short&&g.act==='interact'&&!g.pass&&!g.accept&&!g.rhythm&&!g.low&&!g.other&&!g.away&&
+        closing>.04&&dist(me,g)<=g.r+.21&&dist(me,g)>g.r){
+        g.arriving=.12;return;
+      }
+      if(!g.away?.())U('toast',g.label,'바닥의 표시를 따라 조금 더 가까이 와.',1.5);
+      return;
+    }
     if(g.pass||S.used)return;
     if(g.low&&me.stance!=='sit'&&me.stance!=='crawl'){
       U('toast','아래 틈을 봐야 해',short&&api?.touch?'앉기를 누른 뒤 사용을 눌러.':'C로 앉거나 Z로 엎드린 뒤 E를 눌러.',2.6);return;

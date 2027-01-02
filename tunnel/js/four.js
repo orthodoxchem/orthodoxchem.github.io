@@ -1139,20 +1139,29 @@ export function fourScript(t){
     art.gate?.({flask});
     S.allowWalkAhead=true;
     yield* focus(73.48,15.46,-.12);
-    const inside=['방금 지나온 통로로 돌아가.','도윤이가 5호차 입구에서 움직이지 못하고 있어.'];
+    const inside=['방금 지나온 통로로 돌아가.','5호차 안 배식 카트 옆에 도윤이가 있어.'];
+    let pastCart=false;
     let outside=false;
     yield* reach([67.45,15.34,.95],'카트 옆 도윤에게 돌아가기',
       inside,{r:1.16,face:[doyun.x,doyun.y],place:'5호차 통로',reason:'도윤이가 혼자 남았다',
         arrival:'도윤의 상태 살피기',atHint:'도윤이가 아직도 손잡이를 잡고 있어. 손을 살펴봐.',
         tick(g){
           steadyCart();flask.y=m(.35+waterDepth(S.flood.visibleLevel??S.flood.level))+.028;
-          if(outside===(me.y>=18.82))return;
-          outside=!outside;
+          const past=me.y<18.82&&me.x<66.24;
+          if(outside===(me.y>=18.82)&&past===pastCart)return;
+          pastCart=past;
+          outside=me.y>=18.82;
+          if(past){
+            g.reason='카트 옆 도윤을 지나쳤다';
+            hints('카트를 지나쳤어. 유리문 앞에서 옆문 쪽으로 돌아와.','도윤이가 배식 카트 손잡이를 놓지 못하고 있어.');
+            return;
+          }
           g.reason=outside?'사다리로 가기 전에 도윤을 데려오자':'도윤이가 혼자 남았다';
           if(outside)hints('리안이 잡은 옆문으로 다시 들어가.','좌석 사이 통로를 따라 배식 카트로 돌아가.');
           else hints(...inside);
         },
         away(){
+          if(pastCart){U('toast','차민서','지나쳤어! 도윤이는 카트 옆에 있어!',2.3);return true;}
           if(Math.hypot(me.x-doyun.x,me.y-doyun.y)<1.6){
             U('toast','차민서','도윤이 앞 통로로 돌아와. 손이 안 펴지나 봐.',2.3);return true;
           }
@@ -1234,10 +1243,10 @@ export function fourScript(t){
     const result={four:true,title:'터널 밖으로',lines:['한겨울 · 홍리안 · 차민서 · 권도윤',F.strap?'민서의 가방끈은 끝까지 끊어지지 않았다.':'물에 잠긴 가방 하나가 끝까지 카트를 받쳤다.']};
     result.lines.push('사다리 아래 '+Math.floor(exitDepth(F.level)*100)+'cm · '+(F.signalDry?'도윤이 손등에서 느낀 박자로 비상등을 세 번 깜빡였다.':'물이 94cm 파란 띠를 덮었다. 비상등은 두고 넷이 함께 나왔다.'));
     api.ending(result);U('fade',0,1.25);yield* wait(2.63);
-    yield* say(1,'단체 사진 올린 뒤로 단톡방에 아무도 안 들어왔어. …겨울아, 저 소리 들려?');
+    yield* say(1,'아침에 올린 단체 사진… 그 뒤론 단톡방에 아무 말도 없어. …겨울아, 저 소리 들려?');
     const cue=beat=>safe(mods().ending,'drone',beat);
     cue('search');snd('whoosh');yield* animate(1.18,()=>{});
-    const raised=F.signalDry?'도윤에게 옆에 둔 비상등으로 신호를 부탁한다':'리안에게 휴대폰 불빛으로 신호를 부탁한다';
+    const raised=F.signalDry?'도윤에게 들고 있는 비상등을 깜빡여 달라고 한다':'리안에게 휴대폰 불빛으로 신호를 부탁한다';
     const wave=(yield* choose('ridge','능선 위 드론이 우리를 지나친다. 어떻게 부를까?',
       [raised,'민서와 손을 흔들며 소리친다']))===1;
     if(wave){

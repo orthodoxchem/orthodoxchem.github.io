@@ -1,5 +1,6 @@
 // 단편은 비상 해치의 새벽, 장편은 부서진 달이 보이는 야영지.
 import { THREE } from './lib.js';
+import {makeCatchScene} from './ridgeCatch.js';
 import { m, hash, clamp } from './const.js';
 
 // 침수 열차 밖. 배경과 시설은 m 단위로 만들고 학생과 카메라는 본편 좌표계를 유지한다.
@@ -122,6 +123,16 @@ function rescueDeck(engine){
     box(0,0,z,k,k,.019,mat,sensor).rotation.z=Math.PI/4;
   }
   pole(0,-.096,0,.042,.049,steel,airframe);
+  // 정차대에서 다리에 끼이는 빨간 끈. 무전기와 함께 내리지 않고 기체 쪽 배달 고리에 남는다.
+  const picture=new T.Group();picture.name='red-cord-photo';airframe.add(picture);
+  picture.position.set(-.049,-.095,.081);
+  strut([0,0,0],[-.085,-.148,.046],.0046,red,picture);
+  const print=new T.Group();print.position.set(-.085,-.148,.046);picture.add(print);
+  box(0,-.055,0,.159,.119,.005,ivory,print);
+  box(0,-.05,.004,.14,.074,.003,painted(0x396882),print);
+  box(.04,-.037,.007,.032,.03,.003,amber,print);
+  box(-.019,-.078,.007,.071,.017,.003,dark,print);
+  box(0,-.006,.006,.018,.014,.004,red,print);
   const beacon=new T.Sprite(new T.SpriteMaterial({map:engine.tex.load('assets/tex/glow.webp',true),
     color:0xffce7e,blending:T.AdditiveBlending,transparent:true,depthWrite:false,fog:false}));
   beacon.position.set(0,.047,.158);airframe.add(beacon);
@@ -146,10 +157,15 @@ function rescueDeck(engine){
   strut([-.052,.182,0],[-.073,.19,0],.006,white,radio);
   strut([-.073,.19,0],[-.15,.136,.004],.011,ink,radio).name='bent-aerial';
   strut([-.146,.139,.004],[-.165,.125,.006],.011,amber,radio);
+  let cargo=null,drawCargo=null,ridgePanel=false;
   let flying=false,unroll=false,airtime=0,progress=0,drop=0;
   let leaving=false,flightTime=0;
   let searching=false,turning=false,ack=-1,approachX=null,arm=false,away=0;
   function drone(beat){
+    if(beat?.supply){
+      ridgePanel=false;camera.zoom=1;camera.clearViewOffset();
+      cargo=beat.supply;drawCargo??=makeCatchScene({T,m,deck,box,pole,painted,steel,ink,emit});return;
+    }
     if(beat==='called'){leaving=true;waiting.visible=false;offline.visible=true;return;}
     flying=true;flight.visible=true;
     if(beat==='search'){searching=true;return;}
@@ -159,6 +175,7 @@ function rescueDeck(engine){
     }
     if(beat==='radio'||beat==='ridge')unroll=true;
     if(beat==='ridge'){
+      ridgePanel=true;
       // 2부 첫 입력은 1부에서 무전기가 내려온 바로 그 높이에서 시작한다.
       leaving=false;flightTime=0;cable.visible=true;airtime=1.25;
       progress=drop=1;ctx.answered=true;ctx.wave=0;ctx.signalTime=4;
@@ -184,6 +201,8 @@ function rescueDeck(engine){
     const farX=(searching?sweep:approachX??-1)*Math.min(4.65,aperture*(13.7+z)*.78);
     const x=farX+(nearX-farX)*u+.49*Math.sin(progress*Math.PI)+phase*.029;
     const y=4.62+(2.155+extra-4.62)*u+.024*Math.sin(airtime*3.4);
+    picture.rotation.z=-.095+.12*Math.sin(airtime*3.9)-.21*(1-u);
+    print.rotation.y=.11+.26*Math.sin(airtime*2.05);print.rotation.x=.21+.12*Math.sin(airtime*4.3);
     const az=-13.7+(z-dist+13.7)*u;
     airframe.position.set(x,y,az);airframe.rotation.set(.021+.16*(1-u),-.34+.24*u,.056*Math.cos(airtime*2.04));
     for(let i=0;i<rotors.length;i++)rotors[i].rotation.y+=dt*(i%2?-1:1)*(64+i*2.4);
@@ -215,6 +234,7 @@ function rescueDeck(engine){
   }
   const ctx={four:true,aftermath:true,firstAid:true};
   function enter(c,flags){
+    cargo=null;ridgePanel=false;drawCargo?.(null);camera.zoom=1;camera.clearViewOffset();radio.visible=true;
     leaving=false;flightTime=0;cable.visible=true;
     waiting.visible=true;offline.visible=false;
     flying=unroll=flight.visible=false;airtime=progress=drop=0;
@@ -232,7 +252,23 @@ function rescueDeck(engine){
     ctx.wave=clamp(ctx.wave+(arm&&ack<.3?2.6:-1.85)*dt,0,1);
     const ratio=engine.size.w/Math.max(1,engine.size.h);
     const u=clamp(t/2.84,0,1),v=u*u*(3-2*u);
-    camera.aspect=ratio;camera.fov=ratio<1?66:53;camera.updateProjectionMatrix();
+    // 2부 송신 패널에만 적용한다. 건지기와 1부 재시작 시 원래 투영으로 돌아간다.
+    camera.aspect=ratio;camera.fov=ratio<1?66:53;
+    if(ridgePanel){
+      const {w,h}=engine.size;
+      camera.zoom=1;
+      // field.css .summit과 같은 폭의 오른쪽 패널을 제외한 영역에 드론과 세 사람을 맞춘다.
+      if(w>0&&h>0&&h<=620&&ratio>=13/9){
+        const card=Math.max(Math.min(300,w*.56),w*.48);
+        camera.zoom=clamp((w-card-20)/(.8*h),.6,1);
+        camera.setViewOffset(w,h,card/2+.023*h*camera.zoom,-h*.15,w,h);
+      }else if(w>0&&h>0&&h<640){
+        // 정사각형 근처에서 시야각이 달라져도 상단 버튼과 송신창 사이에 담는다.
+        const top=54,bottom=200,span=ratio>=1?.58:.44;
+        camera.zoom=clamp((h-top-bottom)/(span*h),.35,1);
+        camera.setViewOffset(w,h,0,(bottom-top)/2-.09*h*camera.zoom,w,h);
+      }else camera.clearViewOffset();
+    }else camera.updateProjectionMatrix();
     const aperture=Math.tan(camera.fov*Math.PI/360)*ratio;
     const z0=Math.max(.36,1.34/aperture-1.1),z=Math.max(1.15,1.71/aperture-1.35);
     camera.position.set(m(.037*Math.sin(t*1.26)),m(.51+1.102*v+.011*Math.sin(t*2)),m(z0+v*(z-z0)));
@@ -243,6 +279,7 @@ function rescueDeck(engine){
       light.intensity=.18+1.15*bright;glow.material.opacity=.34+.51*bright;
     }
     c?.tickStage?.(dt,t,ctx);
+    if(cargo){radio.visible=false;drawCargo(cargo,t,camera,ratio,engine.size.h);}
   }
   return {scene,camera,enter,draw,drone};
 }

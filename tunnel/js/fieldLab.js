@@ -1,3 +1,4 @@
+import {landingTray} from './landingTray.js';
 import {signFilm} from './signFilm.js';
 import {signFlow} from './signFlow.js';
 import {atticPhoto} from './atticPhoto.js';
@@ -13,6 +14,7 @@ import {cartScout} from './cartScout.js';
 import {portTask} from './portTask.js';
 import {intakeTask} from './intakeTask.js';
 import {tagScout} from './tagScout.js';
+import {railScout} from './railScout.js';
 import {roomScout} from './roomScout.js';
 import {boothScout} from './boothScout.js';
 import {bridgeScout} from './bridgeScout.js';
@@ -30,6 +32,7 @@ import {fountainScout} from './fountainScout.js';
 import {pondScan} from './pondScan.js';
 import {flowerScout,bloom} from './flowerScout.js';
 import {stationRubbing} from './stationRubbing.js';
+import {trailLight} from './trailLight.js';
 // 현장 장비 8종. 상태는 세션 안에만 두고, 빛·물·신호는 같은 상태에서 계산해 그린다.
 // solution()은 검사용 초기 해법의 복사본이다. 조작 화면은 플레이어의 입력만 반영한다.
 const MINT='#86e7cd', INK='#101f2c', PALE='#edf6f3', AMBER='#ffbf77', DIM='#91abb9', EDGE='#426075';
@@ -96,12 +99,15 @@ export function labPreset(day,site,station){
   const port=({'7-5B':'gutter','8-1B':'galley','8-1A':'serving','10-6B':'forms','10-6A':'intake'})[key];
   return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',boothScan:key==='8-4B',bridgeScan:key==='3-6B',pondScan:key==='5-2B',...(key==='8-6A'?{deckScan:true}:{}),...(key==='13-2A'?{foldScan:true}:{}),flowerScan:key==='4-5B',flowerCall:key==='4-5A',
     ...(key==='2-3A'||key==='2-3B'?{atticPhoto:station}:{}),
+    ...(key==='1-2B'?{trailLight:true}:{}),
+    ...(key==='1-3A'?{wetRail:true}:{}),
     ...(key==='9-2A'||key==='9-2B'?{sign:station}:{}),
     ...(key==='14-1A'?{roofRadio:true}:{}),
     ...(key==='14-2B'?{cartScan:true}:key==='14-2A'?{trackLock:true}:{}),
     ...(key==='14-4B'?{rainMic:true}:{}),
     ...(key==='14-5A'?{boothDoor:true}:{}),
     ...(key==='4-6B'||key==='4-6A'?{yard:true}:{}),
+    ...(key==='1-1B'?{landing:true}:{}),
     ...(key==='5-1B'||key==='5-1A'?{storm:true}:{}),
     ...(key==='11-1B'?{shutterScan:true}:{}),
     ...(key==='9-4B'?{fountainScan:true}:key==='9-4A'?{fountain:true}:{}),
@@ -119,16 +125,18 @@ export function createLab(kind,seed=0,day=1,options={}){
   if(typeof factory!=='function')throw new RangeError('알 수 없는 현장 장비');
   const level=day<4?0:day<8?1:day<12?2:3;
   const rng=random(seed+(options.offset??0),day,kind);
-  const scout=options.boothScan?boothScout:options.tagScan?tagScout:options.caseCamera?caseCamera:options.pondScan?pondScan:options.flowerScan?flowerScout:options.bridgeScan?bridgeScout:options.roomScan?roomScout:null;
+  const scout=options.boothScan?boothScout:options.wetRail?railScout:options.tagScan?tagScout:options.caseCamera?caseCamera:options.pondScan?pondScan:options.flowerScan?flowerScout:options.bridgeScan?bridgeScout:options.roomScan?roomScout:null;
   // B의 카메라와 A의 호출기는 같은 벨을 본다. fieldGame에서 B에 더한 3967을 되돌려 같은 음을 표시한다.
   const lead=scout===flowerScout?echoNotes(random((seed+6033)%10000+(offsetBySite['4-5A']??0),day,'echo'),level)
     .slice(0,2).map(n=>tonesText[n]).join(' · '):'';
-  const lab=options.sign==='A'?signFilm({svg,box,line,txt,dot,grid,btn},options):
+  const lab=options.trailLight?trailLight({svg,box,line,dot,txt,grid,btn},options):
+    options.sign==='A'?signFilm({svg,box,line,txt,dot,grid,btn},options):
     options.sign==='B'?signFlow({svg,box,line,txt,dot,grid,btn},options):
     options.roofRadio?roofRadio({svg,line,box,dot,txt,grid,btn},options.westTower):
     options.atticPhoto?atticPhoto({svg,line,box,dot,txt,grid,btn,note},options.atticPhoto==='B',options.photoClip):
     options.dawn&&kind==='echo'?gateDawn({svg,line,box,dot,txt,grid,btn},options.pair):
     options.dawn&&kind==='pipe'?railSpout({svg,line,box,dot,txt,grid,btn}):
+    options.landing?landingTray({svg,box,line,txt,dot,grid,btn},options):
     options.rubbing?stationRubbing({svg,box,line,txt,dot,grid,btn},options.rubbing):
     options.waterDial?waterDial({svg,box,line,txt,dot,grid,btn},options):
     options.port==='forms'||options.port==='intake'?intakeTask({svg,box,line,txt,dot,grid,btn},options.port):

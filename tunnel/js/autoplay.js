@@ -27,6 +27,8 @@ export function createAuto(){
     };
     face(gx,gy);
     if(d<=g.r*.94&&story.nearGoal(g)){
+      // 정비로의 안내 지점은 두 손잡이 사이다. 직접 옆으로 걸어 등과 봉을 맞춘다.
+      if(g.pickBar){face(...g.face);inp.mx=1;return;}
       const brake=story.hud.tug;
       if(brake?.lead){
         face(...g.face);
