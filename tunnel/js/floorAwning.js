@@ -97,6 +97,8 @@ function frame(cam,map,s,ratio){
   // 카메라가 플레이어를 따라온 만큼만 창 쪽을 본다. 직접 방향을 돌리면 이 보정은 적용하지 않는다.
   const w=clamp(1-1.4*Math.abs(cam.position.x-s.x),0,1);
   const back=selecting?Math.max(1.32,1.72/(Math.max(ratio,.34)*Math.tan(cam.fov*Math.PI/360))-.36):read?(narrow?1.10:.60):narrow?1.42:.82;
+  // 세로에서 은결의 두 눈이 창의 오른쪽 기둥에 가리지 않도록 한다.
+  if(read&&narrow)cam.position.x-=.26*w;
   cam.position.z+=(s.z+back-cam.position.z)*w;
   cam.position.y+=((read?1.08:1.27)-cam.position.y)*w;
   cam.rotation.x+=((read?-.11:selecting?-.19:-.32)-cam.rotation.x)*w;

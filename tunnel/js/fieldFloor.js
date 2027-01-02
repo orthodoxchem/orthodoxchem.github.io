@@ -20,7 +20,10 @@ import {floorPhoto} from './floorPhoto.js';
 import {floorReel} from './floorReel.js';
 import {floorRoll} from './floorRoll.js';
 import {floorRunoff} from './floorRunoff.js';
-const actions=[floorRunoff,floorRoll,floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorTeam,floorCrossing];
+import {floorLanding} from './floorLanding.js';
+import {floorSiphon} from './floorSiphon.js';
+import {floorWindow} from './floorWindow.js';
+const actions=[floorWindow,floorSiphon,floorLanding,floorRunoff,floorRoll,floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorTeam,floorCrossing];
 
 export const floorFor=map=>actions.find(a=>a.key===map.day+'-'+(map.site+1));
 

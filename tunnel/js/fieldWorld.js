@@ -982,6 +982,7 @@ export function createFieldWorld(engine,chars){
   function working(a,motion,amount){
     const q=a.idle.q,model=(a.id===0?chars._hostBody:chars._chars[a.id]).model;
     const scale=a.node.scale.x;
+    if(motion==='count'&&platform?.poseHand)return platform.poseHand(a,model,amount,chars._ikArm);
     if(motion==='team'||motion==='cover'){
       const [tx,ty,tz]=a.target;
       const {position,rotation}=a.node,dx=tx-position.x,dz=tz-position.z;
@@ -1121,13 +1122,13 @@ export function createFieldWorld(engine,chars){
   function camera(s,W,H,bob,dt){
     const ratio=W/H,top=Math.min(H*.24,80),bottom=Math.min(H*.33,112);
     const firstPerson=s.mode==='first',center=(H+top-bottom)*.5;
-    const cam=firstPerson?first:over;
+    let cam=firstPerson?first:over;
     if(firstPerson){
       first.fov=ratio<.88?85:drone?82:76;first.aspect=ratio;
       first.position.set(px,py+1.034+bob,pz);
       let pitch=-.201;
       const stop=s.tiles[s.z][s.x];
-      if(s.floor?.balance){
+      if(s.floor?.focus===s.focus&&s.floor.balance){
         pitch=-.65;first.fov=Math.max(first.fov,86);
       }else if(s.floor?.point[0]===s.x&&s.floor.point[1]===s.z&&s.floor.focus==='A'){
         const ease=clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1);
@@ -1229,6 +1230,7 @@ export function createFieldWorld(engine,chars){
       over.left=-sw/2;over.right=sw/2;over.top=sh/2;over.bottom=-sh/2;
       over.position.set(X,31*d+.17,Z+31*c);over.rotation.set(-tilt,0,0);
     }
+    if(platform?.detail?.(first,prop,s,ratio))cam=first;
     cam.setViewOffset(W,H,0,H*.5-center,W,H);cam.updateProjectionMatrix();cam.updateMatrixWorld();
     return cam;
   }
@@ -1307,7 +1309,9 @@ export function createFieldWorld(engine,chars){
     actorState=s;
     const stage=s.floor||s.solvedFloor;
     platform=stage?floorFor(map):null;
-    actionGrip=s.floor?platform?.grip?.(stage.q,map,s):null;
+    // 발판을 조작하다가 다른 단서를 먼저 보러 갈 수 있다. 구조물은 남기고 손과 카메라는 풀어 준다.
+    const active=!!s.floor&&s.floor.focus===s.focus;
+    actionGrip=active?platform?.grip?.(stage.q,map,s):null;
     const rows=s.tiles||map.tiles,stamp=rows.join('')+(s.rescue?'*':'')+
       (stage?JSON.stringify(stage.q)+(stage.meter||'')+(stage.actors&&platform?.key!=='14-6'?s.x+','+s.z:''):'');
     if(layout!==stamp){layout=stamp;level=s.level||map.level||[];repairs=s.repairs||{};board(rows);}
@@ -1342,16 +1346,16 @@ export function createFieldWorld(engine,chars){
     const here=s.tiles[s.z][s.x],atWork=s.floor?.balance||actionGrip?false:'FCABP'.includes(here)&&!s.visited.includes(here);
     const lean=atWork?clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1):0;
     const still=clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1);
-    const operating=s.floor&&s.floor.point[0]===s.x&&s.floor.point[1]===s.z;
+    const operating=active&&s.floor.point[0]===s.x&&s.floor.point[1]===s.z;
     const cart=platform?.key==='3-6'&&s.z===map.marks.A[1]&&Math.abs(s.x-1.5)<1;
     const lift=platform?.key==='13-4'&&operating&&stage.q.fixed<4;
-    const work=actionGrip?'team':cart?'cart':lift?'lift':s.floor?.balance&&platform.key==='7-3'?'balance':'';
+    const work=actionGrip?(actionGrip.motion||'team'):cart?'cart':lift?'lift':s.floor?.balance&&platform.key==='7-3'?'balance':'';
     hero.target=actionGrip?.hero;
     const facing=actionGrip?Math.atan2(hero.target[0]-s.x,hero.target[2]-s.z):
       cart||lift?yaw+Math.atan2(Math.sin(PI-yaw),Math.cos(PI-yaw))*still:yaw+Math.sin(PI/2-yaw)*lean;
     pose(hero,px-(cart||lift?0:.28*lean),py,pz-(cart?.268*still:lift?-.12*still:.18*lean),
-      facing,s.mode!=='first',weight,work,still);
-    const custom=companions(s,e,cue?.actors||s.floor?.actors);
+      facing,s.mode!=='first'||!!(active&&s.floor.showHero&&!s.lookAway&&s.dir===s.floor.face),weight,work,still);
+    const custom=companions(s,e,cue?.actors||(active?s.floor?.actors:null));
     if(F&&!custom){
       if(ally.positioned){previous.ax=ally.node.position.x;previous.az=ally.node.position.z;ally.positioned=false;}
       const x=s.ally?previous.prevX:F.x,z=s.ally?previous.prevZ:F.z;

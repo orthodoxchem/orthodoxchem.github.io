@@ -1,4 +1,5 @@
 import {roomScout} from './roomScout.js';
+import {bridgeScout} from './bridgeScout.js';
 // 현장 장비 8종. 상태는 세션 안에만 두고, 빛·물·신호는 같은 상태에서 계산해 그린다.
 // solution()은 검사용 초기 해법의 복사본이다. 조작 화면은 플레이어의 입력만 반영한다.
 const MINT='#86e7cd', INK='#101f2c', PALE='#edf6f3', AMBER='#ffbf77', DIM='#91abb9', EDGE='#426075';
@@ -62,14 +63,15 @@ const offsetBySite={
 export function labPreset(day,site,station){
   const key=day+'-'+(site+1)+station;
   // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
-  return {roomScan:key==='2-2A',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
+  return {roomScan:key==='2-2A',bridgeScan:key==='3-6B',westSignal:key==='3-4B',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
 }
 export function createLab(kind,seed=0,day=1,options={}){
   const factory={power,mirror,balance,echo,pipe,tide,radio,rove}[kind];
   if(typeof factory!=='function')throw new RangeError('알 수 없는 현장 장비');
   const level=day<4?0:day<8?1:day<12?2:3;
   const rng=random(seed+(options.offset??0),day,kind);
-  const lab=kind==='rove'&&options.roomScan?roomScout({svg,line,txt,box,dot,note,grid,btn,dx,dy}):factory(rng,level,options);
+  const scout=options.bridgeScan?bridgeScout:options.roomScan?roomScout:null;
+  const lab=kind==='rove'&&scout?scout({svg,line,txt,box,dot,note,grid,btn,dx,dy}):factory(rng,level,options);
   let closed=false;
   return {
     title:lab.title,get goal(){return lab.goal;},get hint(){return lab.hint;},
@@ -601,8 +603,10 @@ function tide(rng,l){
 }
 
 // 저장 신호와 수신 신호를 같게 한다. 고단계의 큰 다이얼은 위상축도 함께 돌린다.
-function radio(rng,l){
+function radio(rng,l,{westSignal=false}={}){
   const base=18+rng(12),target=[4+rng(17),rng(8)],coupled=Math.max(l-1,0);
+  // 앞서 맞춘 서문 방송 주파수로 고정한다.
+  if(westSignal)target[0]=34-base;
   const deltas=[[-4,-coupled],[4,coupled],[-1,0],[1,0],[0,-1],[0,1]];
   function change([f,p],i){
     const [df,dp]=deltas[i];
@@ -611,7 +615,7 @@ function radio(rng,l){
   }
   const candidates=search(target,s=>s[0]*8+s[1],s=>deltas.map((_,i)=>[i,change(s,i)]).filter(p=>p[1]))
     .filter(({s,path})=>path.length>=3+l&&path.length<=4+l&&s[0]!==target[0]&&s[1]!==target[1]);
-  const initial=pick(candidates,rng);
+  const initial=westSignal?{s:[target[0],mod(target[1]-3,8)],path:[4,4,4]}:pick(candidates,rng);
   let now=initial.s;
   // 주파수·위상 다이얼은 그대로 두고 마지막 사흘에는 증폭기와 감쇠기를 따로 연결한다.
   const gainStage=l===3;
@@ -623,10 +627,10 @@ function radio(rng,l){
   function difference(){
     return [target[0]-now[0],mod(target[1]-now[1]+4,8)-4];
   }
-  const desc=coupled?'큰 다이얼은 위상도 '+(45*coupled)+'°씩 돌려. 작은 다이얼로 주파수만 조절할 수 있어.':'먼저 주파수를 맞춰. 그다음 위상을 돌리면 파도가 옆으로 움직여.';
+  const desc=westSignal?'서문 방송과 같은 주파수야. 녹음이 세 눈금 늦어. 위상을 앞으로 돌려 봐.':coupled?'큰 다이얼은 위상도 '+(45*coupled)+'°씩 돌려. 작은 다이얼로 주파수만 조절할 수 있어.':'먼저 주파수를 맞춰. 그다음 위상을 돌리면 파도가 옆으로 움직여.';
   return {
-    title:gainStage?'무전기 파형과 신호 세기 맞추기':'무전기의 주파수와 위상 맞추기',
-    goal:gainStage?'주파수와 위상 차이를 없애고 실선의 높이도 점선과 맞추자.':'녹음에 남은 점선 신호에 실선을 겹쳐 잡음을 없애자.',
+    title:westSignal?'서문 중계기 · 점검 녹음':gainStage?'무전기 파형과 신호 세기 맞추기':'무전기의 주파수와 위상 맞추기',
+    goal:westSignal?'위상을 맞춰 어느 기둥으로 가야 하는지 듣자.':gainStage?'주파수와 위상 차이를 없애고 실선의 높이도 점선과 맞추자.':'수신기의 실선을 점선으로 표시된 기준 신호에 맞춰 녹음을 열자.',
     get hint(){
       if(gainStage&&gain!==gainTarget&&now.every((v,i)=>v===target[i]))
         return '세기는 1~8칸이야. 증폭은 3칸 더하고 감쇠는 2칸 빼. 둘을 한 번씩 쓰면 1칸만 높일 수 있어.';
@@ -639,13 +643,15 @@ function radio(rng,l){
         if(next<1||next>8){this.feedback=next<1?'더 낮출 수 없어. 증폭부터 해 봐.':'8칸을 넘어. 먼저 감쇠로 낮춰 봐.';return false;}
         gain=next;
       }else{
+        if(westSignal&&i<4)return false;
         const s=change(now,i);
         if(!s){this.feedback='다이얼 끝에 닿았다. 작은 다이얼이나 반대 방향을 써 봐.';return false;}
         now=s;
       }
       const [f,p]=difference();this.done=!f&&!p&&gain===gainTarget;
-      this.feedback=this.done?'두 신호가 겹쳤다. 녹음의 잡음이 가라앉는다.':
+      this.feedback=this.done?'두 신호가 맞았다. 녹음이 재생된다.':
         f?(f>0?'실선의 진동이 더 느려. 주파수를 높여 봐.':'실선이 더 빠르게 떨려. 주파수를 낮춰 봐.'):
+        p&&westSignal?(Math.abs(p)===1?'“…번째 기둥 밑길…”':'“…기둥… 길…”')+' 위상을 '+(p>0?'＋':'−')+' 쪽으로 '+Math.abs(p)+'칸 더.':
         p?'주파수가 맞았다. 위상을 '+(p>0?'＋':'−')+' 방향으로 돌려.':
         '주파수와 위상이 맞았다. 증폭과 감쇠로 높이를 '+gainTarget+'칸에 맞춰.';
     },
@@ -660,7 +666,7 @@ function radio(rng,l){
       const [df,dp]=difference();
       s+=txt(14,19,'기록 신호 ┅',AMBER,16,'start')+txt(406,19,'수신기  '+(base+now[0])+' kHz    '+now[1]*45+'°',MINT,16,'end')+
         `<polyline points="${wave(now,gain)}" stroke="${MINT}" stroke-width="3.5" fill="none"/><polyline points="${wave(target,gainTarget)}" stroke="${AMBER}" stroke-width="2.5" fill="none" stroke-dasharray="5 4"/>`+
-        txt(12,151,'주파수 차이  '+Math.abs(df)+' kHz',df?PALE:MINT,17,'start')+txt(407,151,'위상 차이  '+Math.abs(dp)*45+'°',dp?PALE:MINT,17,'end');
+        txt(12,151,'주파수 조절  '+(df>0?'＋':df<0?'−':'✓ ')+Math.abs(df)+' kHz',df?PALE:MINT,17,'start')+txt(407,151,'위상 조절  '+(dp>0?'＋':dp<0?'−':'✓ ')+Math.abs(dp)*45+'°',dp?PALE:MINT,17,'end');
       if(gainStage){
         s+=txt(12,181,'세기 '+gain+'칸',MINT,16,'start')+txt(407,181,'목표 '+gainTarget+'칸',AMBER,16,'end');
         for(let j=1;j<=8;j++){
@@ -670,7 +676,7 @@ function radio(rng,l){
         }
       }
       return svg(gainStage?193:162,s,'주파수 차이 '+Math.abs(df)+' 킬로헤르츠, 위상 차이 '+Math.abs(dp)*45+'도'+(gainStage?', 세기 '+gain+'칸 목표 '+gainTarget+'칸':''))+
-        grid(3,[0,2,4,1,3,5].map(i=>{
+        grid(westSignal?2:3,(westSignal?[4,5]:[0,2,4,1,3,5]).map(i=>{
           const k=i>>1,sign=i%2?'＋':'−',label=['큰 다이얼','작은 다이얼','위상'][k];
           return btn(i,label+'<small>'+sign+['4 kHz','1 kHz','45°'][k]+'</small>');
         }))+(gainStage?grid(2,[btn(6,'증폭 ＋3칸','fl-on'),btn(7,'감쇠 −2칸','fl-warn')]):'');

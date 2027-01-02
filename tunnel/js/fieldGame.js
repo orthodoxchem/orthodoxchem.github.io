@@ -7,6 +7,14 @@ import {coast} from './evidenceCoast.js';
 import {signal} from './evidenceSignal.js';
 import {floorFor,refreshFloor,playFloor} from './fieldFloor.js';
 const investigations={...mountain,...coast,...signal};
+// 회상에서 예전 여정을 다시 읽을 때 최근 재도전으로 대사가 바뀌지 않게 한다.
+function replyFor(r,record){
+  if(r.reply)return r.reply;
+  const pond=(record.latest?.[5]||record.days[4])?.facts?.['5-2']?.fact;
+  if(r.day===6&&r.pick===1&&pond==='handle')
+    return '겨울 “어제 발판도 내가 들어 올렸잖아. 이번엔 내가 잡을게. 넌 좀 앉아.”';
+  return cases[r.day-1].options[r.pick].reply;
+}
 
 // 그날 첫 보급품의 안주머니. 본편의 길찾기에 필요한 사실은 가방 없이도 얻는다.
 export const pockets=[
@@ -73,6 +81,7 @@ export function expedition(store){
     closeLab();
     chapter=cases[a.day-1];brief=chapter.sites[a.site];map=makeMap(a.day,a.site,brief);
     if(!a.work)a.work={};
+    if(a.day===6)a.reply??=replyFor(a,record);
     a.facts??={};
     // 구버전 송신기에서 중단했어도 녹음은 당시에 남긴 문장 그대로 들려준다.
     if(key()==='14-6'&&a.team?.state?.record){
@@ -145,6 +154,13 @@ export function expedition(store){
     if(s.solvedFloor?.focus===k)return [s.solvedFloor.title,'',s.solvedFloor.msg];
     if(k==='A'&&key()==='1-1'&&s.solvedFloor?.focus==='C')
       return [brief.job,'작은 거울로는 잠깐 멈췄을 뿐이야. 정차대 반사경으로 빛을 모아 기체 밑의 마름모에 보내자.',brief.after];
+    if(key()==='3-4'&&k==='A'){
+      const via=s.repairs?.['10,3'];
+      const tip=via==='power'?'도윤 “내가 떨림을 잡았어. 이쪽으로 로봇 보내.”':
+        via==='board'?'리안 “네가 놓은 판을 따라 로봇도 건너왔어. 저기 표 꽂힌 거 보여?”':
+        s.tiles[3][10]==='!'?'로봇 앞에 흔들리는 발판이 있다. 도윤에게 부탁하거나 구조판을 쓰면 바로 건널 수 있다. 남쪽으로도 길이 돌아간다.':brief.why;
+      return [brief.job,tip,brief.after];
+    }
     if(k==='A')return [evidence()?.job||brief.job,brief.why,brief.after];
     if(k==='B')return brief.extra||side[map.aux];
     if(k==='F'){
@@ -159,6 +175,9 @@ export function expedition(store){
       }
       return [job,why,allyLines[a.day-1][a.site]+'\n'+clue,obstacle];
     }
+    if(k==='C'&&key()==='6-6'&&a.facts['6-5']?.fact==='siphon')return [
+      '물이 빠진 자리에 난 바퀴 자국 따라가기','출구를 비우니 화물대 쪽으로 두 줄이 이어진다.',
+      '사이펀으로 물을 뺀 자리에서 바퀴 자국을 따라왔다. '+brief.pre];
     if(k==='C')return ['현장 단서 살피기',brief.why,brief.pre||brief.why];
     if(k==='P')return ['비상 가방 챙기기','지도에서 우회 거리를 확인하자.','구조판 한 개와 능력 한 번을 얻었다.'+(a.site<5?' 다음 현장에서도 능력 한 번이 추가된다.':'')];
     if(a.site===5&&a.day===14)return ['중앙 홀에서 우리 반과 합류하기','선생님과 친구들이 2번 승강장 앞에서 기다리고 있다.',''];
@@ -172,7 +191,7 @@ export function expedition(store){
     save();return true;
   }
   function joint(){
-    if(!s||s.floor||s.lost||s.tiles[s.z][s.x]!==s.focus)return null;
+    if(!s||s.floor?.focus===s.focus||s.lost||s.tiles[s.z][s.x]!==s.focus)return null;
     return s.focus==='F'?encounter(a.day,a.site):s.focus==='A'?evidence():null;
   }
   function openTeam(reset=false){
@@ -200,7 +219,7 @@ export function expedition(store){
   function closeLab(){lab?.dispose();lab=null;kind=station=null;}
   function openLab(reset=false,muted=false){
     closeLab();
-    if(s.floor)return false;
+    if(s.floor?.focus===s.focus)return false;
     const k=s.tiles[s.z][s.x];
     if(k!==s.focus||!['A','B'].includes(k)||s.lost||joint())return false;
     station=k;kind=k==='A'?brief.puzzle:map.aux;
@@ -253,6 +272,7 @@ export function expedition(store){
     if(a.site===5){
       const day=a.day,run={day,pick:a.pick,pack:a.pack,fails:a.fails,spent:a.spent,seconds:Math.round(a.seconds),facts:a.facts};
       if(day===1&&a.escape)run.escape={...a.escape};
+      if(a.reply)run.reply=a.reply;
       const fresh=day>record.days.length;
       if(fresh)record.days.push(run);
       else (record.latest??={})[day]=run;
@@ -265,7 +285,7 @@ export function expedition(store){
   function time(dt){if(a){a.seconds+=dt;record.elapsed+=dt;}}
   return {get record(){return record;},get active(){return a;},get map(){return map;},get chapter(){return chapter;},
     get site(){return brief;},get s(){return s;},get lab(){return lab;},get station(){return station;},
-    get joint(){return joint();},openTeam,assist,prioritize,operate,
+    reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
     get instrument(){return items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
