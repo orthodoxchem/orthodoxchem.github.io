@@ -68,6 +68,21 @@ export function expedition(store){
     return '운전 기록  서관 '+t(g.westAt)+' 개방 · 동관 '+t(g.eastAt)+' 개방 · '+t(g.westAt+3)+' 서관 세 줄 통과';
   }
   function supportName(){
+    if(key()==='4-6'){
+      // 수조나 반사경을 이미 열었다면 재시도 전까지 예전 장치와 안내를 보존한다.
+      map.oldYard=!a.layout?.yard&&(Array.isArray(a.work.A)||Array.isArray(a.work.B)||s.visited.includes('B'));
+      brief=chapter.sites[a.site];
+      if(!map.oldYard){
+        map.labels.A='투광 거울';map.labels.B='거울 받침';
+        brief={...brief,job:'불이 켜지는 온실 찾기',why:'비가 더 세졌다. 온실 셋 중 애들이 머문 대기실은 어디일까?',
+          pre:'조명대에 적혀 있다. “지붕 마름모에 불빛을 비추세요. 야간 대기실은 파란 불이 켜집니다.”',
+          clue:'문 앞에는 물과 식량이 네 묶음. 한 병에 그려진 파란 선이 민서의 표찰과 이어졌다. 유리 너머 노란 우산 끝이 가만히 보인다.',
+          after:'도윤 “다리 앞에 손난로도 딱 네 개였잖아. 누가 우리 올 줄 알았나 봐.”',
+          extra:['물에 잠긴 거울 들어 올리기','조명대가 한쪽으로 기울었다. 받침 오른쪽의 추를 옮겨 보자.',
+            '도윤이 양쪽 걸쇠를 걸었다. 물 밖으로 올라온 거울에 조명대 빛이 비친다.']};
+      }
+      return;
+    }
     if(key()==='14-5'){
       // 옛 호출기를 연 빈 배열도 이미 시작한 장비다. 재개·초기화까지 원래 음을 쓴다.
       map.oldDoor=!a.layout?.boothDoor&&(Array.isArray(a.work.A)||s.visited.includes('A'));
@@ -312,6 +327,10 @@ export function expedition(store){
       const kit=(record.latest?.[8]||record.days[7])?.night?.fact;
       if(kit==='chalkLine'||kit==='blankTicket')a.stationKit=kit;
     }
+    if(day===13){
+      const letter=(record.latest?.[12]||record.days[11])?.night?.fact;
+      if(letter==='warmTogether'||letter==='warmLetter')a.warm=letter;
+    }
     if(day===11){
       const last=record.latest?.[10]||record.days[9];
       const receipt=last?.facts?.['10-6']?.fact;
@@ -321,6 +340,11 @@ export function expedition(store){
       if(receipt==='deskLetter')a.reply=pick===1?
         '민서 “어제 글씨 보고 나니까 목소리도 생각나. 이름 한 번만 들으면 돼. 그다음엔 같이 찾아볼게.”':
         '민서 “어제 글씨 보고 나니까 목소리도 생각나. 들으면 바로 알 것 같아.” '+reply;
+    }
+    if(day===14){
+      const night=(record.latest?.[13]||record.days[12])?.night?.fact;
+      if(night==='lampRian')a.reply='리안이 작업등을 들던 손으로 내 손을 잡았다. '+replyFor(a,record);
+      if(night==='lampDoyun')a.reply='도윤이 내 쪽으로 한 걸음 물러섰다. '+replyFor(a,record);
     }
     // 6일과 8일에도 이번 지상 여정의 첫날 기억을 쓴다. 터널만 따로 다시 플레이해도 바뀌지 않는다.
     if(day===1||day===6||day===8){
@@ -373,6 +397,11 @@ export function expedition(store){
     save();return true;
   }
   function job(k=s.focus){
+    if(key()==='4-6'&&!map.oldYard){
+      if(k==='C')return ['조명대 설명 읽기','잠깐, 저 그림은 대기실 표지 아니야?',brief.pre];
+      if(k==='A'&&lab?.inside)return ['물병에 남은 그림 맞추기','파란 등 아래에 물과 식량이 네 묶음 놓여 있다. 한 병에 반쪽짜리 파도가 있다.',brief.after];
+      if(k==='A')return [brief.job,'거울을 돌려 세 지붕의 마름모를 비추자. 대기실이 있는 온실만 파란 불이 켜진다.',brief.after];
+    }
     if(key()==='14-5'&&!map.oldDoor){
       if(k==='C')return ['문 위의 방송선 따라가기','어느 문이 오늘 쓰는 송신실로 이어질까?',brief.pre];
       if(k==='A')return [brief.job,'도윤 “문은 내가 잡을게. 겨울아, 네가 먼저 길을 봐 줘.”',brief.after];
@@ -408,6 +437,10 @@ export function expedition(store){
     }
     if(key()==='13-1'&&map.hands){
       if(k==='C')return ['서관 창에 누가 왔는지 보기',brief.why,brief.pre];
+      if(k==='F'&&a.warm)return ['리안과 창가 물길 얼리기','물살이 센 곳을 리안과 얼리면 식당 창으로 바로 갈 수 있다.',
+        (a.warm==='warmTogether'?'리안 “민서랑 같이 인사하고 싶은데 여기선 우산만 보인대.”':
+          '민서 “리안아, 은결이 손난로로 녹인 손이잖아. 네가 먼저 흔들어.”')+
+        ' 리안이 물살을 얼리고 흰 식탁보를 폈다. “이걸 창에 걸자. 뒤에서 비추면 손 그림자가 보일 거야.”',map.pair[3]];
       if(k==='F')return ['리안과 창가 물길 얼리기','물살이 센 곳을 리안과 얼리면 식당 창으로 바로 갈 수 있다.',
         '리안 “발밑은 얼렸어. 식탁보를 창에 걸고 뒤에서 비추자. 손 그림자라면 멀리서도 보일 거야.”',map.pair[3]];
     }
@@ -611,6 +644,10 @@ export function expedition(store){
         else {a.layout.route=facts()['13-6']?.fact||'';a.layout.cart=a.facts[key()]?.fact;}
       }
       if(a.layout.rainMic)a.layout.trail=s.visited.includes('F');
+      if(a.layout.yard){
+        if(map.oldYard)delete a.layout.yard;
+        else a.layout.flowerMap=a.facts['4-3']?.fact==='flowerMap';
+      }
       if(a.layout.boothDoor){
         if(map.oldDoor)delete a.layout.boothDoor;
         else {a.layout.bell=a.facts['14-4']?.fact||'';a.layout.role=a.facts[key()]?.fact||'';}
@@ -704,7 +741,7 @@ export function expedition(store){
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
-    get instrument(){return (a.layout?.dawn||a.layout?.trackLock||a.layout?.boothDoor)&&lab?map.labels[station]:lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종','기록기','식당 창'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
+    get instrument(){return (a.layout?.dawn||a.layout?.trackLock||a.layout?.boothDoor||a.layout?.yard)&&lab?map.labels[station]:lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종','기록기','식당 창'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];

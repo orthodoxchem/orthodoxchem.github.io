@@ -266,7 +266,7 @@ export function makeGuide({tale,ui,root,onReach}){
         help=g.lightCue.help+(touch?' · 자동 이동 버튼':' · G 자동 이동');
       }
     }
-    const range=here?'도착':distance()||'경로 확인';
+    const range=here?'도착':g.walkLeft||distance()||'경로 확인';
     h.nav={id:g.id,title:arrival||g.label,reason:g.reason,place:place(g),range,help,near:here,key:k,walking,arrow,path:here?null:path};
     el.hidden=!!pass;
     el.disabled=!!rest;

@@ -245,6 +245,11 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
     yield* followExit(t);
     send(13,75.23,19.40,3.25,2.08);
     yield* say(1,'열차 쪽 물은 막았어. 근데 사다리 앞에 셔터가 내려왔어!');
+    // 노란 이동등과 사다리에 달린 구조 신호용 등을 먼저 구별한다.
+    yield* focus(74.93,21.38,-.18,.36);
+    yield* say(1,exitDepth(S.flood.level)<signalLine?
+      '저 파란 줄이 94cm야. 물이 거기 닿기 전에 덮개를 열면 신호용 비상등도 꺼낼 수 있어.':
+      '파란 줄까지 물이 찼어. 비상등은 두고 가자. 내 폰으로 신호를 보낼게.');
     send(22,east,22.58,3.38,-Math.PI/2);
     yield* focus(east,22.62,-.07,.62);
     yield* together();
@@ -279,7 +284,7 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
   };
   U('toast','차민서',api.touch?'창을 보면서 오른쪽으로 천천히 걸어.':'창을 본 채로 D를 짧게 눌러서 걸어 봐.',3.3);
   let lastCue='',reply='';
-  yield* reach([73.12,19.95,1.2],'사다리 옆 난간에서 도윤 비추기',lightTips,{
+  yield* reach([73.12,19.95,1.2],'난간 끝까지 도윤의 발밑 비추기',lightTips,{
     r:.79,reason:'도윤의 발밑에 노란 빛을 맞춘다',atHint:lightTips[0],
     tick(g,dt){
       const lane=me.y>19&&me.y<21.04,prev=q.doyun;
@@ -298,6 +303,8 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
       if(q.lit)spoken=false;
       g.x=end?67.22:Math.max(west+.12,q.doyun-(q.lit?1.08:.5));
       g.face=[q.doyun,22.58];
+      // 즉시 돌아가야 하는 위치는 g.x, 남은 거리는 도윤이 안전하게 걸은 만큼만 줄어든다.
+      g.walkLeft=end?'난간 끝':(Math.max(1,Math.ceil((q.doyun-west)*7.5))/10).toFixed(1)+' m 남음';
       g.arrival=end?'민서에게 이동등 건네기':q.lit?'도윤과 나란히 걷기':'빛 다시 맞추기';
       // 방향은 난간을 바라볼 때만 고정된다. 옆이나 뒤를 보면 현재 화면의 이동키를 표시한다.
       const waiting=q.lit&&!end&&q.lamp<q.doyun-.67;
@@ -320,7 +327,7 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
         t.hints(reply,waiting?'도윤이 불빛 가운데에 오면 다시 움직여.':'물에 비친 빛 안에 도윤의 발이 들어오게 해.');
       }
       g.reason=cue==='lost'?'도윤이 멈췄다. 불빛을 맞추자':cue==='wait'?'도윤이 따라올 때까지 잠깐 멈추자':
-        cue==='lane'?'창가 난간으로 돌아가자':cue==='pass'?'민서에게 이동등을 넘기자':'물에 비친 빛 안에 도윤을 두자';
+        cue==='lane'?'창가 난간으로 돌아가자':cue==='pass'?'민서에게 이동등을 넘기자':'노란 불빛을 도윤의 발에 맞춰 걷자';
       g.atHint=reply;hud.quest.text=g.reason;
       // 안내점이 이동하는 도중에 'E 조사'가 깜빡이지 않도록 도착 판정은 마지막 창에서만 한다.
       g.r=end&&q.lit?.97:0;

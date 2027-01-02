@@ -1,4 +1,5 @@
 import {gateDawn} from './gateDawn.js';
+import {lampBeam,roofLight} from './glassYard.js';
 import {boothDoor} from './boothDoor.js';
 import {railSpout} from './railSpout.js';
 import {rainMic} from './stationBell.js';
@@ -91,6 +92,7 @@ export function labPreset(day,site,station){
     ...(key==='14-2B'?{cartScan:true}:key==='14-2A'?{trackLock:true}:{}),
     ...(key==='14-4B'?{rainMic:true}:{}),
     ...(key==='14-5A'?{boothDoor:true}:{}),
+    ...(key==='4-6B'||key==='4-6A'?{yard:true}:{}),
     ...(key==='11-1B'?{shutterScan:true}:{}),
     ...(key==='9-4B'?{fountainScan:true}:key==='9-4A'?{fountain:true}:{}),
     ...(key==='10-5B'?{earLead:true}:{}),
@@ -116,6 +118,8 @@ export function createLab(kind,seed=0,day=1,options={}){
     options.port==='forms'||options.port==='intake'?intakeTask({svg,box,line,txt,dot,grid,btn},options.port):
     options.port?portTask({svg,box,line,txt,dot,grid,btn},options):
     kind==='pipe'&&options.rainMic?rainMic({svg,line,box,dot,txt,grid,btn},options.trail):
+    kind==='tide'&&options.yard?lampBeam({svg,line,box,dot,txt,grid,btn},options.flowerMap):
+    kind==='mirror'&&options.yard?roofLight({svg,line,box,dot,txt,grid,btn},options.flowerMap):
     kind==='echo'&&options.boothDoor?boothDoor({svg,line,box,dot,txt,grid,btn},options.bell,options.role):
     kind==='balance'&&options.earLead?earLead({svg,line,box,dot,txt,grid,btn},options.north):
     kind==='tide'&&options.handScreen?diningHands({svg,line,box,dot,txt,grid,btn},options.liftShade):
@@ -139,7 +143,7 @@ export function createLab(kind,seed=0,day=1,options={}){
       return lab.act(index)!==false;
     },
     rubbing:options.rubbing,get trace(){return lab.trace;},
-    get cue(){return lab.cue;},get receipt(){return lab.receipt;},
+    get inside(){return lab.inside;},get cue(){return lab.cue;},get receipt(){return lab.receipt;},
     get solved(){return !!lab.done;},
     get feedback(){return lab.feedback||'';},
     solution:()=>lab.path.slice(),

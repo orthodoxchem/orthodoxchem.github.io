@@ -10,7 +10,9 @@ import {eighthNight} from './eighthNight.js';
 import {ninthNight} from './ninthNight.js';
 import {tenthNight} from './tenthNight.js';
 import {eleventhNight} from './eleventhNight.js';
-const episodes=[lodgeNight,secondNight,thirdNight,cabinNight,fourthNight,fifthNight,sixthNight,eighthNight,ninthNight,tenthNight,eleventhNight];
+import {twelfthNight} from './twelfthNight.js';
+import {thirteenthNight} from './thirteenthNight.js';
+const episodes=[lodgeNight,secondNight,thirdNight,cabinNight,fourthNight,fifthNight,sixthNight,eighthNight,ninthNight,tenthNight,eleventhNight,twelfthNight,thirteenthNight];
 const episode=d=>episodes.find(e=>e.day===d);
 export function nightWatches(record,save){
   const run=d=>record.latest?.[d]||record.days[d-1];

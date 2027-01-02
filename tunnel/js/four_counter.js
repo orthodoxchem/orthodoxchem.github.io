@@ -260,6 +260,11 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
   const end=through?[59.64,15.86,.93]:[59.64,17.22,.93];
   function giveHandle(strength){
     // 가방은 겨울의 등에 있다. 민서의 오른손만 노란 고리와 같은 좌표를 쓴다.
+    // 고리를 쥔 동안 시선은 자유롭게 두되, 등은 민서에게 내준다.
+    if(paired&&phase!=='start'){
+      const back=Math.atan2(me.y-min.y,me.x-min.x);
+      me.dir=back+.45*Math.sin(view.yaw-back);
+    }
     const step=Math.min(1,Math.hypot(me.vx,me.vy)/2);
     const x=me.x-.38*Math.cos(me.dir),z=me.y-.38*Math.sin(me.dir);
     const y=(me.stance==='crawl'?.69:me.stance==='sit'?1.28:1.68)+.026*step*Math.sin(me.walk*6)-.018;
@@ -363,9 +368,17 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     const gap=dist(min,me.x,me.y);
     dash=me.sprint?dash+dt:Math.max(0,dash-2*dt);
     if(gap>2.42||(dash>.31&&gap>1.27))return false;
+    // 짐 앞에서 서성인 발자국은 되짚지 않는다. 민서 몸이 통과할 수 있는
+    // 가장 최근 위치로 잇되, 선반을 끼고 돌 때는 모퉁이 자국을 남긴다.
+    for(let i=line.length-1;i>0;i--){
+      const [x,z]=line[i],n=Math.ceil(dist(min,x,z)/.07);
+      let open=true;
+      for(let j=1;j<=n;j++){
+        if(sim.block(lerp(min.x,x,j/n),lerp(min.y,z,j/n))){open=false;break;}
+      }
+      if(open){line.splice(0,i);break;}
+    }
     while(line.length>1&&dist(min,...line[0])<.17)line.shift();
-    // 두 걸음 앞을 따라잡았으면 지나온 지점도 지워야 다음 모퉁이로 진행한다.
-    if(line.length>2&&dist(min,...line[0])<.29&&sim.los(min.x,min.y,...line[2]))line.splice(0,2);
     const [tx,tz]=line[0];
     const len=dist(min,tx,tz)||1;
     const amount=Math.min(len,dt*(me.sprint?1.44:3.61),Math.max(0,gap-.88));

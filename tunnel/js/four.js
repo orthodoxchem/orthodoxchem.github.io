@@ -1141,7 +1141,7 @@ export function fourScript(t){
       t.record('last',true);
     };
     approachLadder=yield* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRail});
-    if(signalDry(S.flood.level))U('toast','홍리안','파란 띠가 94cm야. 그 전에 덮개 열리면 비상등도 챙길게!',3.6);
+    if(signalDry(S.flood.level))U('toast','홍리안','덮개부터 밀어! 비상등은 내가 볼게.',3.6);
     yield* cross('ladder','사다리 위로 올라가기',{
       '5호차':['5호차 끝 옆문으로 나가.','리안이가 오른쪽 옆문을 잡고 있어. 거기까지 달려!'],
       outside:['물빛 고리를 따라 비상 사다리로 가.','열차 바깥, 사다리 맨 아래 발판까지 붙어!']
@@ -1167,14 +1167,14 @@ export function fourScript(t){
     snd('hatch');U('fade',1,.72);yield* wait(.92);
     art.clear();S.ending=true;S.eye=0;hud.quest=null;hud.steps=[];S.power=1;
     const result={four:true,title:'터널 밖으로',lines:['한겨울 · 홍리안 · 차민서 · 권도윤',F.strap?'민서의 가방끈은 끝까지 끊어지지 않았다.':'물에 잠긴 가방 하나가 끝까지 카트를 받쳤다.']};
-    result.lines.push('사다리 아래 '+Math.floor(exitDepth(F.level)*100)+'cm · '+(F.signalDry?'도윤이 비상등으로 세 번 신호를 보냈다.':'물이 94cm 파란 띠를 덮었다. 비상등은 두고 넷이 함께 나왔다.'));
+    result.lines.push('사다리 아래 '+Math.floor(exitDepth(F.level)*100)+'cm · '+(F.signalDry?'도윤이 손등을 두드리던 박자로 비상등을 세 번 깜빡였다.':'물이 94cm 파란 띠를 덮었다. 비상등은 두고 넷이 함께 나왔다.'));
     api.ending(result);U('fade',0,1.25);yield* wait(2.63);
     yield* say(1,'겨울아, 아침에 찍은 단체 사진 봐. 이번엔 너도 나왔어. …다른 애들은 어디 있지?');
     const cue=beat=>safe(mods().ending,'drone',beat);
     cue('search');snd('whoosh');yield* animate(1.18,()=>{});
-    const raised=F.signalDry?'도윤의 파란 비상등':'리안의 휴대폰 불빛';
+    const raised=F.signalDry?'도윤에게 파란 비상등으로 신호를 부탁한다':'리안에게 휴대폰 불빛으로 신호를 부탁한다';
     const wave=(yield* choose('ridge','능선 위 드론이 우리를 지나친다. 어떻게 부를까?',
-      [raised+'을 기체 쪽으로 비춘다','민서와 손을 흔들며 소리친다']))===1;
+      [raised,'민서와 손을 흔들며 소리친다']))===1;
     if(wave){
       cue('wave');yield* say(13,'여기요! 여기 네 명 있어요! …어떡해, 그냥 가!');
       // 드론은 목소리보다 빛에 반응한다. 손을 흔들면 옆에서 친구가 빛을 보탠다.
