@@ -1,7 +1,9 @@
+import {viaduct} from './viaduct.js';
 import {hillCamera} from './hillCamera.js';
 import {deskBell} from './deskBell.js';
 import {dynamo} from './ridgePost.js';
 import {lodgeCall} from './lodgeCall.js';
+import {stairDrain} from './stairDrain.js';
 import {postFilm} from './postFilm.js';
 import {printShop} from './printShop.js';
 import {landingTray} from './landingTray.js';
@@ -26,6 +28,7 @@ import {railScout} from './railScout.js';
 import {skidScout} from './skidScout.js';
 import {roomScout} from './roomScout.js';
 import {boothScout} from './boothScout.js';
+import {ticketScout} from './ticketScout.js';
 import {bridgeScout} from './bridgeScout.js';
 import {freightLatch} from './freightLatch.js';
 import {caseCamera} from './caseCamera.js';
@@ -107,11 +110,13 @@ export function labPreset(day,site,station){
   // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
   const port=({'7-5B':'gutter','8-1B':'galley','8-1A':'serving','10-6B':'forms','10-6A':'intake'})[key];
   return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',boothScan:key==='8-4B',bridgeScan:key==='3-6B',pondScan:key==='5-2B',...(key==='8-6A'?{deckScan:true}:{}),...(key==='13-2A'?{foldScan:true}:{}),flowerScan:key==='4-5B',flowerCall:key==='4-5A',
+    ...(key==='3-4A'?{ticketScan:true}:{}),
     ...(key==='2-3A'||key==='2-3B'?{atticPhoto:station}:{}),
     ...(key==='4-2A'||key==='4-2B'?{printShop:station}:{}),
     ...(key==='1-2B'?{trailLight:true}:{}),
     ...(key==='1-3A'?{wetRail:true}:{}),
     ...(key==='1-5B'?{skidScan:true}:{}),
+    ...(key==='3-5A'?{stairDrain:true}:{}),
     ...(key==='9-2A'||key==='9-2B'?{sign:station}:{}),
     ...(key==='14-1A'?{roofRadio:true}:{}),
     ...(key==='14-2B'?{cartScan:true}:key==='14-2A'?{trackLock:true}:{}),
@@ -119,6 +124,7 @@ export function labPreset(day,site,station){
     ...(key==='1-6B'?{floatMast:true}:{}),
     ...(key==='14-5A'?{boothDoor:true}:{}),
     ...(key==='4-6B'||key==='4-6A'?{yard:true}:{}),
+    ...(key==='3-2A'||key==='3-2B'?{viaduct:station}:{}),
     ...(key==='3-3A'||key==='3-3B'?{hill:station}:{}),
     ...(key==='2-1A'?{deskBell:true}:{}),
     ...(key==='1-4B'||key==='1-4A'?{post:station}:{}),
@@ -154,6 +160,8 @@ export function createLab(kind,seed=0,day=1,options={}){
     options.dawn&&kind==='echo'?gateDawn({svg,line,box,dot,txt,grid,btn},options.pair):
     options.dawn&&kind==='pipe'?railSpout({svg,line,box,dot,txt,grid,btn}):
     options.seedTray?seedTray({svg,line,box,dot,txt,grid,btn},options):
+    options.viaduct?viaduct({svg,box,line,dot,txt,grid,btn},options):
+    options.ticketScan?ticketScout({svg,box,line,dot,txt,grid,btn,note},options.access):
     options.hill?hillCamera({svg,box,line,dot,txt,grid,btn},options):
     options.deskBell?deskBell({svg,box,line,dot,txt,grid,btn}):
     options.post==='A'?postFilm({svg,line,box,dot,txt,grid,btn}):
@@ -181,6 +189,7 @@ export function createLab(kind,seed=0,day=1,options={}){
     kind==='rove'&&options.fountainScan?fountainScout({svg,line,txt,box,dot,grid,btn},fountainPlan(mod(seed-3967,10000))):
     kind==='rove'&&options.shutterScan?shutterScout({svg,line,txt,box,dot,grid,btn},options.footSteps):
     kind==='rove'&&options.foldScan?foldScout({svg,line,txt,box,dot,grid,btn},options):
+    kind==='pipe'&&options.stairDrain?stairDrain({svg,line,txt,box,dot,grid,btn},options.nozzle):
     kind==='rove'&&options.deckScan?deckScout({svg,line,txt,box,dot,grid,btn},options.lens):
     kind==='rove'&&scout?scout({svg,line,txt,box,dot,note,grid,btn,dx,dy},scout===pondScan?!!options.rimClear:lead):factory(rng,level,options);
   let closed=false;
@@ -610,8 +619,9 @@ function pipe(rng,l){
         else if(q>=0||!(ports[p]&(1<<d)))leaks.add(p+':'+d);
       }
     }
-    const exits=ids.every(i=>(pipes[i]&ports[i])===ports[i]);
-    return {wet,leaks,ok:wet.size===n&&!leaks.size&&exits};
+    const exits=ids.filter(i=>ports[i]&3),blocked=exits.filter(i=>(ports[i]&pipes[i])!==ports[i]);
+    const flowing=exits.filter(i=>wet.has(i)&&!blocked.includes(i)).length;
+    return {wet,leaks,blocked,flowing,count:exits.length,ok:wet.size===n&&!leaks.size&&flowing===exits.length};
   }
   return {
     title:'배관을 돌려 물길 잇기',
@@ -621,13 +631,15 @@ function pipe(rng,l){
     act(i){
       if(pipes[i]===15){this.feedback='네 갈래가 모두 열려 있어. 옆 칸을 돌려 봐.';return false;}
       pipes[i]=turn(pipes[i]);
-      const {wet,leaks,ok}=flow();this.done=ok;
+      const {wet,leaks,blocked,ok}=flow();this.done=ok;
       this.feedback=ok?'물이 모든 구간을 지나 출구로 흐른다.':wet.size===0?'입구가 막혀 있다. 왼쪽의 들어오는 화살표부터 맞춰.':
+        blocked.length&&wet.has(blocked[0])?(wet.size===n?'모든 칸에 물이 닿았지만 출구가 막혔어. ':'출구에서 물이 고여. ')+
+          (ports[blocked[0]]&1?'오른쪽':'아래쪽')+' 화살표가 있는 관을 출구로 돌려 봐.':
         leaks.size?'물이 '+leaks.size+'곳에서 새고 있다. 주황색 점 옆 관을 확인해.':'아직 물이 닿지 않은 관이 있어.';
     },
     view(){
-      const {wet,leaks}=flow();
-      return note('왼쪽 입구　● 누수　→ ↓ 출구',wet.size+' / '+n+'칸 연결')+
+      const {wet,leaks,blocked,flowing,count}=flow();
+      return note('물 '+wet.size+'/'+n+'칸 · 주황 점은 누수','출구 '+flowing+'/'+count+(blocked.length?' · 막힘':''))+
         grid(w,ids.map(i=>{
           const on=wet.has(i),c=on?MINT:'#91abb9',directions=[];
           let content='',tips='';
@@ -640,11 +652,13 @@ function pipe(rng,l){
             if(leaks.has(i+':'+d))tips+=dot(40+.66*ax,30+.66*ay,5,AMBER,INK);
             if(ports[i]&(1<<d)){
               const x=40+.79*ax,y=30+.76*ay;
-              tips+=dot(x,y,8,AMBER,INK)+arrow(x,y,d===2?0:d,INK);
+              const shut=d!==2&&blocked.includes(i);
+              tips+=dot(x,y,8,shut?'#ff937d':d===2?AMBER:on?MINT:PALE,INK)+arrow(x,y,d===2?0:d,INK);
+              if(shut)tips+=line(x-5*dy[d]+8*dx[d],y+5*dx[d]+8*dy[d],x+5*dy[d]+8*dx[d],y-5*dx[d]+8*dy[d],'#ff937d',3);
             }
           }
           content+=dot(40,30,7,c)+(directions.length===1?dot(40,30,4,INK):'');
-          const label=(Math.floor(i/w)+1)+'행 '+(i%w+1)+'열 '+directions.join(' ')+' 관 회전';
+          const label=(Math.floor(i/w)+1)+'행 '+(i%w+1)+'열 '+directions.join(' ')+' 관 회전'+(ports[i]===4?' · 입구':ports[i]?' · '+(ports[i]&1?'오른쪽':'아래쪽')+' 출구 '+(blocked.includes(i)?'막힘':on?'흐름':'물 없음'):'');
           return btn(i,`<svg viewBox="0 0 80 60" preserveAspectRatio="none" aria-hidden="true">${content+tips}</svg>`,
             'fl-tile'+(on?' fl-on':''),label);
         }),'fl-tilerow');

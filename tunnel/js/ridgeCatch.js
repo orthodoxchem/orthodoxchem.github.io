@@ -82,6 +82,7 @@ export function catchCue(p){
   if(!p.raised){
     if(fits(p)&&p.y>floor)return ['작업대에 내리는 중','도윤 “거기야, 그대로!”','다시 띄우기'];
     if(p.pick&&p.x<.69)return ['물이 판을 밀고 있다','노란 턱에 부딪히면 바로 띄우자.','물살 기다리기'];
+    if(p.x>landing&&!fits(p))return [item+' 다시 띄우기','작업대를 지나쳤어. 먼저 띄운 다음 왼쪽으로 당겨!','띄우기'];
     return [item+' 띄우기',p.x>bar?'작업대 위까지 조금만 더! 다시 띄워.':'지금이야. 노란 턱 위로 띄워!','띄우기'];
   }
   if(fits(p)&&p.y>=floor)return ['지금 내려놓기','바닥에 비친 빛이 작업대 안에 들어왔어!','내려놓기'];

@@ -28,9 +28,9 @@ function viewMask(ui,q,left){
   const bridge=box(-34,-39,68,45,'#225849',mint,5)+line(-22,-21,6,-21,white,5)+
     line(-22,-10,-6,-10,white,4)+line(17,-30,17,-10,mint,7)+line(-15,10,-15,36,ice,4)+line(15,10,15,36,ice,4)+line(-40,36,40,36,ice,3);
   if(spill)for(const [u,v] of [[-4,-3],[2,4],[5,-2],[-5,3],[1,0]]){
-    s+=group(303+crack*27+u,92+v,1,bridge,'opacity=".24"');
+    s+=group(303+crack*27+u,92+v,-1,bridge,'opacity=".24"');
   }
-  if(open)s+=group(303+pinhole*27,92,1,bridge);
+  if(open)s+=group(303+pinhole*27,92,-1,bridge);
   s+=txt(210,176,state,spill?ice:mint,18);
   const aria=(q.cover===0?'두 구멍이 열렸다':q.cover===-1?'왼쪽을 가렸다':'오른쪽을 가렸다')+'. '+state;
   return svg(188,s,aria);
@@ -49,8 +49,8 @@ function viewPlate(ui,q){
   s+=group(27,source,.75,glove(ui),'opacity=".99" transform-origin="0 0"')+dot(end,plate,4,gold);
   s+=txt(59,94,q.high>0?'위쪽':'아래쪽',white,15);
   let sky=box(-95,-59,190,118,'#365669','none',4);
-  for(let x=-86;x<=88;x+=29)sky+=line(x,41,x,58,'#547b8b',8);
-  sky+=line(-95,41,95,41,'#9cc4ca',3);
+  for(let x=-86;x<=88;x+=29)sky+=line(x,-41,x,-58,'#547b8b',8);
+  sky+=line(-95,-41,95,-41,'#9cc4ca',3);
   // 위를 가리키는 투영. 실제 표지는 거꾸로이며 방향은 두 사람이 판단한다.
   let sign=box(-65,-49,91,98,'#164834','#c9efe3',4);
   sign+=line(-18,-32,-18,9,mint,9)+line(-18,-32,-35,-14,mint,9)+line(-18,-32,-1,-14,mint,9);

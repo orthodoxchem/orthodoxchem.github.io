@@ -4,6 +4,7 @@ import {newPose, sampleClip, poseMix,BI,rotZ,rotY,rotX,aimBone} from './charanim
 import {floorFor} from './fieldFloor.js';
 import {installFountain} from './fountainWorld.js';
 import {arrivalStage} from './fieldArrival.js';
+import {padWalk} from './mirrorRescue.js';
 import {fishPlayer,packPlayer,playerSleeve,trayPaper} from './floorEarbuds.js';
 
 const PI=Math.PI, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -836,6 +837,10 @@ export function createFieldWorld(engine,chars){
     rope.light(0,0,0,.038,1,.035,0xff6243);
     keep(tag.finish());keep(rope.finish());
     drone.card=card;drone.cord=cord;
+    const shelf=new T.Group(),blocks=batch(shelf);
+    blocks.box(-1.48,-.713,.285,.64,.082,.45,0x85d7f2);
+    blocks.box(-1.37,-.75,.393,.59,.076,.41,0x5cacc8);
+    keep(blocks.finish());shelf.visible=false;hull.add(shelf);drone.ice=shelf;
   }
   function fly(s,dt){
     const {hull,blades,shade,pad,beam,X,Z,ox,oz}=drone;
@@ -861,12 +866,14 @@ export function createFieldWorld(engine,chars){
     if(drone.card){
       const {card,cord}=drone;
       card.visible=cord.visible=!s.visited.includes('B');
+      drone.ice.visible=card.visible&&s.photoBeam===2&&t>=.98;
       if(!card.visible)return;
       // 닿기 직전에 고리에서 빠진 끈이 왼쪽 다리 밑에 눌린다. 사진은 판 바깥으로 처진다.
       const r=clamp((t-.79)/.21,0,1),k=r*r*(3-2*r),swing=.053*(1-k)*Math.sin(3.75*elapsed);
       const ax=lerp(-.262,-.305,k),ay=lerp(-.143,-.495,k);
       const ex=lerp(-.595,-1.449,k)+swing,ey=lerp(-.559,-.51,k);
       card.position.set(ex,ey,.265);card.rotation.z=swing-.23*k;
+      card.rotation.x=drone.ice.visible?-1.03:0;
       cord.position.set((ax+ex)*.5,(ay+ey)*.5,.265);
       v.set(ex-ax,ey-ay,0);
       cord.scale.y=v.length();cord.quaternion.setFromUnitVectors(up,v.normalize());
@@ -877,6 +884,50 @@ export function createFieldWorld(engine,chars){
     const dye=pins[c][0];
     if(station&&'ABF'.includes(c)||map.deskBell&&'ABC'.includes(c))return;
     b.shadow(x+.04,y+.02,z+.07,.92,.72);
+    if(map.stair&&c==='A'){
+      // 물에 가린 마지막 계단과 배수로. 물줄기는 북쪽에 고정한 홈 바로 아래로 온다.
+      for(let i=0;i<4;i++){
+        const high=.342-i*.077;
+        box(x-.08,y+high*.5,z-.25+i*.176,.56,high,.167,0x596b78);
+        box(x-.08,y+high,z-.25+i*.176,.56,.018,.045,0xb0c4cf);
+      }
+      for(const d of [-1,1])box(x+d*.391,y+.454,z-.256,.039,.9,.066,steel);
+      box(x,y+.925,z-.256,.838,.104,.116,steel);
+      box(x+.343,y+.175,z,.177,.06,.56,0x386188);
+      return;
+    }
+    if(map.viaduct&&'ABC'.includes(c)){
+      if(c==='B'){
+        const tilt=map.leftLow?.16:-.16;
+        for(const side of [-1,1]){
+          box(x+side*.384,y+.405,z,.076,.81,.16,steel);
+          light(x+side*.384,y+.64,z,.08,.035,.165,0x8fe2c4);
+          rod(x+side*.36,y+.43,z,x+side*.36,y+.76,z,.015,black);
+        }
+        box(x,y+.56,z,.7,.175,.322,0x4b5c6e,tilt);
+        for(const side of [-1,1])box(x,y+.56,z+.174*side,.255,.031,.055,white,tilt);
+        box(x,y+.32,z,.65,.026,.37,0x366c87);
+        tube(x,y+.395,z,.075,.312,.075,0xfe8738,Math.PI/2);
+        for(const side of [-1,1])tube(x+side*.103,y+.395,z,.078,.038,.078,0xffeab6,Math.PI/2);
+        return;
+      }
+      for(const d of [-1,1]){
+        const X=x+d*.176,Y=c==='C'?1.02:.61,col=d===1?0x80efdb:0xffd57a;
+        box(X,y+Y/2,z,.046,Y,.046,steel);
+        if(c==='C'){
+          box(X,y+Y-.125,z,.299,.2,.063,black);
+          light(X,y+Y-.125,z,.23,.065,.065,col);
+          for(let j=0;j<(d===1?2:1);j++)box(X+j*.04-.02,y+Y-.125,z,.02,.08,.073,black);
+          rod(X,y+Y,z,X+.128*d,y+Y+.266,z,.018,steel);
+        }else{
+          box(X,y+Y,z,.321,.381,.253,black);
+          box(X,y+Y+.03,z,.266,.19,.263,0x215065);
+          for(let j=0;j<6;j++)light(X-.1+j*.04,y+Y+.03,z,.016,d<0?.008:.03+.094*Math.abs(Math.cos(2*j)),.268,col);
+          tube(X,y+Y-.122,z,.046,.3,.046,steel,0,0,Math.PI/2);
+        }
+      }
+      return;
+    }
     if(map.hill&&'ABC'.includes(c)){
       // 차광막의 두 광점, 창가의 장갑, 미닫이 관측판을 구별한다.
       for(const d of [-1,1]){
@@ -1155,6 +1206,20 @@ export function createFieldWorld(engine,chars){
       for(const s of [-1,1])for(const d of [-1,1])tube(x+s*.28,y+.15,z+d*.245,.24,.139,.24,black,PI/2);
       tube(x,y+.414,z,.061,.38,.061,steel);box(x,y+.61,z,.264,.13,.18,white);
       light(x,y+.61,z+.095,.141,.072,.02,0x7cf6ff);
+      if(map.ticketScan&&c==='A'){
+        // 카메라 왼편의 작은 등과 판 옆으로 넘어가는 관절. 뒤에는 학생표 일곱 묶음.
+        rod(x-.12,y+.59,z,x-.265,y+.55,z+.084,.038,steel);
+        rod(x-.265,y+.55,z+.084,x-.301,y+.7,z+.113,.034,steel);
+        box(x-.301,y+.707,z+.115,.121,.085,.076,black);
+        light(x-.301,y+.707,z+.156,.084,.062,.014,0xffdf92);
+        for(const side of [-1,1])box(x+side*.32,y+.52,z-.367,.038,1.028,.042,steel);
+        box(x,y+.915,z-.362,.738,.311,.051,0x2b586b);
+        for(let i=-3;i<=3;i++){
+          box(x+i*.09+.008,y+.966,z-.33,.067,.14,.014,0x8ebbc5);
+          box(x+i*.09-.008,y+.882,z-.314,.071,.132,.014,0xe5dbb7);
+          box(x+i*.09-.008,y+.885,z-.303,.055,.02,.007,0x367287);
+        }
+      }
       if(map.skid&&c==='B'){
         // 노란 차체 뒤쪽에 접어 둔 롤러와 양쪽 지지대.
         for(const d of [-1,1])rod(x+d*.162,y+.30,z-.19,x+d*.162,y+.496,z-.23,.058,steel);
@@ -1384,6 +1449,31 @@ export function createFieldWorld(engine,chars){
         cup.box(0,0,0,.197,.144,.258,amber);cup.box(-.102,0,0,.027,.059,.074,black);
         for(const x of [-.061,.061])cup.box(x,0,0,.024,.15,.265,0xa66631);
         keep(cup.finish());
+      }
+      if(map.stair&&pin.c==='A'){
+        const add=(name,draw)=>{
+          const group=new T.Group(),p=batch(group);group.name=name;
+          draw(p);keep(p.finish());pin.model.add(group);return group;
+        };
+        pin.outlet=add('홈통의 파란 관',p=>{
+          p.rod(0,.935,-.254,0,.935,-.069,.057,0x329ad9);
+          p.tube(0,.881,-.069,.136,.073,.136,amber);
+        });
+        pin.spill=add('마지막 계단을 가린 물살',p=>{
+          for(let i=-1;i<=1;i++){
+            p.rod(.025*i,.866,-.069,.047*i,.248,-.066,.021,0x66dafe,'lit');
+            p.rod(.047*i,.248,-.066,.082*i,.083,.33,.027,0x499fd8);
+          }
+        });
+        pin.downpipe=add('계단 배수관 두 개',p=>{
+          for(let i=0;i<2;i++){
+            const x=i*.219,y=.71-i*.229;
+            p.tube(x,y,-.069,.137,.068,.137,0x50b7e6);
+            p.rod(x,y,-.069,x+.219,y-.13,-.069,.048,0x327daa);
+            p.rod(x+.219,y-.13,-.069,x+.219,y-.21,-.069,.029,0x6df7cc,'lit');
+          }
+          p.rod(0,.854,-.069,0,.706,-.069,.035,0x66dafe,'lit');
+        });
       }
       if(day===9&&site===3&&pin.c==='A')fountain=installFountain({T,pin,map,scene,batch,keep,at});
       if(day===4&&site===4&&pin.c==='B'){
@@ -1791,14 +1881,14 @@ export function createFieldWorld(engine,chars){
     const pxSize=clamp(W/42,23,33),overPx=fp?0:H/scale;
     let goal=null;
     for(const m of markers){
-      const {tag,hoop,c}=m,task=s.floor?.focus===c?s.floor:null;
+      const {tag,hoop,c}=m,task=c==='F'&&s.photoBeam===1?{point:map.marks.A,marker:'반사경'}:s.floor?.focus===c?s.floor:null;
       (m.aim||m.focus).visible=false;
       const title=task?.marker||m.label;
       if(!m.pinsHere.has(title))m.pinsHere.set(title,badge(title,amber,true));
       const focus=m.pinsHere.get(title);
       m.aim=focus;
       const [x,z]=task?.point||[m.x,m.z],y=task?walkAt(x,z):at(x,z),done=s.visited?.includes(c);
-      if(task?.balance){
+      if(task?.balance||c==='F'&&Number.isInteger(s.padStart)&&!s.photoBeam){
         tag.visible=focus.visible=hoop.visible=m.model.visible=false;
         continue;
       }
@@ -1809,6 +1899,13 @@ export function createFieldWorld(engine,chars){
         const dz=here&&fp?.22*Math.cos(a)-(pair?.18:0)*Math.sin(a):pair?.21:here?-.04:0;
         m.model.position.set(x+dx,y,z+dz);m.model.visible=!done&&!task;
         if(drone?.card&&c==='B')m.model.visible=false;
+        if(m.outlet){
+          const nozzle=s.solvedFloor?.q.nozzle??s.floor?.q.nozzle;
+          const offset=nozzle===8?-.128:-.232;
+          m.model.visible=!done||!here;
+          m.outlet.position.x=m.spill.position.x=m.downpipe.position.x=offset;
+          m.spill.visible=!done;m.downpipe.visible=done;
+        }
         if(m.flower)m.flower.visible=elapsed%1.65<.71||elapsed%1.65>1.53;
         if(m.mast){
           m.model.visible=!task&&(!done||!here);
@@ -1884,10 +1981,10 @@ export function createFieldWorld(engine,chars){
     if(active&&cue?.grip)actionGrip=cue.grip;
     if(reunion)drawStage(s,step);
     const angle=PI-(s.dir||0)*PI/2;
-    const F=markers.find(m=>m.c==='F');
+    const F=markers.find(m=>m.c==='F'),pad=drone&&padWalk(s);
     if(!arrived){
       px=s.x;pz=s.z;py=walkAt(px,pz);yaw=angle;water=s.water||0;arrived=true;
-      previous={x:px,z:pz,prevX:px,prevZ:pz,ax:F?.x??px,az:F?.z??pz,active:false};
+      previous={x:px,z:pz,prevX:px,prevZ:pz,ax:pad?.[0]??F?.x??px,az:pad?.[1]??F?.z??pz,active:false};
       if(kit&&s.ally&&Number.isInteger(s.entry)){
         // 저장 복귀 때 쪽지를 든 동료와 겨울의 몸이 같은 칸에 포개지지 않게 한다.
         previous.ax=previous.prevX=px-[0,1,0,-1][s.entry];
@@ -1927,12 +2024,12 @@ export function createFieldWorld(engine,chars){
     if(F&&!custom){
       if(ally.positioned){previous.ax=ally.node.position.x;previous.az=ally.node.position.z;ally.positioned=false;}
       // 출구로 함께 걸을 때는 동료가 한 칸 앞에서 길을 안내한다.
-      const x=guide?.x??(s.ally?previous.prevX:F.x),z=guide?.z??(s.ally?previous.prevZ:F.z);
+      const x=pad?.[0]??guide?.x??(s.ally?previous.prevX:F.x),z=pad?.[1]??guide?.z??(s.ally?previous.prevZ:F.z);
       const a=PI-(s.entry??s.dir)*PI/2,face=here==='F'&&!s.ally&&s.mode==='first';
       const reading=s.ally&&s.floor?.balance&&['8-2','9-5'].includes(platform.key);
       const tx=reading?map.marks.A[0]+(s.x<map.marks.A[0]?.87:-.87):x+(s.ally?0:face?.27*Math.sin(a)-.193*Math.cos(a):.25);
       const tz=reading?map.marks.A[1]+.21:z+(s.ally?0:face?.27*Math.cos(a)+.193*Math.sin(a):-.135);
-      let aimX=tx,aimZ=tz;
+      let aimX=pad?x+.355:tx,aimZ=pad?z-.315:tz;
       if(!!previous.guiding!==!!guide){
         // 앞뒤를 바꿀 때 서로를 관통하지 않도록 한쪽 어깨를 비킨다.
         previous.guiding=!!guide;
@@ -1943,7 +2040,7 @@ export function createFieldWorld(engine,chars){
       const walking=Math.hypot(aimX-previous.ax,aimZ-previous.az);
       previous.ax=lerp(previous.ax,aimX,e);previous.az=lerp(previous.az,aimZ,e);
       const d=Math.hypot(px-previous.ax,pz-previous.az);
-      const facing=guide?PI-guide.d*PI/2:face?a-PI:Math.atan2(px-.28*lean-previous.ax,pz+.06*lean-previous.az);
+      const facing=pad?(walking>.15?Math.atan2(aimX-previous.ax,aimZ-previous.az):PI):guide?PI-guide.d*PI/2:face?a-PI:Math.atan2(px-.28*lean-previous.ax,pz+.06*lean-previous.az);
       pose(ally,previous.ax,walkAt(x,z),previous.az,facing,!s.ally||d>.42,Math.min(1,walking*5),(carrying&&ally.id===13||station&&!s.visited.includes('F'))?'hold':'');
     }else if(custom)ally.positioned=true;
     const pos=flakes.geometry.attributes.position;

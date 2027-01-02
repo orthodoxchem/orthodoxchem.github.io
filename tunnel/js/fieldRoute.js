@@ -338,6 +338,55 @@ export function move(map,s,d,tool=''){
   if(block[c])return tool==='board'?'구조판을 걸쳤다.':floatPlank(map,s,c)?'겨울이 화단 옆 널판을 띄워 걸쳤다.':block[c][1]+'.';
   return wet?'발목이 잠겼다. 이 길은 한 칸에 두 걸음이 든다.':'';
 }
+// 가방을 챙긴 직후까지는 안전해도 그 다음 길이 잠길 수 있다.
+// 물자가 드는 지름길은 선택하지 않는다. 이동 장치가 남아 있으면 예상치를 단정하지 않는다.
+export function supplyOutlook(map,s,device){
+  // 북쪽 승강장은 조사 지점이 여섯 번 바뀐다. 지금 미는 발판과 같은 장치만 미리 움직여 본다.
+  const landing=s.floor&&device?.key==='3-1'&&map.day===3&&map.site===0&&s.floor.focus===device.focus;
+  if(!s||s.lost||s.done||s.visited.includes('P')||!landing&&(s.floor||s.floorBudget&&!s.solvedFloor)||
+     map.day===1&&map.site===0||map.day===9&&map.site===3&&!s.visited.includes('A'))return null;
+  const order=[...(s.plan||map.order)].filter(k=>!s.visited.includes(k));
+  if(order[0]!==s.focus||order.at(-1)!=='>')return null;
+  function travel(stops){
+    const copy=structuredClone(s);
+    function arrive(k){
+      // 민서가 샛문을 열어 주는 시각과 이후의 새 수위도 본편과 같다.
+      const path=crossings(map,copy,k).direct;
+      if(!path)return null;
+      if(path.loses)return {blocked:k};
+      for(const dir of path.steps){
+        const prev=copy.step;move(map,copy,dir);
+        if(copy.lost||prev===copy.step)return null;
+      }
+      return true;
+    }
+    for(const k of stops){
+      for(let step=0;;step++){
+        const arrived=arrive(k);if(arrived!==true)return arrived;
+        if(!landing||copy.floor?.focus!==k)break;
+        const f=copy.floor;
+        if(device.act(f.q,map,copy).done){
+          copy.solvedFloor={focus:k,point:f.point};
+          delete copy.floor;break;
+        }
+        if(step>=5)return null;
+        Object.assign(f,device.view(f.q,map,copy));
+      }
+      if(!take(map,copy,k))return null;
+    }
+    return {spare:copy.limit-copy.spent};
+  }
+  const via=travel(['P',...order]);
+  if(!via)return null;
+  if(!via.blocked)return via;
+  const direct=travel(order);
+  const result={...via,plain:direct?.spare};
+  for(let i=1;i<order.length;i++){
+    const later=travel([...order.slice(0,i),'P',...order.slice(i)]);
+    if(later?.spare>=0){result.after=order[i-1];break;}
+  }
+  return result;
+}
 // 이동은 플레이어가 결정한다. 출구, 장치 조작 도중, 경유 중에는 다른 길을 권하지 않는다.
 export function routeOffer(map,s){
   if(!s||s.done||s.lost||!s.focus||s.detour||s.shortcut||s.focus==='>'||s.focus==='P'||
@@ -361,7 +410,7 @@ export function routeOffer(map,s){
       if(after&&!after.loses){
         const total=copy.spent-s.spent+after.cost,extra=total-direct.cost;
         if(extra>=0&&extra<=4&&copy.spent+after.cost+6<s.limit&&(!shortcut||!extra))
-          return {id:'pack',steps:total,extra};
+          return supplyOutlook(map,s)?.blocked?shortcut:{id:'pack',steps:total,extra};
       }
     }
   }

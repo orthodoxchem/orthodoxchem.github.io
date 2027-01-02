@@ -145,6 +145,17 @@ export function buildKit(ac, opt = {}) {
     nz(B.white,'bandpass',1630,530,1,t+.81,.042,.115,d,.001);
     return .89;
   });
+  // 서문 접수소의 방송 시작음과 종료 잡음. 방송 문장은 화면 자막에 표시한다.
+  for(const start of [true,false])def(start?'westOpening':'westEnd',{bus:'ui',pri:3,gap:.16,send:.1},(t,d)=>{
+    if(start){
+      tone('sine',523,523,t,.16,.095,d,.009);
+      tone('sine',659,659,t+.15,.24,.079,d,.009);
+    }
+    const at=t+(start?.39:0);
+    nz(B.pink,'bandpass',1970,940,1,at,.23,.098,d,.006,.02);
+    nz(B.white,'bandpass',2150,1100,.93,at+.205,.10,.084,d,.005,.018);
+    return start?.74:.34;
+  });
   // 두 녹음에서 같은 종과 충격 사이의 간격은 일정하다. 복도에선 잔향이 더 길다.
   for(const hall of [false,true])def(hall?'hallPlayback':'deskPlayback',{bus:'ui',pri:3,gap:.19,send:hall?.42:.09},(t,d)=>{
     nz(B.pink,'bandpass',640,1080,.65,t,1.06,.036,d,.006,.05);

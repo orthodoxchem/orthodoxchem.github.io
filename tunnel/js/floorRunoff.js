@@ -33,11 +33,11 @@ function view(q,map,s){
 function act(q,map,s){
   if(q.done||s.x!==reach(q,s)||s.z!==1)return {done:false,msg:view(q,map,s).hint};
   if(q.stage===2)q.nozzle=s.x;
-  const msg=['민서 “이쪽은 안 들려. 축 건너편에 빗물이 떨어지잖아. 저쪽을 더 누르면…”',
+  const msg=['민서 “덮개가 너무 무거워. 저기 빗물 떨어지는 쪽을 더 누르면 열릴 것 같은데…”',
     '빗물을 받는 홈통이 레일을 따라 움직인다. 손잡이를 잡고 동쪽으로 걸어 보자.',
     '물받이가 홈에 걸렸다. 민서 쪽 덮개가 들리자 안쪽에서 물이 새어 나온다.',
     '찰칵. 민서가 참았던 숨을 내쉰다. “물이 끊겨도 이젠 안 닫혀.”',
-    '민서 “빗물이 다른 데로 새고 있어. 계단 쪽으로 다 쏟아지잖아!”'][q.stage++];
+    '민서 “축에서 '+(q.nozzle-axis)+'칸째에 걸었지? 그 홈통에서 내려간 물이 계단으로 쏟아져!”'][q.stage++];
   q.done=q.stage===5;return {done:q.done,msg};
 }
 function grip(q,map,s){
