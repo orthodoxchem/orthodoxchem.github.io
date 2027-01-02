@@ -413,14 +413,16 @@ export function createFieldArt(engine,sim,view) {
         const {sin,cos,angle}=cartTilt(state.tilt);
         pack.visible=!!state.jammed;
         pack.position.x=(sim.fourGate!==undefined?cartBagX:1.058)-roll*(1-open)*1.13;
-        pack.position.z=-.82*aside;
+        pack.position.z=(state.bagOffset||0)-.82*aside;
+        const slew=state.slew||0,cs=Math.cos(slew),sn=Math.sin(slew);
         for(const [o,ox,oz,oy] of trolley){
           // X가 큰 쪽이 뒷바퀴다. 1번은 통째로 들고 2번은 뒷축에서만 회전한다.
           const x=ox-.55,y=oy-.115;
-          o.position.x=2.47-roll*(1-open)*1.13+x*cos+y*sin;
-          o.position.z=oz-aside*.82;
+          const dx=x*cos+y*sin;
+          o.position.x=2.47-roll*(1-open)*1.13+dx*cs-oz*sn;
+          o.position.z=dx*sn+oz*cs-aside*.82;
           o.position.y=.115-x*sin+y*cos+(state.lift||0)*.15;
-          o.rotation.set(o.rotation.x,0,-angle,'ZXY');
+          o.rotation.set(o.rotation.x,-slew,-angle,'YZX');
         }
         if(state.strap&&!strap)strap=tieStrap();
         strap?.(!!state.strap);
@@ -628,16 +630,30 @@ function paint(c,g){
     line(317,scale(v),347,scale(v),paper,3);
     dot(317,scale(v),4,col);
   }else if(g.kind==='brake'){
-    const y=124-v*52,col=g.open?mint:amber;
-    rect(20,149,410,5,grey);
-    rect(203,48,124,Math.max(2,y-64),shade);
-    dot(264,y,24,grey);dot(264,y,18,shade);dot(264,y,6,paper);
-    const x=g.open?126:67;
-    rect(x,121,91,28,col);rect(x+14,117,49,4,col);rect(x+12,121,6,28,shade);
-    rect(x+69,121,6,28,shade);text('가방',x+26,141,14,'#152234');
-    if(g.open){
-      line(224,133,270,133,mint,4);line(258,122,270,133,mint,4);line(258,144,270,133,mint,4);
-    }else text('기다려',341,107,16,grey);
+    // 위에서 본 두 앞바퀴. 실제 앞축이 돈 각도만큼 둘의 문턱 거리가 달라진다.
+    const a=g.angle,dx=68*Math.cos(a),dy=68*Math.sin(a),mid=163-72*Math.sin(a);
+    const y=85-7*v,bagX=163+g.side*57;
+    const wrong=g.wrong&&g.open,ink=wrong?'#ff9484':g.fit&&g.open?mint:amber;
+    line(22,117,293,117,grey,3);text('문턱',24,108,14,grey);
+    line(mid-dx,y-dy,mid+dx,y+dy,paper,8);
+    for(const sign of [-1,1]){
+      const x=mid+sign*dx,h=y+sign*dy;
+      rect(x-10,h-16,20,32,grey);rect(x-8,h-13,16,26,'#172633');
+      for(const i of [-8,0,8])line(x-6,h+i,x+6,h+i,shade,3);
+      line(x,h+17,x,115,wrong&&sign!==g.side?'#ff9484':paper,2);
+      text(sign<0?'왼쪽':'오른쪽',sign<0?20:300,64,14,paper,sign<0?'left':'right');
+    }
+    rect(bagX-60,130,120,28,ink);rect(bagX-10,126,20,4,ink);
+    for(const i of [-43,37])rect(bagX+i,130,6,28,shade);
+    text('가방',bagX,150,15,'#152234','center');
+    // 오른쪽 작은 옆모습은 높이만 알려 준다. 어느 쪽이 먼저 오는지는 앞축에서 읽는다.
+    line(306,50,306,157,shade,2);
+    line(322,131,429,131,grey,3);
+    const h=111-39*v;
+    dot(385,h,18,grey);dot(385,h,12,shade);dot(385,h,4,paper);
+    rect(331,111,35,18,amber);
+    if(g.open)line(371,121,405,121,mint,4);
+    text(g.open?'들렸다':'기다려',373,153,15,g.open?mint:amber,'center');
   }else if(g.kind==='care'){
     const x=58+334*v;
     if(g.wind){

@@ -185,10 +185,10 @@ function createActionCue(root){
       value=(Math.ceil(time*10)/10).toFixed(1)+'초';
       if(time<=2||!near)tone='urgent';
     }else{
-      const {left,ready,miss}=state.tug;
+      const {left,ready,miss,fit}=state.tug;
       value=left===0?'리안이 받치는 중':'도윤이 카트를 드는 중';
-      message=ready?'지금 밀어 넣어!':miss?'아직 걸려. 조금 더!':'앞바퀴를 봐!';
-      tone=ready?'ready':'wait';
+      message=ready?(fit?'지금 밀어 넣어!':left?'먼저 온 쪽은?':'가방을 가운데로!'):miss?'아직 걸려. 조금 더!':'앞바퀴를 봐!';
+      tone=ready&&fit?'ready':'wait';
       if(ready)action=touch?'사용':'E';
     }
     if(row.dataset.tone!==tone){
@@ -596,7 +596,7 @@ export async function createUI(root, api) {
       setTxt(qChip,'questRole',st.four?(nav.reason||st.quest?.title||nav.place):support?'리안의 지원':'지금 할 일');
       setTxt(qProg,'destination',nav.place+'  ·  '+nav.range);
       setTxt(qTitle,'objective',nav.title);
-      const waitHint=st.four&&nav.near&&(st.beats?.rest?(st.beats.assist?'조금 빨랐어. ‘마지막’이 뜨면 한 번 더!':'한 박자 쉬어'):st.tug&&!st.tug.ready?'바퀴를 봐':'');
+      const waitHint=st.four&&nav.near&&(st.beats?.rest?(st.beats.assist?'조금 빨랐어. ‘마지막’이 뜨면 한 번 더!':'한 박자 쉬어'):'');
       setTxt(qText,'nextAction',waitHint||(support&&!st.four?(nav.near?request:touchOn?'목표에 도착하면 지원 누르기':'목표에 도착하면 R로 리안에게 부탁'):nav.help));
       cls(qEl,'arrived',!!nav.near);
       const available=st.hintMax|0;

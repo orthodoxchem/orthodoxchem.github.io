@@ -2,6 +2,7 @@
 import { clamp, smooth } from './const.js';
 export const pivot=[45.72,12.50],span=5.66,deckY=.714;
 export const pin=[pivot[0]+span,pivot[1]];
+export const cafeDoors={shut:[52,13.5],open:[59,13.5]};
 export const hold=[45.84,1.50,12.98];
 export function localStep(q,x,z){
   const ca=Math.cos(q.angle),sa=Math.sin(q.angle),a=x-pivot[0],b=z-pivot[1];
@@ -58,6 +59,34 @@ export function createStepArt(engine){
   box(root,.72,.11,.12,amber,pin[0],deckY+.018,12.94,'노란 받침',true);
   for(const s of [-1,1])box(root,.087,.54,.095,steel,pin[0]+s*.30,deckY+.28,12.94);
   box(root,.69,.08,.09,amber,pin[0],deckY+.57,12.94,'받침 위 노란 표식',true);
+  // 막힌 두 칸은 기존 벽의 바깥 면에만 붙인다. 받침과 실제 통로를 침범하지 않는다.
+  const [shut,z]=cafeDoors.shut,open=cafeDoors.open[0],mint=0x53ffdf,red=0xff634c;
+  const jam=group(root,'매점 · 주저앉은 문틀');
+  jam.position.set(shut,0,z-.115);
+  box(jam,2.02,2.86,.063,rubber,0,1.88,0);
+  for(const s of [-1,1]){
+    box(jam,.926,2.58,.05,steel,.473*s,1.83+s*.038,-.057).rotation.z=.035*s;
+    box(jam,.79,.91,.036,edge,.48*s,2.42,-.101);
+    for(const side of [-1,1])box(jam,.67,.08,.032,red,side*.55,2.43,-.135,'막힌 문 X',true).rotation.z=s*.81;
+    // 상단 레일이 접히면서 양쪽 문짝을 함께 누른다.
+    box(jam,1.08,.17,.19,edge,.503*s,3.07,-.119).rotation.z=s*.22;
+  }
+  const jamHandle=box(jam,.102,.51,.127,steel,.09,1.76,-.188,'걸린 문손잡이');
+  for(const side of [-1,1]){
+    const cx=side*.55;
+    box(jam,.79,.32,.025,rubber,cx,1.94,-.13);
+    box(jam,.48,.065,.018,mint,cx-.03,1.94,-.157,'열린 문 방향',true);
+    for(const s of [-1,1])
+      box(jam,.173,.065,.018,mint,cx+.164,1.94+s*.05,-.157,'화살촉',true).rotation.z=-s*.7;
+  }
+  // 창문을 따라 올 때는 돌출등, 돌아섰을 때는 양 옆 문설주가 보인다.
+  for(const s of [-1,1])
+    box(root,.105,2.56,.114,mint,open+s*1.015,1.98,z-.16,'열린 매점 문',true);
+  box(root,2.13,.118,.115,mint,open,3.26,z-.16,'열린 문 위 표시',true);
+  box(root,.107,.54,.86,rubber,open-1.015,2.79,z-.61,'매점 문 돌출등');
+  for(const s of [-1,1]){
+    box(root,.129,.082,.338,mint,open-1.015,2.79+s*.106,z-.611,'안쪽으로',true).rotation.x=s*.72;
+  }
   const handle=group(deck,'당김쇠');
   handle.position.set(span,0,0);
   for(const s of [-1,1])box(handle,.052,.386,.056,edge,.119*s,.18,0);
@@ -88,6 +117,8 @@ export function createStepArt(engine){
   let disposed=false;
   function update(q){
     if(disposed)return;
+    const knock=q.time-(q.rattle??-1);
+    jamHandle.rotation.z=.18+(knock<.35 ? .18*Math.sin(knock*49)*(1-knock/.35) : 0);
     if(!q.pull)rope.visible=false;
     swivel.rotation.y=q.angle;
     deck.rotation.z=-Math.asin(q.drop/span);

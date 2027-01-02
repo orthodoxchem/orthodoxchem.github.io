@@ -114,6 +114,30 @@ export function makeGuide({tale,ui,root,onReach}){
     if(Math.abs(east-x)<.43&&g.y-y>1.3&&clear(east,g.y))return {p:[east,g.y],turn:g.y-y};
     return null;
   }
+  // 직접 이동할 때 현재 칸의 중심을 가리켜서 방금 지나온 쪽으로 돌아가지 않도록 한다.
+  // 표시할 방향으로 한 칸만 시험한다. G의 경로와 실제 위치에는 손대지 않는다.
+  function canRoundCorner([tx,ty]){
+    const {x,y}=sim.me;
+    if(Math.abs((tx|0)-(x|0))+Math.abs((ty|0)-(y|0))!==1)return false;
+    const a=wrap(Math.atan2(ty-y,tx-x)-view.yaw);
+    if(Math.abs(a)>2.56)return false;
+    const keyAngle=view.yaw+Math.round(4*a/Math.PI)*Math.PI/4;
+    const mx=Math.cos(keyAngle),my=Math.sin(keyAngle);
+    let u=x,v=y;
+    const steps=Math.ceil((Math.hypot(tx-x,ty-y)+.25)*20);
+    for(let i=0;i<steps;i++){
+      const step={mx,my};
+      clearShoulder(step,1/30,{x:u,y:v,vx:0,vy:0});
+      // Sim.move와 같은 축 순서. 벽에 막힌 축으로는 진행하지 않는다.
+      const oldX=u,oldY=v;
+      if(!sim.block(u+step.mx*.05,v))u+=step.mx*.05;
+      if(!sim.block(u,v+step.my*.05))v+=step.my*.05;
+      if(Math.hypot(u-oldX,v-oldY)<.003)return false;
+      if((u|0)===(tx|0)&&(v|0)===(ty|0)&&Math.hypot(u-tx,v-ty)<.41)return true;
+      if((u|0)!==(x|0)&&(u|0)!==(tx|0)||(v|0)!==(y|0)&&(v|0)!==(ty|0))return false;
+    }
+    return false;
+  }
   function direction(p,short){
     if(!p)return '지도를 열어 통로 확인';
     const a=wrap(Math.atan2(p[1]-sim.me.y,p[0]-sim.me.x)-view.yaw);
@@ -158,7 +182,7 @@ export function makeGuide({tale,ui,root,onReach}){
       if(d?.kind==='witness'){
         h.nav={title:g.label,reason:g.reason,place:place(g),range:d.side===null?'문간':d.side?'도윤':'민서',
           help:d.phase===2&&d.side===0?(touch?'민서 손잡기 누르기':'E로 오른손 잡기'):
-            touch?'한 번 눌러 보기 · 다시 눌러 말 걸기':'A·D 보기 · E 말 걸기',witness:d};
+            touch?'한 번 눌러 보기 · 다시 눌러 말 걸기':'A 민서 · D 도윤 · E 말 걸기',witness:d};
         return;
       }
       const range=tow?'카트 기울기':d?.kind==='hatch'?'지레':d?.care?'응급처치':'장비 조절';
@@ -182,6 +206,7 @@ export function makeGuide({tale,ui,root,onReach}){
       if(Math.hypot(x-sim.me.x,y-sim.me.y)<1.28&&a-x===u-a&&b-y===v-b&&
         sim.los(sim.me.x,sim.me.y,a,b))point=path[2];
     }
+    if(four&&!here&&!walking&&!direct&&path?.length>2&&point===path[0]&&canRoundCorner(path[1]))point=path[1];
     const corridor=four&&path&&!here&&!walking&&!direct?cafeTurn(g):null;
     if(corridor)point=corridor.p;
     const ahead=corridor&&Math.abs(wrap(Math.atan2(point[1]-sim.me.y,point[0]-sim.me.x)-view.yaw))<Math.PI/8;
@@ -223,8 +248,8 @@ export function makeGuide({tale,ui,root,onReach}){
       else if(pass)help='그대로 통과하기';
       else if(rest)help='잠깐 기다리기';
         else if(tug){
-          action=tug.ready?'지금 가방 넣기':'바퀴 기다리기';
-          help=tug.ready?(touch?'지금 가방 넣기 누르기':'지금 E로 가방 넣기'):'바퀴가 들릴 때까지 기다리기';
+          action=tug.action;
+          help=tug.help;
         }
       else if(g.rhythm){action='두드리기';help=touch?'아래 버튼으로 두드리기':'E로 두드리기';}
       else if(k==='R'){action='리안에게 부탁하기';help=touch?'지원 누르기':'R 한 번 · 리안에게 부탁';}

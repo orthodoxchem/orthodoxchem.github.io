@@ -61,6 +61,32 @@ export function expedition(store){
   }
   const key=()=>a.day+'-'+(a.site+1);
   function supportName(){
+    if(key()==='11-5'){
+      // 호출기나 분전반을 이미 연 저장은 예전 장치와 문장을 짝으로 유지한다.
+      const old=Array.isArray(a.work.B)||Array.isArray(a.work.A)||s.visited.includes('B')&&!s.solvedFloor;
+      brief=chapter.sites[a.site];
+      if(!old){
+        brief={...brief,why:'민서가 열람대에서 받은 이어폰을 쥐었다. 카드 끝이 접혀 있다.',
+          pre:'‘9일 끝부분은 두 사람용 청취석에서.’ 불빛을 따라 발자국 두 줄이 남았다.',
+          clue:'민서가 녹음 카드 뒷면에 적었다. ‘터널 반대편.’',
+          after:'민서 “우리 목소리도 보내고 싶어. 창가에서 새 송신실이 어딘지 듣자.”',
+          extra:['204번 카드 끝 펴기','카드 끝이 말려서 마지막 구절을 읽지 못한다.','9일 녹음에 한 구절 더 남았다. 바닥에 불빛이 이어진다.']};
+        map.labels.B='판독대';
+      }
+      return;
+    }
+    if(key()==='10-5'){
+      const old=(Array.isArray(a.work.B)||s.visited.includes('B'))&&!a.layout?.earLead;
+      brief=chapter.sites[a.site];
+      map.labels.B=old?'저울':'이어폰';
+      if(!old){
+        const north=a.facts['10-4']?.fact==='tagHeld';
+        brief={...brief,pre:'마이크 전원은 켜져 있다. 목록 점검창을 열려는데 안쪽에서 이어폰 선이 당겨진다.',
+          extra:['204번 이어폰 선 풀기',north?'도윤이 북쪽에 빈 의자를 두 개 찾았다. 파도표가 달린 이어폰을 같이 쓰자.':'도윤과 같이 앉을 동쪽 자리를 봐 뒀다. 파도표가 달린 이어폰이 필요하다.',
+            (north?'도윤이 북쪽 의자에서 이어폰 한쪽을 챙겼다.':'동쪽으로 풀어 줄 이어폰을 단자 옆에 놓았다.')+' 점검창이 열렸다. 목록 쪽 접점만 벌어져 있다.']};
+      }
+      return;
+    }
     if(key()==='10-6'){
       for(const k of ['A','B']){
         if(!Array.isArray(a.work[k])||a.layout?.slot===a.site+k&&a.layout.port)
@@ -102,6 +128,7 @@ export function expedition(store){
   }
   function evidence(){
     if(Array.isArray(a.work.A)||s.visited.includes('A')&&!s.evidence)return null;
+    if(key()==='11-5'&&(Array.isArray(a.work.B)||s.visited.includes('B')&&!s.solvedFloor))return null;
     return investigations[key()]||null;
   }
   function fresh(attempt){
@@ -132,7 +159,7 @@ export function expedition(store){
     }
     const action=floorFor(map);
     supportName();
-    if(action&&!Array.isArray(a.work[action.focus]))map.labels[action.focus]=action.label;
+    if(action&&action.key!=='11-5'&&!Array.isArray(a.work[action.focus]))map.labels[action.focus]=action.label;
     if(evidence())map.labels.A=evidence().instrument;
     save();
   }
@@ -202,6 +229,17 @@ export function expedition(store){
     save();return true;
   }
   function job(k=s.focus){
+    if(key()==='11-5'&&s.solvedFloor?.focus==='B'){
+      if(k==='C')return ['판독등이 비춘 글씨 읽기','판독대에 켜진 불빛이 바닥을 타고 이어진다. 이 선이 어디로 갈까?',brief.pre];
+      if(k==='F')return ['민서와 두 자리 찾기','불빛을 따라가며 두 줄의 발자국을 찾자.',
+        '발자국이 나란히 선 곳에 ‘두 자리’ 표지가 있다. 민서 “저기야. 같이 들어 줄래?”\n'+
+        (s.trail?'표지 옆 샛문을 지도에 표시했다. ':'')+'14걸음 더 갈 수 있다.'];
+      if(k==='A')return [evidence().job,'민서와 이어폰을 한쪽씩 끼고 마지막 구절을 들어 보자.',brief.after];
+    }
+    if(key()==='13-2'&&(a.layout?.foldScan||!Array.isArray(a.work.A)&&!s.visited.includes('A'))){
+      if(k==='C')return ['구겨진 안내판 살피기',brief.why,'은결이가 보여 준 기차 그림이다. 접힌 데서 두 갈래 길이 겹쳐 보인다.'];
+      if(k==='A')return ['기차 그림에서 문까지 길 찾기',facts()['9-6']?'역 셔터를 통과할 때처럼 렌즈를 낮췄다. 접힌 안내판 안에서 기차 그림의 파란 줄을 따라가자.':'접힌 안내판 안으로 로봇을 넣었다. 기차 그림에서 파란 줄이 끊기지 않는 문을 찾자.',brief.after];
+    }
     if(key()==='8-4'){
       // 예전 관측점 퍼즐로 시작한 저장은 마이크를 조사하지 않았다.
       if(k==='B'&&!a.layout?.boothScan&&(Array.isArray(a.work.B)||s.visited.includes('B')))
@@ -209,6 +247,8 @@ export function expedition(store){
       if(k==='C')return ['선곡기 옆의 불 확인하기','25번이 끝나면 꺼지는지 보자.',brief.pre];
       if(k==='A'&&!a.layout?.boothScan)return [brief.job,'쪽지에 적힌 26번으로 바꿔 보자.',brief.after];
     }
+    if(key()==='11-1'&&k==='B'&&Array.isArray(a.work.B)&&!a.layout?.shutterScan)
+      return ['로봇으로 아래쪽 문 확인하기','표시 두 곳을 지나 오른쪽 출구로 가자.','송신실 계단이 물에 잠겼다. 이대로는 내려갈 수 없다.'];
     if(key()==='9-4'){
       if(k==='B'&&Array.isArray(a.work.B)&&!a.layout?.fountainScan)
         return ['로봇으로 분수 테두리 보기','조절대 표식 두 개를 확인하고 반대편 출구로 가자.','수조 세 개 뒤에 배수문이 보인다.'];
@@ -358,7 +398,13 @@ export function expedition(store){
     const slot=a.site+k;
     if(!Array.isArray(a.work[k])){
       a.layout={slot,...labPreset(a.day,a.site,k)};
+      if(a.layout.shutterScan)a.layout.footSteps=s.visited.includes('F');
+      if(a.layout.foldScan){
+        a.layout.photo=facts()['9-6']?.fact||'';
+        a.layout.awning=a.facts['13-1']?.fact||'';
+      }
       if(a.layout.deckScan)a.layout.lens=a.facts['8-4']?.fact||'';
+      if(a.layout.earLead&&a.facts['10-4'])a.layout.north=a.facts['10-4'].fact==='tagHeld';
       if(a.layout.pondScan)a.layout.rimClear=s.visited.includes('F');
       if(a.layout.port==='galley')a.layout.lift=map.wetSide===1;
     }
@@ -430,7 +476,7 @@ export function expedition(store){
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
-    get instrument(){return lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&map.labels.B==='도르래'?'도르래':lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
+    get instrument(){return lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];

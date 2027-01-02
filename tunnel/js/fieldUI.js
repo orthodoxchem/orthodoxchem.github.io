@@ -889,8 +889,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      const k=({KeyD:0,ArrowRight:0,Digit2:1,Numpad2:1,KeyA:2,ArrowLeft:2,Digit1:3,Numpad1:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
    }
-   if(page==='lab'&&['난간 점검 로봇','방송실 수색 로봇','하선 안내 로봇','분수대 점검 로봇'].includes(game.lab?.title)&&e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
-   if(page==='lab'&&['난간 점검 로봇','끝방 수색 로봇','운반교 수색 로봇','방송실 수색 로봇','하선 안내 로봇','분수대 점검 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
+   if(page==='lab'&&['난간 점검 로봇','방송실 수색 로봇','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','분수대 점검 로봇'].includes(game.lab?.title)&&e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
+   if(page==='lab'&&['난간 점검 로봇','끝방 수색 로봇','운반교 수색 로봇','방송실 수색 로봇','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','분수대 점검 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
      if(game.lab.title==='연못 탐사정'&&(e.code==='KeyS'||e.code==='ArrowDown')){e.preventDefault();return;}
      const k=({KeyD:0,ArrowRight:0,KeyS:1,ArrowDown:1,KeyA:2,ArrowLeft:2,KeyW:3,ArrowUp:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}

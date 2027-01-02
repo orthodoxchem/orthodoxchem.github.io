@@ -26,6 +26,11 @@ export function createAuto(){
     };
     face(gx,gy);
     if(d<=g.r*.94&&story.nearGoal(g)){
+      const brake=story.hud.tug;
+      if(brake?.lead){
+        face(...g.face);
+        if(!brake.fit){inp.my=brake.lead;return;}
+      }
       if(g.low){inp.stance='sit';if(me.stance!=='sit')return;}
       if(g.act==='float'&&!sim.floating(me)){
         if(me.scd<=0){inp.pow=true;inp.mx=.32;}

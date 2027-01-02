@@ -234,6 +234,8 @@ export function followLead(map,s,lead){
       replace(s,x,z,'.');s.repairs[x+','+z]='trace';s.cut={x,z};
       effect='지도에서 ◇ 표시를 찾으면 샛문으로 갈 수 있다.';
     }
+  }else if(lead.route==='listen'){
+    s.limit+=12;effect='도윤이 먼저 길을 확인해 열두 걸음을 아꼈다.';
   }else if(lead.route==='bridge'){
     s.bridge++;effect='구조판을 한 개 더 챙겼다.';
   }else if(lead.route==='scan'&&!s.scan){

@@ -805,6 +805,24 @@ export function createFieldWorld(engine,chars){
       tube(x,y+.22,z,.47,.46,.47,steel);tube(x,y+.525,z,.093,.26,.093,black);
       part('hoop',x,y+.64,z,.666,.666,.68,red,0,0,-PI/2);
       for(const r of [0,PI/2])box(x,y+.64,z,.65,.064,.068,red,0,r);
+    }else if(map.labels?.[c]==='이어폰'){
+      // 파도표와 동그라미표가 붙은 두 보관함. 204번 쪽에서만 선이 손잡이에 걸려 있다.
+      box(x,y+.32,z,.924,.626,.386,steel);
+      for(const d of [-1,1]){
+        const u=x+.218*d;
+        box(u,y+.328,z+.196,.397,.486,.031,black);
+        box(u,y+.497,z+.217,.321,.113,.022,0xffecc0);
+        if(d<0){
+          for(let i=0;i<4;i++)rod(u-.125+i*.062,y+.497+(i%2?.026:-.026),z+.235,
+            u-.063+i*.062,y+.497+(i%2?-.026:.026),z+.235,.019,0x2676be);
+        }else tube(u,y+.495,z+.238,.076,.026,.076,amber,0,0,PI/2);
+        tube(u,y+.329,z+.247,.092,.085,.092,amber,0,0,PI/2);
+        const top=y+(d<0?.393:.232);
+        for(const sign of [-1,1]){
+          rod(u,top,z+.267,u+sign*.114,y+.158,z+.267,.021,white);
+          tube(u+sign*.114,y+.158,z+.267,.066,.059,.066,white,0,0,PI/2);
+        }
+      }
     }else if(map.labels?.[c]==='저울'){
       tube(x,y+.36,z,.09,.73,.09,black);box(x,y+.687,z,.85,.073,.083,amber,.19);
       for(const s of [-1,1]){

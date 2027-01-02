@@ -35,7 +35,8 @@ import {floorTag} from './floorTag.js';
 import {floorTracks} from './floorTracks.js';
 import {floorRailSong} from './floorRailSong.js';
 import {floorParallax} from './floorParallax.js';
-const actions=[floorTag,floorRoof,floorMooring,floorEaves,floorClaim,floorMarket,floorVent,floorEarbuds,floorWindow,floorSiphon,floorLanding,floorRunoff,floorRoll,floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorAtlas,floorTeam,floorCrossing];
+import {floorPlayback} from './floorPlayback.js';
+const actions=[floorPlayback,floorTag,floorRoof,floorMooring,floorEaves,floorClaim,floorMarket,floorVent,floorEarbuds,floorWindow,floorSiphon,floorLanding,floorRunoff,floorRoll,floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorAtlas,floorTeam,floorCrossing];
 
 actions.push(floorTracks);
 actions.push(floorRailSong);

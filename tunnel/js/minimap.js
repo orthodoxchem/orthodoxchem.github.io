@@ -309,6 +309,27 @@ export function createMinimap(){
    const dir=me.x<sim.zone.L?1:me.x>sim.zone.R?-1:0;
    if(dir)arrow(dir>0?w-13:13,py,dir>0?0:Math.PI,'#85e3af',9);
   }
+  if(!battle&&goal?.cafeDoors){
+   // 이름표와 진행선을 덮지 않도록 X와 열린 문기둥만 얹고, 플레이어를 맨 위에 그린다.
+   const {shut,open}=goal.cafeDoors;
+   const [x,y]=xy(...shut),[a,b]=xy(...open),r=clamp(scale*.58,2.6,4.8);
+   // 발판에 붙어 선 경우에만 X를 문 옆으로 살짝 밀어 내 위치 화살표와 분리한다.
+   const cross=(shut[1]-me.y)*scale,along=(shut[0]-me.x)*scale;
+   const push=Math.max(0,Math.sqrt(Math.max(0,(r+9)**2-cross**2))-Math.abs(along));
+   g.save();g.translate(x,y);if(vertical)g.rotate(Math.PI/2);
+   g.translate((me.x<=shut[0]?1:-1)*push,0);g.rotate(Math.PI/4);
+   for(const k of [2,0]){
+    const c=k?INK:'#ff735e';
+    box(-r-k,-1-k/2,2*(r+k),2+k,c);box(-1-k/2,-r-k,2+k,2*(r+k),c);
+   }
+   g.restore();
+   g.save();g.translate(a,b);if(vertical)g.rotate(Math.PI/2);
+   for(const s of [-1,1]){
+    const d=s*clamp(scale,4.5,10);
+    box(d-2.5,-r-2,5,2*r+4,INK);box(d-1.5,-r-1,3,2*r+2,'#53ffdf');
+   }
+   g.restore();
+  }
   dot(px,py,7,'#102a37');arrow(px,py,angle,WHITE,8);
  }
  function update(context,enabled,target){

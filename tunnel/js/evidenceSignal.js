@@ -62,6 +62,72 @@ const drawer=device('세 번 찾아온 아이','음의 순서를 뒤집고 은�
 const reply=fromDoyun=>fromDoyun?'도윤 “민서야, 그때 네가 다 건널 때까지 보고 있겠다고 했잖아. 나, 아직도 문을 지날 때마다 네가 따라오나 돌아봐.”':'민서 “은결아, 나 민서야. 겨울이랑 리안이, 도윤이도 옆에 있어. 우리 넷 다 무사해.”';
 const samples=[0,0,0,0,0,1,-1,2,-2,0,0,1,0,-2,3,-1,0,0,0,0,0];
 const trace=(shift,gain,color,attr='')=>stroke(samples.map((v,i)=>(i?'L':'M')+(76+16*(i+shift))+' '+(116-v*gain*7)).join(''),color,3,attr);
+// 11-5. 재생 버튼과 통화 스위치가 같은 상자에 있다.
+// 음성은 자막으로도 보이고, 말을 해도 송신 표시등에는 닿지 않는다.
+const listening=device('민서가 대답한 자리','민서와 9일 녹음 끝까지 듣기','청취대',
+  facts=>({first:facts['11-4']?.fact||'',looked:false,again:false}),s=>{
+    const six=s.first==='six',nine=s.first==='nine';
+    const word=six?'홍리안… (숨) 차민서, 권도윤.':nine?'…차민서, 권도윤.':'한겨울, 홍리안, 차민서, 권도윤.';
+    const mic=s.step===2,play=s.step!==2&&s.step!==0;
+    const phrase=mic?'민서 “나 여기 있어!”':s.step===0?'204번 카드　·　이은 자리부터':s.step===1?word:'“듣고 있으면… 민서야, 나 은결이야.”';
+    const led=(x,y,on,c)=>box(x-5,y-5,10,10,on?c:ink,on?c:dim,5);
+    const dots=(x,y,on,c)=>row(5,i=>{
+      const bulb=led(x+i*17,y,on,c);
+      return on?'<g>'+bulb+'<animate attributeName="opacity" values=".35;1;1" begin="'+(i*.09)+'s" dur=".34s" fill="freeze"/></g>':bulb;
+    });
+    const track=(x,y,w,c)=>stroke('M'+x+' '+y+'h'+w,c,3);
+    const phone=mic?'말하는 중':'마이크';
+    let body=text(240,62,phrase,play?mint:mic?amber:paper,17);
+    body+=box(16,78,140,43,panel,edge)+text(86,105,'204번 카드',paper,16)+
+      track(157,99,162,play?mint:edge)+dots(198,99,play,mint)+
+      stroke('M304 93l9 6 -9 6',play?mint:dim,2)+
+      box(320,78,144,43,panel,edge)+text(392,105,'이어폰 두 쪽',paper,16);
+    if(s.step!==4)body+=box(16,136,140,43,panel,edge)+text(86,163,phone,mic?amber:paper,16)+
+      track(157,157,16,mic?amber:edge)+led(171,157,mic,amber)+
+      stroke(mic?'M171 157h23':'M171 157l22 -14',mic?amber:dim,3)+
+      track(193,157,48,mic?amber:edge)+led(194,157,mic,amber)+led(214,157,mic,amber)+led(235,157,mic,amber)+
+      stroke('M241 157l5 -6m12 12l5 -6',mic?amber:dim,3)+
+      track(263,157,56,edge)+led(291,157,false,amber)+
+      box(320,136,144,43,panel,edge)+text(392,163,'송신실',dim,16);
+    if(mic&&s.looked)body+=box(226,131,90,55,ink,amber)+
+      track(232,151,23,amber)+track(283,151,26,edge)+stroke('M262 144l14 14m0 -14l-14 14',amber,3)+text(271,179,'끊긴 선',amber,15);
+    if(s.step===4){
+      body+=stroke('M45 155h121l37 9',amber,20)+stroke('M436 155H315l-37 9',mint,20)+
+        stroke('M199 163l23 -7 28 3','#f4bb94',19)+stroke('M282 163l-24 -7 -25 5','#ffe3bf',19)+
+        stroke('M222 154l16 -7','#f4bb94',8)+stroke('M260 154l-20 3','#ffe3bf',8)+
+        stroke('M196 153l-3 18',paper,4)+stroke('M284 153l3 18',paper,4)+
+        text(88,184,'겨울',paper,15)+text(389,184,'민서',paper,15);
+    }
+    const scene=frame('청취대',mic?'송신등 꺼짐':s.step===4?'두 손을 잡았다':s.again?'같은 구절 재생':play?'재생등 켜짐':'재생 대기',body,
+      phrase+' '+(mic?'민서의 목소리는 끊어진 선 앞에서 멈춘다.':play?'카드에서 이어폰으로만 소리가 온다.':'카드와 이어폰, 마이크와 송신실은 다른 선이다.'));
+    const lines=[
+      six?'리안 “내 이름 뒤에 숨 들이마시는 데부터 틀어 봐.”':nine?'도윤 “맨 뒤에 내 이름 들리지? 거기서부터야.”':'민서가 이어폰 한쪽을 내 귀에 꽂았다. “이번엔 끝까지 들을 수 있겠다.”',
+      '은결 “듣고 있으면… 민서야, 나 은결이야.” 민서가 벌떡 일어나 마이크를 잡았다.',
+      s.looked?'겨울 “여기 봐. 송신실로 가는 선이 중간에서 끊겨 있어.”':'민서가 마이크를 더 가까이 당겼다. “은결아? …내 말 들려?”',
+      s.again?'같은 숨, 같은 기다림. 민서가 천천히 마이크를 내려놓았다.':'아까와 똑같은 숨소리 뒤에 다시 “민서야”가 들린다. 민서 “…아, 이거 녹음이지.”',
+      '민서가 내 손을 잡았다. “이 다음에 뭐라고 했는지 같이 들어 줘.”'
+    ];
+    const buttons=[
+      ['이어 붙인 부분 재생'],
+      ['통화 스위치 누르기'],
+      [s.looked?null:'마이크 선 따라가기','통화 스위치 놓기'],
+      [s.again?null:'같은 구절 다시 듣기','민서 손 잡기'],
+      ['마저 듣기','한 번 더 돌리기']
+    ][s.step];
+    const goals=['민서와 이어폰을 한쪽씩 끼고 재생하자.','민서가 말할 때 스위치를 눌러 보자.',
+      '민서의 목소리가 어느 등까지 가는지 보자.','은결이가 남긴 말은 더 있다.','손을 놓지 않고 녹음 끝까지 듣자.'];
+    const tips=['이름을 맞춘 자리에서 9일 녹음 끝까지 이어 들어 보자.','마이크 쪽에 불이 들어오는지 봐.',
+      '아래쪽 불이 송신실에 닿지 않아. 스위치를 놓고 재생등을 확인하자.','다시 들어도 호흡까지 똑같아. 민서 손을 잡고 기다려 줘.','마저 듣기를 누르면 다음 구절이 나와.'];
+    return {scene,line:lines[s.step],buttons,goal:goals[s.step],hint:tips[s.step]};
+  },(s,i)=>{
+    if(s.step<2){s.step++;return;}
+    if(s.step===2){if(!i)s.looked=true;else s.step++;return;}
+    if(s.step===3){if(!i)s.again=true;else s.step++;return;}
+    if(i){s.again=true;s.step=3;return;}
+    return found('은결 “터널 반대편에 쪽지 맡겼어. 거기서 만나.”','playback',s.looked?'trail':'listen',
+      '은결이가 터널 반대편에 쪽지를 맡겼다. '+(s.looked?'끊긴 마이크 선 옆에 창가로 통하는 작은 문이 있다.':'방송이 끝나기 전에 도윤이 먼저 수신대 가는 길을 살피고 왔다.'));
+  });
+
 const receiver=device('아직 보낼 수 없는 답장','끊긴 안내 방송을 이어 듣고 답장 녹음하기','휴대 녹음기',
   ()=>({offset:2,gain:1}),s=>{
     if(s.step){
@@ -70,7 +136,7 @@ const receiver=device('아직 보낼 수 없는 답장','끊긴 안내 방송을
         row(2,i=>{const x=130+i*220;return box(x-99,91,198,72,panel,edge)+
           text(x,119,i?'도윤 → 민서':'민서 → 은결',paper,18)+
           text(x,146,i?'열차에서 못 한 말':'넷이 다 무사하다고',mint,16);})+
-        text(240,186,'이 녹음기는 소리를 저장만 해. 전송은 안 돼.',dim,15);
+        text(240,186,'휴대 녹음기에는 목소리만 저장돼. 전송은 안 돼.',dim,15);
       return {
         scene:frame('휴대 녹음기','빈칸 한 개',body,'송신실 이전 안내. 민서가 은결에게, 또는 도윤이 민서에게.'),
         line:'민서 “은결이한테 답장이라도 남겨 둘래.” 도윤이 손을 들었다. “민서야, 나도… 너한테 하고 싶은 말이 있어.”',
@@ -85,8 +151,8 @@ const receiver=device('아직 보낼 수 없는 답장','끊긴 안내 방송을
       text(135,58,'기준 녹음  ━',mint)+text(338,58,'수신음  · · ·',amber)+
       text(240,182,locked?'파형 일치   ·   이어 듣기 가능':'시간차 '+(s.offset>0?'+':'')+s.offset+'칸      ·      높이 '+s.gain+' / 기준 2',locked?mint:amber);
     return {
-      scene:frame('안내 방송 비교','녹음기와 수신기',body,'시간차 '+s.offset+'칸, 수신 높이 '+s.gain+', 기준 높이 2'),
-      line:s.msg||'겨울 “녹음기엔 앞부분만 남았어. 지금 들리는 방송이랑 겹치는 데부터 이어 볼게.”',
+      scene:frame('수신대 · 듣기','안내 방송 비교',body,'시간차 '+s.offset+'칸, 수신 높이 '+s.gain+', 기준 높이 2'),
+      line:s.msg||'겨울 “수신대에선 안내만 들을 수 있어. 녹음기 속 앞부분이랑 겹치는 데부터 이어 볼게.”',
       goal:'같은 소리가 겹치게 점선의 위치와 높이를 맞춘 뒤 이어 듣자.',
       buttons:[s.offset>-3?'← 한 칸':null,s.offset<3?'한 칸 →':null,s.gain<3?'높이 +':null,s.gain>1?'높이 −':null,'이어 듣기'],
       hint:'같은 소리가 늦게 들어오면 봉우리가 오른쪽으로 밀려. 시간차를 0칸으로 줄이고 높이를 2로 맞춰.'
@@ -239,4 +305,4 @@ const call=device('해솔역, 응답 바랍니다','마이크에 전원을 넣�
     return found('나는 마이크를 잡았다. 한 번 길게 숨을 내쉬고 송신 버튼을 눌렀다.','live','','겨울이 구조 열차를 직접 불렀다.');
   });
 
-export const signal={'11-3':drawer,'11-6':receiver,'12-4':mail,'13-5':windowSignal,'14-6':call};
+export const signal={'11-3':drawer,'11-5':listening,'11-6':receiver,'12-4':mail,'13-5':windowSignal,'14-6':call};

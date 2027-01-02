@@ -1,7 +1,7 @@
 // 3호차 옆문과 매점 사이. 화면에 보이는 물병, 물살, 밟는 발판과 두 학생이 한 상태를 쓴다.
 import { clamp, smooth, m } from './const.js';
 import { waterDepth } from './flood.js';
-import { pivot, pin, hold, span, deckY, localStep, stepHeight, stepTip, createStepArt } from './stepArt.js';
+import { pivot, pin, hold, span, deckY, localStep, stepHeight, stepTip, createStepArt, cafeDoors } from './stepArt.js';
 
 const near=[44.48,13.23,.54],brace=[45.47,13.39],far=[...pin,.63];
 const warning='카페칸 통로가 잠기기 전에';
@@ -201,5 +201,47 @@ export function* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm}){
     if(!sound&&pal.x>47.8){sound=true;snd(high?'splash':'creak');}
   });
   t.hud.rescueShot=null;
-  U('toast','홍리안','이 문은 막혔어. 벽 따라 끝까지 가!',2.6);
+  U('toast','홍리안','문틀이 휘었어! 창문 끝에 청록색 문 보여?',2.8);
+}
+
+// 민서는 바로 옆에 있지만, 첫 문은 충돌로 주저앉았다. 경로와 거리는 계속 민서까지 잰다.
+export function* enterCafe(t,reach){
+  const {S,me,U,snd,hints}=t,q=S.stepBridge;
+  const {shut,open}=cafeDoors;
+  const cues={
+    back:['발판을 건너 매점으로 가자','3호차 좌석 끝 왼쪽 옆문으로 나가.','발판을 건너서 창문 끝의 청록색 문까지 가.'],
+    shut:['휘어진 문을 지나 청록색 문으로','이 문은 찌그러졌어. 화살표를 따라가자.','붉은 X를 정면으로 보고 왼쪽, 창문 끝까지 따라가.'],
+    along:['창문 끝에 청록색 문이 있다','매점 창문을 따라가. 끝에 청록색 불이 켜진 문이 있어.','지도에서 붉은 X를 지나 청록색 문으로 들어가.'],
+    turn:['청록색 문 안으로 들어가기','청록색 문틀 사이로 들어가. 문은 이미 열려 있어.','매점 안에서 오른쪽 통로로 돌아.'],
+    inside:['주황색 가방 뒤에서 난 소리','통로 끝 주황색 가방이 쌓인 쪽으로 가 봐.','가방 뒤, 노란 난간을 잡은 손이 보여.']
+  };
+  const zone=()=>me.x<47?'back':me.y>=14&&me.x>=49&&me.x<62?'inside':
+    me.y>10.65&&me.y<14&&Math.abs(me.x-open[0])<=1.06?'turn':
+    me.y>11.07&&me.y<13&&Math.abs(me.x-shut[0])<1.63?'shut':'along';
+  let last='';
+  yield* reach([51.76,16.33,.43],'카페칸에서 민서 찾기',cues.shut.slice(1),{
+    r:.78,pass:true,face:[50.7,16.31],place:'민서까지',
+    tick(g){
+      const here=zone();
+      if(last===here)return;
+      last=here;
+      const [why,first,second]=cues[here];
+      g.reason=why;g.cafeDoors=here==='inside'?null:cafeDoors;
+      hints(first,second);
+    },
+    away(){
+      const here=zone();
+      if(here==='shut'){
+        // 한 번의 철컥 소리만 낸다. 민서가 난간을 두드리는 박자와 구별한다.
+        if(q.time-(q.rattle??-3)>=.86){
+          q.rattle=q.time;snd('clunk');
+          if(q.time-(q.calledAt??-3)>=2.5){
+            q.calledAt=q.time;
+            U('toast','홍리안','겨울아, 문이 꼈어! 화살표 따라 창문 끝으로 가!',2.8);
+          }
+        }
+      }else U('toast','홍리안',cues[here][1],2.45);
+      return true;
+    }
+  });
 }
