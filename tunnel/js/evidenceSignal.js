@@ -30,10 +30,10 @@ const drawer=device('세 번 찾아온 아이','음의 순서를 뒤집고 은�
       text(70,165,'입력',dim):
       text(240,60,'손잡이의 도장   '+stamp,amber)+
       row(3,i=>{const x=90+i*150,c=matched&&i===1?mint:edge;return box(x-70,75,140,103,panel,c)+
-        text(x,100,tags[i]+'번',paper,19)+wave(x-27)+text(x,153,seals[i],dim,16);});
+        text(x,100,tags[i]+'번',paper,19)+(i===1?wave(x-27):text(x,128,i?'○':'△',dim,18))+text(x,153,seals[i],dim,16);});
     return {
       scene:frame(keypad?'서랍 손잡이':'접수 원장',keypad?'병원 이름표  204번':'조은결 · 204번',body,
-        keypad?'들은 순서 4 0 2. 입력 '+(s.code||'없음'):'왼쪽부터 '+tags.map((n,i)=>n+'번 '+seals[i]).join(', ')),
+        keypad?'들은 순서 4 0 2. 입력 '+(s.code||'없음'):'왼쪽부터 '+tags.map((n,i)=>n+'번 '+['삼각형','파도','동그라미'][i]+' '+seals[i]).join(', ')),
       line:s.msg||(keypad?'민서 “손잡이에 불이 들어와. 마지막에 켜진 것부터 누르래.”':matched?
         '리안 “종이가 젖어. 글씨부터 베낄까, 저 파도부터 뜰까?”':'민서 “번호를 다시 쓰나 봐. 이 손잡이에 찍힌 날짜도 다 맞아야 돼.”'),
       goal:keypad?'4, 0, 2를 끝에서부터 누르자.':matched?'다음에 봉투를 찾을 때 쓸 단서를 하나 챙기자.':'번호와 날짜 세 개가 모두 맞는 기록을 고르자.',

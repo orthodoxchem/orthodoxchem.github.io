@@ -768,6 +768,15 @@ export function createFieldWorld(engine,chars){
         box(x,y+.019,z,.68,.038,.89,0xc3a379);
         for(let i=-1;i<=1;i++)tube(x+(i===0?.117:-.117),y+.053,z+i*.267,.139,.032,.234,0x3b3934,0,i*.19);
       }
+    }else if(map.labels?.[c]==='시험 종'){
+      box(x,y+.261,z,.87,.41,.54,steel);
+      rod(x-.337,y+.485,z,x+.337,y+.485,z,.044,black);
+      for(const d of [-1,1]){
+        rod(x+d*.337,y+.474,z,x+d*.337,y+.673,z,.048,black);
+        tube(x+d*.337,y+.702,z,.114,.123,.114,d<0?0x75d3ff:amber);
+      }
+      tube(x,y+.587,z,.241,.197,.241,amber);
+      tube(x,y+.509,z,.311,.039,.311,amber);
     }else if(map.labels?.[c]==='반사경'){
       for(const d of [-1,1])rod(x,y+.63,z,x+d*.27,y+.03,z+.16,.049,amber);
       rod(x,y+.63,z,x,y+.03,z-.29,.049,amber);

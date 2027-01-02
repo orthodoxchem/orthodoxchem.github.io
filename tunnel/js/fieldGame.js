@@ -61,6 +61,21 @@ export function expedition(store){
   }
   const key=()=>a.day+'-'+(a.site+1);
   function supportName(){
+    if(key()==='14-4'){
+      // 예전에 물길·무전기를 열었던 사람은 이 장소를 나갈 때까지 그 순서를 유지한다.
+      map.oldSpeaker=Array.isArray(a.work.A)||(!a.layout?.rainMic&&(Array.isArray(a.work.B)||s.visited.includes('B')));
+      brief=chapter.sites[a.site];
+      map.labels.A=map.oldSpeaker?'무전기':'방송대';
+      map.labels.B=map.oldSpeaker?'송수관':'시험 종';
+      if(!map.oldSpeaker){
+        brief={...brief,job:'오늘의 승강장 안내 찾기',why:'양쪽 스피커에서 다른 안내가 겹쳐 나온다. 어느 쪽이 오늘 방송일까?',
+          pre:'역무원의 메모. “한 번 울리는 종 뒤에 오늘의 승차 안내가 나옵니다.” 한쪽에선 폐쇄 방송도 나온다.',
+          after:'민서 “중앙 홀에서 2번으로. 이젠 송신실에 가자. 다 같이 타야지.”',
+          extra:['처마에서 두 마이크 시험하기','빗물이 철판을 때려 두 마이크에 잡음이 가득하다. 물방울이 떨어지는 곳부터 바꾸자.',
+            '시험 종과 가까운 쪽에 첫 떨림이 찍혔다. 다른 마이크에는 같은 소리가 약 3 ms 늦게 닿았다.']};
+      }
+      return;
+    }
     if(key()==='11-5'){
       // 호출기나 분전반을 이미 연 저장은 예전 장치와 문장을 짝으로 유지한다.
       const old=Array.isArray(a.work.B)||Array.isArray(a.work.A)||s.visited.includes('B')&&!s.solvedFloor;
@@ -72,6 +87,18 @@ export function expedition(store){
           after:'민서 “우리 목소리도 보내고 싶어. 창가에서 새 송신실이 어딘지 듣자.”',
           extra:['204번 카드 끝 펴기','카드 끝이 말려서 마지막 구절을 읽지 못한다.','9일 녹음에 한 구절 더 남았다. 바닥에 불빛이 이어진다.']};
         map.labels.B='판독대';
+      }
+      return;
+    }
+    if(key()==='11-4'){
+      // 구형 수조를 이미 만진 회차는 당시의 퍼즐과 안내를 함께 유지한다.
+      const old=(Array.isArray(a.work.B)||s.visited.includes('B'))&&!a.layout?.poolScan;
+      brief=chapter.sites[a.site];
+      if(!old){
+        const stamp=a.facts['11-3']?.fact==='seal';
+        brief={...brief,pre:'카드가 기울어진 열람대에서 미끄러진다. 리안 “앞면엔 날짜, 뒷면엔 파도야. '+(stamp?'뒤로 돌아가 보자.':'여기 앞쪽 좀 봐.')+'”',
+          extra:['물속 받침 건지기',stamp?'파도 표식 아래 수조를 들여다봤다. 바닥에서 주황빛이 반짝인다.':'날짜가 새겨진 쪽 수조를 들여다봤다. 바닥에서 주황빛이 반짝인다.',
+            '리안이 구슬을 다시 올려놓았다. 이번엔 구르지 않는다. 이제 녹음 카드를 끼울 수 있다.']};
       }
       return;
     }
@@ -157,8 +184,8 @@ export function expedition(store){
       const memory=(record.latest?.[1]||record.days[0])?.escape;
       if(memory?.version===1&&typeof memory.strap==='boolean')a.escape={...memory};
     }
-    const action=floorFor(map);
     supportName();
+    const action=floorFor(map);
     if(action&&action.key!=='11-5'&&!Array.isArray(a.work[action.focus]))map.labels[action.focus]=action.label;
     if(evidence())map.labels.A=evidence().instrument;
     save();
@@ -229,6 +256,13 @@ export function expedition(store){
     save();return true;
   }
   function job(k=s.focus){
+    if(key()==='14-4'&&!map.oldSpeaker){
+      if(k==='C')return ['역무원 메모 읽기','민서가 찾아낸 구두 자국이 기차 그림 앞에서 끊겼다.',brief.pre];
+      if(k==='F')return ['민서와 구두 자국 따라가기','선생님 구두 자국이 처마에서 갈라진다.',
+        (s.visited.includes('B')?'민서 “빗소리가 멎으니까 종이 한 번 들려. 구두 자국이 저 종 그림까지 이어져.”':
+          '민서 “처마 왼쪽에 이 젖은 천을 펴 둘게. 물받이 끝을 여기로 옮겨 봐.”')+'\n'+
+        (s.trail?'샛문을 지도에 표시했다. ':'')+'14걸음 더 갈 수 있다.'];
+    }
     if(key()==='11-5'&&s.solvedFloor?.focus==='B'){
       if(k==='C')return ['판독등이 비춘 글씨 읽기','판독대에 켜진 불빛이 바닥을 타고 이어진다. 이 선이 어디로 갈까?',brief.pre];
       if(k==='F')return ['민서와 두 자리 찾기','불빛을 따라가며 두 줄의 발자국을 찾자.',
@@ -398,7 +432,9 @@ export function expedition(store){
     const slot=a.site+k;
     if(!Array.isArray(a.work[k])){
       a.layout={slot,...labPreset(a.day,a.site,k)};
+      if(a.layout.rainMic)a.layout.trail=s.visited.includes('F');
       if(a.layout.shutterScan)a.layout.footSteps=s.visited.includes('F');
+      if(a.layout.poolScan)a.layout.stamp=a.facts['11-3']?.fact==='seal';
       if(a.layout.foldScan){
         a.layout.photo=facts()['9-6']?.fact||'';
         a.layout.awning=a.facts['13-1']?.fact||'';
@@ -476,7 +512,7 @@ export function expedition(store){
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
-    get instrument(){return lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
+    get instrument(){return lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];

@@ -324,6 +324,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
     <div class="manual">${[0,3,2,1].map(i=>btn('move-'+i,arrows[i],'','aria-label="'+dirs[i]+'"')).join('')}</div>
     ${game.map.day===6&&game.map.site===4?'<div class="hose-view" style="position:absolute;left:8px;top:max(88px,12vh);width:min(320px,calc(100% - 163px),46vh);pointer-events:none"></div>':''}
     ${game.map.day===4&&!game.map.site?'<div class="claim-view" style="position:absolute;left:7px;top:max(88px,11vh);width:min(228px,calc(100% - 152px));pointer-events:none"></div>':''}
+    ${game.map.day===14&&game.map.site===3?'<div class="bell-view" style="position:absolute;left:7px;top:max(87px,11vh);width:min(250px,calc(100% - 143px),58vh);pointer-events:none"></div>':''}
     ${game.map.day===12&&game.map.site===4?'<div class="atlas-view" style="position:absolute;left:7px;top:max(87px,11vh);width:min(216px,calc(100% - 152px),36vh);pointer-events:none"></div>':''}
     <footer class="bar"><div class="lead" aria-live="polite"></div><div class="flex cmds"></div></footer>`;
    hud();root.focus({preventScroll:true});
@@ -333,6 +334,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    const {s,map,active:a}=game,c=s.tiles[s.z][s.x],rem=s.limit-s.spent;
    const {k,direct,fast,plan,dest,route:moveHint}=directions(map,s);
    const task=s.floor?.focus===k?s.floor:null;
+   if(day===14&&map.site===3) $('.bell-view').innerHTML=task?.scope?floorFor(map).panel(task.scope):'';
    if(day===12&&map.site===4) $('.atlas-view').innerHTML=task?.atlas?floorFor(map).panel(task.atlas):'';
    if(day===4&&!map.site)$('.claim-view').innerHTML=claimPanel(task?.claim);
    if(day===6&&map.site===4)$('.hose-view').innerHTML=task?.profile&&s.mode==='over'&&s.x===15&&s.z<=4?siphonPanel(task.profile):'';
@@ -492,6 +494,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    const out=game.assist(i);
    if(!out){if(!horn)sound('tick');return teamView(i);}
    sound('solve');
+   if(k==='A'&&day===11&&game.active.site===5)return found(k,[game.site.clue,game.site.after,out.text].join('\n'));
    if(k==='A')return found(k,[out.text,game.site.clue,game.site.after].filter(Boolean).join('\n'));
    const msg=[out.text,game.job('F')[2],out.bonus?'힘을 아꼈다. 이번 현장에서 능력을 한 번 더 쓸 수 있다.':''].filter(Boolean).join('\n');
    found('F',msg);
@@ -741,7 +744,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      const tip=onPoint(s,aim)?'여기서 '+(floor?.prompt||(aim==='P'?'챙기기':'조작하기'))+' E':route;
      const extra=plan.loses?'이 길은 도착 전에 잠겨.':plan.gate?'지름길 · '+viaGate(plan.gate):'';
      const more=aim==='P'?'가방을 챙기면 '+marker(map,s,s.focus)+' 안내로 돌아간다.':hint;
-     return modal('why',`<div class="kicker">${txt(map.place)}　 /　 ${txt(dest)}</div><h2>${txt(title)}</h2>${siphonPanel(floor?.profile)}${claimPanel(floor?.claim)}${floor?.atlas?floorFor(map).panel(floor.atlas):''}
+     return modal('why',`<div class="kicker">${txt(map.place)}　 /　 ${txt(dest)}</div><h2>${txt(title)}</h2>${siphonPanel(floor?.profile)}${claimPanel(floor?.claim)}${floor?.scope?floorFor(map).panel(floor.scope):''}${floor?.atlas?floorFor(map).panel(floor.atlas):''}
      <p class="clue">${[floor?.meter,tip,extra].filter(Boolean).map(txt).join('<br>')}</p>
      <p>${txt(more)}</p>${row(playButton(),btn('map','지도'),aim==='P'?btn('detour','우회 취소'):btn('journal','모은 단서'))}`);}
     case 'journal':return modal('journal',`<div class="kicker">${day}일차　 /　 기록</div><h2>${txt(game.chapter.title)}</h2>
@@ -889,8 +892,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      const k=({KeyD:0,ArrowRight:0,Digit2:1,Numpad2:1,KeyA:2,ArrowLeft:2,Digit1:3,Numpad1:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
    }
-   if(page==='lab'&&['난간 점검 로봇','방송실 수색 로봇','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','분수대 점검 로봇'].includes(game.lab?.title)&&e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
-   if(page==='lab'&&['난간 점검 로봇','끝방 수색 로봇','운반교 수색 로봇','방송실 수색 로봇','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','분수대 점검 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
+   if(page==='lab'&&['난간 점검 로봇','방송실 수색 로봇','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇'].includes(game.lab?.title)&&e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
+   if(page==='lab'&&['난간 점검 로봇','끝방 수색 로봇','운반교 수색 로봇','방송실 수색 로봇','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
      if(game.lab.title==='연못 탐사정'&&(e.code==='KeyS'||e.code==='ArrowDown')){e.preventDefault();return;}
      const k=({KeyD:0,ArrowRight:0,KeyS:1,ArrowDown:1,KeyA:2,ArrowLeft:2,KeyW:3,ArrowUp:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}

@@ -172,11 +172,11 @@ export function makeGuide({tale,ui,root,onReach}){
       el.hidden=true;cancel();
       const d=tale.S.dial,tow=four&&d?.kind==='tow';
       if(d?.kind==='relief'){
-        const high=d.value>d.target,ready=Math.abs(d.value-d.target)<=d.tolerance+1e-8;
-        h.nav={title:ready?'손잡이를 홈에 고정하기':g.label,reason:ready?'옆 관으로 물이 흐른다':g.reason,place:place(g),
-          range:ready?'물살 약함':high?'홈 지남':'물살 강함',
-          help:ready?(touch?'확인 버튼으로 고정':'E로 손잡이 고정'):touch?(high?'왼쪽으로 끌어 내리기':'오른쪽으로 끌어 올리기'):
-            high?'A로 조금 내리기':'D로 손잡이 띄우기'};
+        const title=d.locked?'레버가 걸렸다':d.settling?'걸쇠에 내려앉는 중':d.ready?'받침 위로 내려놓기':g.label;
+        h.nav={title,reason:d.settling?'물이 옆 관으로 빠진다':d.ready?'받침이 튀어나왔다':d.lifting&&d.value>.35?'물이 두 갈래로 갈라진다':
+            !d.lifting&&d.attempts?'다시 띄울 수 있다':g.reason,place:place(g),
+          range:d.settling?'물살 약함':d.ready?'받침 나옴':'파란 받침',help:h.quest.text,hold:true,
+          liftLabel:d.settling?'고정':d.tapped?'놓기':'띄우기'};
         return;
       }
       if(d?.kind==='witness'){

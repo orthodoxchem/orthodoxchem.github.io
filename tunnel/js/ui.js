@@ -629,10 +629,10 @@ export async function createUI(root, api) {
       // R은 부탁할 일이 있을 때만 보여 준다. 장비를 볼 때는 미세 조절 키로 바뀐다.
       const witness=st?.nav?.witness,fine=!!st?.instrument&&!witness;
       hatchAvailable=fine&&!!st?.nav?.hold;
-      if(!hatchAvailable){input.hatchHeld=false;hatchFinger=null;}
-      if(st?.four)setTxt(actButtonText,'actionButton',witness?witness.phase===2&&witness.side===0?'손잡기':'부르기':hatchAvailable?'밀기':fine?'확인':'사용');
+      if(!hatchAvailable){input.holdCancel=input.hatchHeld=false;hatchFinger=null;}
+      if(st?.four)setTxt(actButtonText,'actionButton',witness?witness.phase===2&&witness.side===0?'손잡기':'부르기':hatchAvailable?(st.nav.liftLabel||'밀기'):fine?'확인':'사용');
       show(tbPal,fine||!!(st?.hot?.near&&st.hot.key==='R'));
-      setTxt(palButtonText,'palButton',fine?'미세 조절':'지원');
+      setTxt(palButtonText,'palButton',st?.nav?.liftLabel?'리안':fine?'미세 조절':'지원');
       return;
     }
     const pal = sim.ents[1]; if (!pal) return;
@@ -832,10 +832,14 @@ export async function createUI(root, api) {
   // 이동 스틱은 다른 손으로 계속 쓸 수 있다. 버튼에서 벗어나거나 터치가 취소돼도 누름을 해제한다.
   tbAct.addEventListener('pointerdown',e=>{
     if(mode!=='play'||api.mode==='battle'||!hatchAvailable||input.hatchHeld)return;
-    hatchFinger=e.pointerId;input.hatchHeld=true;
+    hatchFinger=e.pointerId;input.hatchHeld=true;input.holdCancel=false;
     try{tbAct.setPointerCapture(e.pointerId);}catch{}
   });
-  const endHatch=e=>{if(e.pointerId===hatchFinger){input.hatchHeld=false;hatchFinger=null;}};
+  const endHatch=e=>{
+    if(e.pointerId!==hatchFinger)return;
+    input.hatchHeld=false;hatchFinger=null;
+    if(e.type==='pointercancel'||e.type==='lostpointercapture')input.holdCancel=true;
+  };
   for(const type of ['pointerup','pointercancel','lostpointercapture'])tbAct.addEventListener(type,endHatch);
   press(tbAct, () => { if(api.mode==='battle')input.atk=true;else input.interact = true; }); press(tbPow, () => { input.pow = true; }); press(tbPal, () => { input.pal = true; }); press($('.tb-hint'), () => { input.hint = true; }); press($('.tb-pause'), () => { input.pause = true; });
   press(promptEl, () => { input.interact = true; }); press(stoneEl, () => { input.pow = true; });

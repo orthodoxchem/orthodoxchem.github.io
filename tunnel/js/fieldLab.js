@@ -1,3 +1,4 @@
+import {rainMic} from './stationBell.js';
 import {portTask} from './portTask.js';
 import {intakeTask} from './intakeTask.js';
 import {tagScout} from './tagScout.js';
@@ -6,6 +7,7 @@ import {boothScout} from './boothScout.js';
 import {bridgeScout} from './bridgeScout.js';
 import {freightLatch} from './freightLatch.js';
 import {caseCamera} from './caseCamera.js';
+import {readingPool} from './readingPool.js';
 import {earLead} from './earLead.js';
 import {deckScout} from './deckScout.js';
 import {foldScout} from './foldScout.js';
@@ -79,9 +81,11 @@ export function labPreset(day,site,station){
   // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
   const port=({'7-5B':'gutter','8-1B':'galley','8-1A':'serving','10-6B':'forms','10-6A':'intake'})[key];
   return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',boothScan:key==='8-4B',bridgeScan:key==='3-6B',pondScan:key==='5-2B',...(key==='8-6A'?{deckScan:true}:{}),...(key==='13-2A'?{foldScan:true}:{}),flowerScan:key==='4-5B',flowerCall:key==='4-5A',
+    ...(key==='14-4B'?{rainMic:true}:{}),
     ...(key==='11-1B'?{shutterScan:true}:{}),
     ...(key==='9-4B'?{fountainScan:true}:key==='9-4A'?{fountain:true}:{}),
     ...(key==='10-5B'?{earLead:true}:{}),
+    ...(key==='11-4B'?{poolScan:true}:{}),
     ...(key==='9-3A'||key==='9-3B'?{rubbing:key==='9-3A'?'paper':'cover'}:{}),
     nightGuide:key==='7-6A',innerPier:key==='7-4A',westSignal:key==='3-4B',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
 }
@@ -97,7 +101,9 @@ export function createLab(kind,seed=0,day=1,options={}){
   const lab=options.rubbing?stationRubbing({svg,box,line,txt,dot,grid,btn},options.rubbing):
     options.port==='forms'||options.port==='intake'?intakeTask({svg,box,line,txt,dot,grid,btn},options.port):
     options.port?portTask({svg,box,line,txt,dot,grid,btn},options):
+    kind==='pipe'&&options.rainMic?rainMic({svg,line,box,dot,txt,grid,btn},options.trail):
     kind==='balance'&&options.earLead?earLead({svg,line,box,dot,txt,grid,btn},options.north):
+    kind==='tide'&&options.poolScan?readingPool({svg,line,box,dot,txt,grid,btn},options.stamp):
     kind==='echo'&&options.freightLatch?freightLatch({svg,line,txt,box,dot,note,grid,btn}):
     kind==='rove'&&options.fountainScan?fountainScout({svg,line,txt,box,dot,grid,btn},fountainPlan(mod(seed-3967,10000))):
     kind==='rove'&&options.shutterScan?shutterScout({svg,line,txt,box,dot,grid,btn},options.footSteps):

@@ -2,7 +2,7 @@
 import { mountRear,checkRear } from './four_rear.js';
 import { crossStep, keepStep, enterCafe } from './four_step.js';
 import { crash } from './story_book.js';
-import {notch,band,seated} from './relief.js';
+import {notch,liftState,liftStep} from './relief.js';
 import { createFrost, createCollapse } from './frost.js';
 import { cartTilt,cartStop,cartBagX } from './story_art.js';
 import { location as trainLocation } from './minimap.js';
@@ -408,6 +408,40 @@ export function fourScript(t){
     keepStep(t);
     yield* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm});
   }
+  function* liftValve(close){
+    const x=me.x,z=me.y,home=view.yaw,pitch=view.pitch;
+    const hand=me.doorHelp={kind:'signal',x,y:1.43,z,fx:.85,fy:.31,fz:.42,roll:Math.PI,w:0,curl:.12};
+    const d=S.dial=liftState(),key=api.touch?'띄우기':'E';
+    S.nudge=0;S.toggle=false;
+    yield* visit([x,z,1],'노란 레버를 띄우기',{act:'dial',r:2,place:close.place,
+      reason:'센 물살에 얼음이 떨어진다',
+      accept(){d.press=true;return false;},
+      tick(g,dt){
+        S.nudge=0;shift(me,x,z,home);view.yaw=home;view.pitch=pitch;
+        const rising=d.lifting,above=d.ready;
+        liftStep(d,dt);
+        if(d.lifting&&!rising)snd('power');
+        if(d.ready&&!above)snd('mtick');
+        if(!d.lifting&&rising&&!d.ready)snd('hiss');
+        // 가방을 띄웠을 때처럼 손을 펴고, 내려놓는 즉시 손을 거둔다.
+        const h=hand.w=d.hand;
+        hand.x=x+.405;hand.z=z+.115;
+        hand.y=1.39+.36*d.value;hand.curl=.33-.24*h;
+        S.pipe.relief?.(d.value,d.locked);
+        const release=d.tapped?(api.touch?'놓기 누르기':'E 한 번 더 누르기'):(api.touch?'손 떼기':'E에서 손 떼기');
+        const tip=d.settling?'받침에 내려앉는다':d.ready?release:d.tapped?'받침이 나올 때까지 기다리기':
+          d.lifting?'받침이 나올 때까지 누르기':key+' 꾹 누르기';
+        hud.quest.text=tip;
+        g.atHint=d.settling?'물살이 약해지고 있어.':d.ready?(d.tapped?(api.touch?'이제 놓기를 눌러.':'이제 E를 한 번 더 눌러.'):'이제 손을 떼. 받침 위로 내려앉을 거야.'):
+          d.tapped?'받침이 나오면 한 번 더 눌러서 놓자.':
+          d.lifting?'조금 더 들고 있어. 파란 받침이 나오면 놓자.':
+          (d.attempts?'조금 더 띄워 보자. ':'')+key+'를 꾹 누르거나 짧게 한 번 눌러.';
+        if(d.locked){S.lock=true;S.used=true;snd('clunk');}
+      }});
+    me.doorHelp=null;S.dial=null;S.nudge=0;S.toggle=false;
+    ev('measured',{kind:d.kind,value:d.value,attempts:d.attempts});
+    yield* wait(.27);
+  }
   function* door(){
     keepStep(t);
     if(F.counterRoute&&!S.resumeCart){
@@ -475,26 +509,13 @@ export function fourScript(t){
       yield* animate(.55,v=>{S.freeze=.46*(1-v);});
       S.freeze=0;snd('hiss');api.shake?.(.085);
       yield* say(1,'겨울아, 얼긴 어는데… 물이 너무 세. 자꾸 떨어져!');
-      yield* frameGate(.49,-.26);
+      yield* frameGate(.563,-.39);
       yield* say(13,'아래 노란 거! 옆에 파란 관으로 물을 돌릴 수 있어.');
       yield* say(0,'내가 손잡이를 띄울게. 물이 약해지면 새는 데만 얼려 줘!');
       mission('우회관으로 물 돌리기',['노란 레버 걸기'],[
-        '물줄기 아래 노란 손잡이가 보여? 손잡이를 띄워 파란 홈에 걸어.',
-        '물줄기가 짧아지고 홈이 빛날 때 손잡이를 걸어.']);
-      sim.gesture(me,'reach');snd('power');
-      let caught=false;
-      yield* dial('relief','노란 레버를 파란 홈에 걸기',.15,notch,band,
-        v=>{
-          S.pipe.relief?.(v);
-          const match=seated(v);
-          S.goal.atHint=match?(api.touch?'물살이 약해졌어. 확인을 눌러 고정해.':'물살이 약해졌어. E로 손잡이를 홈에 걸어.'):
-            v<notch?(api.touch?'오른쪽으로 끌어 올려. 노란 끝을 파란 홈에 맞춰.':'D로 조금 더 띄워. 노란 끝을 파란 홈에 맞춰.'):
-            (api.touch?'너무 높아. 왼쪽으로 조금 내려 봐.':'홈을 지나쳤어. A로 조금만 내려.');
-          if(match!==caught){snd(match?'mtick':'hiss');caught=match;}
-        },
-        v=>v<notch?'물살이 아직 세! 노란 손잡이를 더 띄워 봐.':'홈을 지나쳤어. 손잡이를 조금 내려!',
-        {place:close.place,reason:'센 물살에 얼음이 떨어진다',guide:api.touch?'좌우로 끌고 물살이 약해지면 확인':'D로 띄우고 A로 내리기 · E로 걸기'});
-      S.pipe.relief?.(notch,true);step(0);snd('clunk');
+        '노란 손잡이를 띄워. 파란 받침이 나오면 그 위로 내려놓자.']);
+      yield* liftValve(close);
+      step(0);
       yield* say(1,'물이 옆으로 빠진다! 지금이면 할 수 있어.');
       yield* reach([62.55,15.5,.9],'리안과 터진 관 얼리기',['파란 관 쪽으로 물을 돌렸어. 이제 새는 틈만 막으면 돼.','리안에게 부탁해. 남은 물을 얼릴 수 있어.'],
         {...close,act:'pal',reason:'우회관으로 빠지지 않은 물이 샌다',face:[64,16.52]});

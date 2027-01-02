@@ -146,6 +146,7 @@ function toTitle() {
 function setPaused(v) { if (state !== 'play') return; paused = v; if (v) {
     for(const k in keys)keys[k]=0;
     mouse.adjust=null;mouse.down=false;
+    if(mode==='story'&&tale.S.dial?.kind==='relief')tale.S.dial.cancel=true;
     Object.assign(inp,{mx:0,my:0,atk:false,pow:false,use:-1});
     if(mode==='battle')battle.takeSwing();
     unlock();
@@ -177,7 +178,7 @@ addEventListener('keydown', e => {
   if (k === 'KeyF' || k === 'KeyE') {if(story.hud?.hot?.near)moves.reach();story.interact();} if (k === 'KeyR') story.pal(); if (k === 'KeyH') story.hint();
 });
 addEventListener('keyup', e => { keys[e.code] = 0; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = 0; mouse.drag = false;mouse.down=false;mouse.adjust=null;if(ui?.input)ui.input.hatchHeld=false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = 0; mouse.drag = false;mouse.down=false;mouse.adjust=null;if(ui?.input){ui.input.hatchHeld=false;ui.input.holdCancel=true;} });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !ending3d) setPaused(true); });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
@@ -200,9 +201,14 @@ function readInput(dt) {
   const me = sim.me, ti = (ui && ui.input) || {}, sens = 0.0023, lk = story.lock || !!story.choice;
   const lid=mode==='story'&&tale.S.dial;
   if(lid?.physics){
-    const pushing=mouse.down&&mouse.adjust===lid&&mouse.moved<4;
+    const pushing=mouse.down&&mouse.adjust===lid&&(lid.kind==='relief'||mouse.moved<4);
     if(pushing)mouse.pushed=true;
     lid.held=!!(keys.KeyE||keys.KeyF||ti.hatchHeld||pushing);
+    if(lid.kind==='relief'){
+      // 앞 대화를 넘긴 키를 떼기 전에 손잡이가 저절로 뜨지 않게 한다.
+      if(lid.held&&!lid.wasDown&&!lid.press&&!pushing)lid.held=false;
+      if(ti.holdCancel){lid.cancel=true;ti.holdCancel=false;}
+    }
   }
   if (ti.pause) { ti.pause = false; setPaused(true); return; }
   if (ti.next) { ti.next = false; story.next(); } if (ti.hint) { ti.hint = false; story.hint(); }

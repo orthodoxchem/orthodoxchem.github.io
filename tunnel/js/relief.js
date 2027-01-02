@@ -6,6 +6,50 @@ export function diversion(v){
   const overlap=Math.max(0,1-Math.abs(v-notch)/.36);
   return .88*overlap*overlap*(3-2*overlap);
 }
+
+// 파란 받침을 넘을 때까지 들어 올리고, 손을 놓아 무게가 받침으로 옮겨져야 고정된다.
+const rest=.15,clear=.738,stop=.78;
+export function liftState(){
+  return {kind:'relief',physics:true,value:rest,target:notch,tolerance:band,
+    held:false,press:false,lifting:false,tapped:false,wasDown:false,seconds:0,
+    ready:false,settling:false,locked:false,speed:0,attempts:0,hand:0};
+}
+export function liftStep(d,dt){
+  if(d.locked)return;
+  const down=d.held||d.press;
+  const rising=down&&!d.wasDown,falling=!down&&d.wasDown;
+  const lifting=d.lifting;
+  d.wasDown=down;d.press=false;
+  if(d.cancel){
+    d.cancel=false;d.lifting=d.tapped=false;
+  }else if(!d.settling){
+    if(rising){
+      if(d.tapped)d.tapped=d.lifting=false;
+      else{d.seconds=0;d.lifting=true;}
+    }else if(falling&&d.lifting){
+      // 짧게 한 번 누르면 계속 띄운다. 다음 한 번은 누르는 즉시 손을 놓는다.
+      if(d.seconds<.18)d.tapped=true;
+      else d.lifting=false;
+    }
+  }
+  if(lifting&&!d.lifting){
+    d.speed=0;d.settling=d.ready;
+    if(!d.ready)d.attempts++;
+  }
+  // 물살을 밀어낼 때는 서서히 힘을 싣고, 놓은 뒤에는 자중으로 돌아간다.
+  // 받침을 넘기 전에 놓았어도 떨어지는 도중에 다시 받을 수 있다.
+  d.hand=Math.max(0,Math.min(1,d.hand+(d.lifting?5:-5.8)*dt));
+  if(d.lifting){
+    d.seconds+=dt;
+    d.speed=Math.min(.56+.19*d.value,Math.max(0,d.speed)+dt*3.3);
+    d.value=Math.min(stop,d.value+dt*d.speed);
+    d.ready=d.value>=clear;
+  }else{
+    d.speed=Math.max(-1.18,d.speed-3.7*dt);
+    d.value=Math.max(d.settling?notch:rest,d.value+dt*d.speed);
+    if(d.settling&&d.value===notch)d.locked=true;
+  }
+}
 export function reliefValve(T,root,make){
   const box=(p,x,y,z,a,b,c,mat)=>{
     const m=make(p,new T.BoxGeometry(a,b,c),mat);
@@ -26,11 +70,12 @@ export function reliefValve(T,root,make){
     const v=turn(i/10);
     box(base,-.072,.30*Math.sin(v),-.30*Math.cos(v),.025,.016,.058,i===0||i===10?yellow:silver).rotation.x=v;
   }
-  // 파란 홈은 색을 구별하지 않아도 찾을 수 있게 양쪽이 막혀 있다.
+  // 손잡이가 지나면 아래쪽 받침이 앞으로 튀어나온다. 위쪽 턱은 지나치는 것을 막는다.
   const gate=new T.Group();gate.rotation.x=turn(notch);base.add(gate);
-  for(const side of [-1,1])
-    box(gate,-.097,.081*side,-.341,.076,.032,.132,blue).rotation.x=.23*side;
-  box(gate,-.098,0,-.406,.072,.175,.038,blue);
+  const catchBar=box(gate,-.09,-.053,-.332,.126,.036,.145,blue);
+  catchBar.name='레버 받침';
+  box(gate,-.097,.165,-.331,.091,.038,.136,blue).rotation.x=.32;
+  box(gate,-.098,.054,-.403,.072,.251,.038,blue);
   const lever=new T.Group();lever.position.x=-.119;lever.name='노란 우회 손잡이';base.add(lever);
   box(lever,0,0,-.165,.043,.059,.339,yellow);
   box(lever,-.044,0,-.313,.108,.071,.075,yellow);
@@ -49,20 +94,23 @@ export function reliefValve(T,root,make){
   const glow=lit(0xa3f4ff),bands=[];
   for(let i=0;i<7;i++)bands.push(box(base,.114,0,-.569,.078,.088,.081,glow));
   const pin=box(base,-.164,0,0,.034,.059,.059,yellow);
-  let value=.15,locked=false,travel=0;
+  let value=rest,locked=false,travel=0,open=false;
   function set(v,latch=false){
     value=v;locked=latch;
     lever.rotation.x=turn(v);
     pin.visible=latch;
-    blue.color.setHex(seated(v)?0x89ffbd:0x42baff);
+    open=latch||v>=clear||(open&&v>=notch);
+    catchBar.position.x=open?-.145:-.008;
+    blue.color.setHex(open?0x89ffbd:0x42baff);
     pin.position.set(-.19,.313*Math.sin(turn(v)),-.313*Math.cos(turn(v)));
   }
   set(value);
   return {
     set,
     update(dt,broken){
-      if(broken&&locked)set(.15);
-      const u=diversion(value);
+      if(broken&&locked)set(rest);
+      // 1차로 물이 갈라진다. 손잡이가 받침에 안착하면 우회관이 끝까지 열린다.
+      const u=locked?diversion(value):.62*diversion(Math.min(notch,value));
       travel+=dt*1.09*u;
       bands.forEach((m,i)=>{
         m.visible=u>.03;

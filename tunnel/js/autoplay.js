@@ -8,6 +8,7 @@ export function createAuto(){
     if(story.lock||!g)return;
     if(g.act==='dial'){
       const dial=story.S.dial, d=dial.target-dial.value;
+      if(dial.kind==='relief'){dial.held=!dial.ready;return;}
       const ready=Math.abs(d)<dial.tolerance*.87;
       if(dial.physics)dial.held=ready;
       if(ready){if(!dial.physics)story.interact();}

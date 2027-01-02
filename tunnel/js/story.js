@@ -486,7 +486,7 @@ export function createStory(env) {
       if(S.lock||hud.talk) return;
       if(S.dial?.kind==='relief'){
         const d=S.dial;
-        U('toast','홍리안',Math.abs(d.value-d.target)<=d.tolerance+1e-8?'손잡이부터 걸어 줘. 바로 얼릴게!':'아직 물이 너무 세! 파란 홈까지 옮겨 줘.',1.65);
+        U('toast','홍리안',d.settling?'물살이 줄어든다!':d.ready?'이제 내려놔! 받침이 나왔어.':'아직 물이 너무 세! 받침이 나올 때까지 띄워 줘.',1.65);
         return;
       }
       if(S.dial){S.toggle=true; return;}

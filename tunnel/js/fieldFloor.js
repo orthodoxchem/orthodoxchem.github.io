@@ -1,4 +1,5 @@
 // 걸어 다니며 진행하는 현장. 원래 칸과 충돌 정보는 그대로 두고 현재 조작 위치만 이동한다.
+import {floorSpeaker} from './floorSpeaker.js';
 import {floorYoke} from './floorYoke.js';
 import {floorCart} from './floorCart.js';
 import {floorPier} from './floorPier.js';
@@ -41,7 +42,8 @@ const actions=[floorPlayback,floorTag,floorRoof,floorMooring,floorEaves,floorCla
 actions.push(floorTracks);
 actions.push(floorRailSong);
 actions.push(floorParallax);
-export const floorFor=map=>actions.find(a=>a.key===map.day+'-'+(map.site+1));
+actions.push(floorSpeaker);
+export const floorFor=map=>map.oldSpeaker?null:actions.find(a=>a.key===map.day+'-'+(map.site+1));
 
 export function refreshFloor(map,s,active,prior){
   const cfg=floorFor(map);
