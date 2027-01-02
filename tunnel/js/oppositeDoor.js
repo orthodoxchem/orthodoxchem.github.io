@@ -207,6 +207,7 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
     if(w)q.water=m(exitDepth(w.visibleLevel??w.level));
     if(partners&&!arrived)arrived=partners.step(dt,catchUp);
     helpers=helpers.filter(fn=>!fn(dt));
+    if(q.phase==='ladder')approach(dt);
     if(dy.grip==='cart'){
       const movement=q.wobble*Math.sin(18*q.time);
       dy.gripLift=(1.64+movement-1.163)/.15;
@@ -364,7 +365,7 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
   yield* animate(1.1,v=>{q.gate=ramp(v);});
   for(const k of gate)sim.t[k]=saved.get(k);
   yield* say(1,'열렸다! 겨울아, 이번엔 우리가 비춰 줄게.');
-  send(1,75.36,22.78,2.2,Math.PI);
+  send(1,75.36,23.51,2.2,Math.PI);
   yield* animate(.32,()=>{dy.grip=null;dy.gripLift=0;});
   q.phase='return';
   yield* reach([67.64,22.88,1.2],'창 반대편 도윤에게 돌아가기',
@@ -377,6 +378,9 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
   sim.gesture(dy,'reach');
   yield* say(22,'응. …나 바로 뒤에 있어.');
   npc(22,{mode:'follow',who:0,keep:1.15});S.framed=false;
+  // 난간과 셔터 사이를 지나는 동안은 도윤에게 말을 건 시점을 유지한다.
+  // 사다리를 잡거나 재시작하면 정비로와 함께 이 값도 사라진다.
+  q.toLadder=true;
   yield* focus(75.48,22.68,-.06,.42);
   yield* reach([75.43,22.47,1.15],'사다리 앞에서 넷이 모이기',
     ['노란 등이 가리키는 셔터 앞으로 가.'],{
@@ -386,6 +390,8 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
         q.lamp=towards(q.lamp,clamp(me.x+.8,west+.37,east),dt*3.24);
         min.bagHand.x=q.lamp;
         slide(min,q.lamp+.33,20.12,Math.PI/2,dt);
+        // 다가오는 둘을 확인한 뒤 리안이 먼저 사다리 쪽으로 몸을 돌린다.
+        if(pal.x>=75.3)pal.dir=Math.PI*(1+ramp(clamp((me.x-72)/2,0,1)));
       }
   });
   while(q.lamp<east){
@@ -398,5 +404,27 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
   yield* animate(.27,v=>{min.bagHand.weight=1-ramp(v);});
   min.bagHand=null;
   yield* together();q.phase='ladder';
+  // 리안이 통로 한복판에 서서 뒤따라오는 두 친구를 막지 않게 한다.
+  npc(1,{mode:'goto',x:77.54,y:23.48,keep:.17,moving:true});
   S.allowWalkAhead=true;
+  // 겨울과 도윤은 창 남쪽, 민서는 북쪽 길로 접근한다. 겨울이 위로 올라간
+  // 다음에만 빈 기둥 옆으로 선다. 난간 장면이 끝나도 걸음은 잇는다.
+  const {x,z}=S.A.ladder;
+  let speed=0;
+  min.lookId=-1;
+  function approach(dt,high=false){
+    if(!(dt>0))return;
+    const p=feet.get(min);
+    const tx=high?x+.79:Math.max(p.x,clamp(me.x+.68,76.42,x+.72));
+    const ty=high?z+.16:clamp(me.y-.82,19.48,20.12);
+    const dx=tx-p.x,dz=ty-p.z,d=Math.hypot(dx,dz);
+    const facing=d>.01?Math.atan2(dz,dx):high?3.04:Math.PI/2;
+    const angle=Math.atan2(Math.sin(facing-min.dir),Math.cos(facing-min.dir));
+    const dir=min.dir+clamp(angle,-dt*6,dt*6);
+    speed=towards(speed,Math.min(2.28,Math.sqrt(18*d)),dt*12);
+    const step=Math.min(d,dt*speed*Math.max(0,Math.cos(facing-dir)));
+    const k=d?step/d:0;
+    slide(min,p.x+k*dx,p.z+k*dz,dir,dt);
+  }
+  return approach;
 }

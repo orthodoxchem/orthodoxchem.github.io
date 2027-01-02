@@ -763,18 +763,23 @@ export function fourScript(t){
     ev('measured',{kind:d.kind,value:d.value,attempts:d.attempts});
   }
 
+  let approachLadder;
   function* climb(){
     // 카메라가 실제 환기구의 이음매를 따라 오른다. 여기서부터 플레이어는 두 손으로 덮개를 민다.
     const {x,z}=S.A.ladder,ox=me.x,oy=me.y,yaw=view.yaw,pitch=view.pitch;
     art.set('daylight',x,z);
     const turn=Math.atan2(Math.sin(Math.PI/2-yaw),Math.cos(Math.PI/2-yaw));
-    let rung=-1;
+    let rung=-1,previous=0;
     S.framed=true;S.power=.8;
     const ascent=v=>{
       const u=Math.min(1,v*4),k=Math.max(0,(v-.22)/.78);
       view.yaw=yaw+turn*u;view.pitch=pitch+u*(1.18-pitch);
       shift(me,ox+(x-ox)*u,oy+(z-.48-oy)*u,view.yaw);
       S.eye=6.74*k-.038*Math.sin(18*Math.PI*k);
+      approachLadder?.(3.35*(v-previous),k>.40);
+      previous=v;
+      // 겨울이 올라간 뒤 민서는 다친 왼팔 대신 오른손으로 네 번째 가로대를 잡는다.
+      if(k>.84)min.bagHand={x:x+.22,y:1.55,z:z+.20,weight:Math.min(1,(k-.84)*7)};
       if(k&&Math.floor(k*9)>rung){rung=Math.floor(k*9);snd('mtick');}
     };
     if(S.resumeHatch)ascent(1);
@@ -789,10 +794,18 @@ export function fourScript(t){
     yield* pushHatch();
     F.signalDry=signalDry(S.flood.level);
     step(0);art.read(null);snd('whoosh');safe(mods().world,'setHatch',true);
-    // 문이 열리면 아래에서 한 발 물러나 다음 친구에게 자리를 내준다.
+    // 겨울이 한 발 물러나고, 도윤이 덮개를 받친 동안 민서의 발소리가 가까워진다.
     const lean=me.x-x;
     yield* animate(.86,v=>{shift(me,x+lean*(1-v),z-.48,view.yaw);S.eye=6.74-.62*v;view.pitch=1.28;});
-    yield* lines([22,'끝까지 잡고 있을게. 민서 먼저 올려 보내.'],[13,'도윤아, 나 올라왔어. 이제 네 차례야. 손 줘.'],
+    let elapsed=0,foot=0;
+    for(const tick of say(22,'끝까지 잡고 있을게. 민서 먼저 올려 보내.')){
+      elapsed+=S.dt;
+      min.bagHand.weight=Math.max(0,1-elapsed*3);
+      if(foot<3&&elapsed>.34+.44*foot){foot++;snd('mtick');}
+      yield tick;
+    }
+    min.bagHand=null;snd('mtick');
+    yield* lines([13,'도윤아, 나 올라왔어. 이제 네 차례야. 손 줘.'],
       F.signalDry?'민서가 오른손으로 도윤을 끌어 올렸다. 뒤이어 리안이 파란 비상등을 올려 보냈다.':
         '민서가 다치지 않은 오른손을 내밀었다. 도윤이 그 손을 잡고 올라갔다.');
   }
@@ -1000,7 +1013,7 @@ export function fourScript(t){
       F.railStart={...S.safePoint};
       t.record('last',true);
     };
-    yield* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRail});
+    approachLadder=yield* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRail});
     if(signalDry(S.flood.level))U('toast','홍리안','파란 띠가 잠기기 전에 덮개가 열리면 저 비상등도 가져갈게!',3.3);
     yield* cross('ladder','사다리 위로 올라가기',{
       '5호차':['5호차 끝 옆문으로 나가.','리안이가 오른쪽 옆문을 잡고 있어. 거기까지 달려!'],
@@ -1017,7 +1030,7 @@ export function fourScript(t){
     if(S.resumeHatch){
       const {x,z}=S.A.ladder;
       put(22,x,z-.93,null,Math.PI/2);
-      put(13,x-.46,z-1.42,null,Math.PI/2);
+      put(13,x+.79,z+.16,null,3.04);
       put(1,x+.46,z-1.42,null,Math.PI/2);
       for(const i of cast.slice(1))sim.ents[i].mood='fear';
       flood(S.resumeHatch.level,1,S.resumeHatch.left,'사다리 아래가 막히기까지',S.resumeHatch.prior,'hatch');

@@ -3,7 +3,8 @@ import {lodgeNight} from './lodgeNight.js';
 import {cabinNight} from './cabinNight.js';
 import {thirdNight} from './thirdNight.js';
 import {secondNight} from './secondNight.js';
-const episodes=[lodgeNight,secondNight,thirdNight,cabinNight];
+import {fourthNight} from './fourthNight.js';
+const episodes=[lodgeNight,secondNight,thirdNight,cabinNight,fourthNight];
 const episode=d=>episodes.find(e=>e.day===d);
 export function nightWatches(record,save){
   const run=d=>record.latest?.[d]||record.days[d-1];

@@ -73,7 +73,8 @@ const shake={
     const x=240+s.x*40;
     const drift=s.v<0?'←'.repeat(-s.v):'→'.repeat(s.v);
     const status=s.v?(s.v<0?'왼쪽':'오른쪽')+'으로 '+Math.abs(s.v):'잠깐 멈춤';
-    let body=label(16,23,'종이 수거대',paper,16,'start')+label(464,23,'박자 '+s.moves+'   /   5박자 안에 멈추기',orange,15,'end')+
+    const reward=s.moves<5&&!s.miss?'5박자 안에 멈추면 능력 +1':'시간제한 없이 계속할 수 있어';
+    let body=label(16,23,'종이 수거대',paper,16,'start')+label(464,23,s.moves+'박자  ·  '+reward,orange,15,'end')+
       rect(61,125,358,11,steel)+rect(232,135,16,33,mint)+label(240,191,'중앙 걸쇠',mint,15)+
       line(240,54,240,136,mint,2,'3 5')+tile(240,50,'중앙',mint);
     for(let i=-3;i<=3;i++)body+=line(240+i*40,127,240+i*40,140,i===0?mint:muted,2);
@@ -87,11 +88,11 @@ const shake={
       label(x,72,drift||'· · ·',s.v?orange:mint,21)+label(x,113,'▼',paper,14)+
       figure(28,164,'겨울',1,mint,105)+figure(450,164,'도윤',-1,orange,105);
     body+=rect(105,145,270,28,'#1b394a',8)+label(240,165,'지금  ·  '+status,s.v?orange:paper);
-    return {scene:svg('중앙 기준 위치 '+s.x+'칸. '+status+'. 양옆 스프링으로 연결된 종이 수거대.',body),
+    return {scene:svg('중앙 기준 위치 '+s.x+'칸. '+status+'. 양옆 스프링으로 연결된 종이 수거대. '+reward+'.',body),
       line:s.msg||'도윤 “종이통이 계속 튀어. 네가 흔들림을 줄여 줘. 가운데서 멎으면 내가 잡을게.”',
       goal:s.v?'주황 화살표 반대쪽으로 한 번 밀어 속도를 줄이자.':'지금은 끝점이다. 한 박자 기다려 가운데로 돌아오게 하자.',
       buttons:['← 왼쪽으로 밀기','한 박자 기다리기','오른쪽으로 밀기 →'],
-      hint:'화살표 하나가 속도 한 칸이야. 움직일 때 반대로 밀고, 끝에서 멈췄을 때는 기다려. 중앙에서 속도가 0이면 걸쇠가 잠겨.'};
+      hint:'화살표 하나가 속도 한 칸이야. 움직일 때 반대로 밀고, 끝에서 멈췄을 때는 기다려. 중앙에서 속도가 0이면 걸쇠가 잠겨. 다섯 박자를 넘겨도 계속할 수 있어. 처음부터 다섯 박자 안에 멈추면 이 현장에서 능력을 한 번 더 쓸 수 있어.'};
   },
   act(s,i){
     if(s.done||!Number.isInteger(i)||i<0||i>2)return;

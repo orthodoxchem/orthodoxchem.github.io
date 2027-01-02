@@ -2,6 +2,7 @@
 // 재질과 지형은 이 장면이 소유하고 학생의 리그는 현장에 있는 동안만 빌린다.
 import {newPose, sampleClip, poseMix,BI,rotZ,rotY,rotX,aimBone} from './charanim.js';
 import {floorFor} from './fieldFloor.js';
+import {installFountain} from './fountainWorld.js';
 import {fishPlayer,packPlayer,playerSleeve,trayPaper} from './floorEarbuds.js';
 
 const PI=Math.PI, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -42,7 +43,7 @@ export function createFieldWorld(engine,chars){
   const rand=i=>{const a=Math.sin(i*45.871+(map.seed||0)*.019)*7771.91;return a-Math.floor(a);};
   const shade=(color,scale)=>new T.Color(color).multiplyScalar(scale);
   const at=(x,z)=>repairs[x+','+z] ? .15 : ((level[z*w+x]??.5)-.5)*.32;
-  let platform,actorState,prop,propAction,kit;
+  let platform,actorState,prop,propAction,kit,fountain;
   const friends=new Map();
   let actionGrip=null;
   const walkAt=(x,z)=>{
@@ -66,7 +67,7 @@ export function createFieldWorld(engine,chars){
     }
     terrain?.dispose();
     for(const o of owned)o.dispose();
-    saved=[];owned=[];markers=[];waves=[];drift=[];opening=null;flashes=[];built.clear();reunion=null;
+    saved=[];owned=[];markers=[];waves=[];drift=[];opening=null;flashes=[];built.clear();reunion=null;fountain=null;
     scene=map=terrain=ocean=first=over=hero=ally=flakes=shapes=mats=ceiling=ring=arrow=drone=previous=null;
     layout='';elapsed=pace=weight=water=0;arrived=false;level=[];repairs={};
   }
@@ -810,6 +811,8 @@ export function createFieldWorld(engine,chars){
         tube(x+s*.33,y+.52+.07*s,z,.028,.32,.028,white);
         tube(x+s*.33,y+.35+.07*s,z,.29,.081,.29,0xe29a43);
       }
+    }else if(map.labels?.[c]==='수조'&&day===9&&site===3&&c==='A'){
+      // 세 수조는 부표와 수면을 각각 움직이므로 별도 모델로 조립한다.
     }else if(map.labels?.[c]==='수조'){
       tube(x,y+.23,z,.771,.5,.771,0x457b91);tube(x,y+.49,z,.79,.09,.79,white);
       tube(x,y+.538,z,.693,.03,.693,0x57d2ea);
@@ -1018,6 +1021,7 @@ export function createFieldWorld(engine,chars){
     for(const pin of markers){
       pin.model=new T.Group();scene.add(pin.model);
       const b=batch(pin.model);equipment(b,pin.c,0,0,0);keep(b.finish());
+      if(day===9&&site===3&&pin.c==='A')fountain=installFountain({T,pin,map,scene,batch,keep,at});
       if(day===4&&site===4&&pin.c==='B'){
         // 북쪽 통로에서 로봇 뒤로 보이는 꽃집 호출벨. 다가가기 전부터 꽃술이 깜박인다.
         const bell=new T.Group();pin.model.add(bell);
@@ -1488,7 +1492,7 @@ export function createFieldWorld(engine,chars){
     py=lerp(py,walkAt(s.x,s.z),e);
     yaw+=Math.atan2(Math.sin(angle-yaw),Math.cos(angle-yaw))*e;
     pace+=Math.min(1,dist)*e;weight=lerp(weight,Math.min(1,dist*6),e);
-    water=lerp(water,s.water||0,e);
+    water=lerp(water,s.water||0,fountain&&water>s.water?1-Math.exp(-3.1*step):e);
     ocean.position.y=(water-.5)*.32;
     const ground=Math.max(ocean.position.y+.04,py+.061);
     ring.position.set(px,ground,pz);
@@ -1549,6 +1553,7 @@ export function createFieldWorld(engine,chars){
     scene.fog.density=cam===first?(day===9?.046:.026):.009;
     kit?.show(s,stage?.q,cam,carrying);
     labels(s,W,H,cam);
+    if(fountain)fountain(s,step);
     R.setRenderTarget(null);R.render(scene,cam);
     return cue;
   }

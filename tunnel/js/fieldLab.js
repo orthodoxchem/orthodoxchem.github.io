@@ -6,6 +6,8 @@ import {boothScout} from './boothScout.js';
 import {bridgeScout} from './bridgeScout.js';
 import {freightLatch} from './freightLatch.js';
 import {caseCamera} from './caseCamera.js';
+import {deckScout} from './deckScout.js';
+import {fountainScout} from './fountainScout.js';
 import {pondScan} from './pondScan.js';
 import {flowerScout,bloom} from './flowerScout.js';
 import {stationRubbing} from './stationRubbing.js';
@@ -73,7 +75,8 @@ export function labPreset(day,site,station){
   const key=day+'-'+(site+1)+station;
   // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
   const port=({'7-5B':'gutter','8-1B':'galley','8-1A':'serving','10-6B':'forms','10-6A':'intake'})[key];
-  return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',boothScan:key==='8-4B',bridgeScan:key==='3-6B',pondScan:key==='5-2B',flowerScan:key==='4-5B',flowerCall:key==='4-5A',
+  return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',boothScan:key==='8-4B',bridgeScan:key==='3-6B',pondScan:key==='5-2B',...(key==='8-6A'?{deckScan:true}:{}),flowerScan:key==='4-5B',flowerCall:key==='4-5A',
+    ...(key==='9-4B'?{fountainScan:true}:key==='9-4A'?{fountain:true}:{}),
     ...(key==='9-3A'||key==='9-3B'?{rubbing:key==='9-3A'?'paper':'cover'}:{}),
     nightGuide:key==='7-6A',innerPier:key==='7-4A',westSignal:key==='3-4B',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
 }
@@ -90,6 +93,8 @@ export function createLab(kind,seed=0,day=1,options={}){
     options.port==='forms'||options.port==='intake'?intakeTask({svg,box,line,txt,dot,grid,btn},options.port):
     options.port?portTask({svg,box,line,txt,dot,grid,btn},options):
     kind==='echo'&&options.freightLatch?freightLatch({svg,line,txt,box,dot,note,grid,btn}):
+    kind==='rove'&&options.fountainScan?fountainScout({svg,line,txt,box,dot,grid,btn},fountainPlan(mod(seed-3967,10000))):
+    kind==='rove'&&options.deckScan?deckScout({svg,line,txt,box,dot,grid,btn},options.lens):
     kind==='rove'&&scout?scout({svg,line,txt,box,dot,note,grid,btn,dx,dy},scout===pondScan?!!options.rimClear:lead):factory(rng,level,options);
   let closed=false;
   return {
@@ -606,9 +611,17 @@ function floatCheck(task){
   floatChecks.set(task,best);
   return best;
 }
-function tide(rng,l){
+export function fountainPlan(seed){
+  return tidePlan(random(seed+labPreset(9,3,'A').offset,9,'tide'),2);
+}
+function tidePlan(rng,l){
   const task=pick(tideOptions()[l],rng),order=shuffled([0,1,2],rng);
   const cap=order.map(i=>task.cap[i]),target=order.map(i=>task.s[i]);
+  return {task,order,cap,target};
+}
+function tide(rng,l,{fountain=false}={}){
+  const {task,order,cap,target}=tidePlan(rng,l);
+  const source=order.indexOf(0);
   let amount=order.map(i=>i===0?task.cap[0]:0);
   const float=l===3?floatCheck(task):null;
   const sensor=float?order.indexOf(float.i):-1;
@@ -620,14 +633,14 @@ function tide(rng,l){
   });
   const max=Math.max(...cap);
   return {
-    title:'배수조 사이의 물 옮기기',
+    title:fountain?'분수 배수문 열기':'배수조 사이의 물 옮기기',
     get goal(){return !released?'먼저 '+signal+'에 부표를 맞춰 밸브를 열자. 그다음 세 수조를 점선에 맞추자.':
-      '세 수조를 점선 눈금에 맞추자. '+target.map((v,i)=>ABC[i]+' '+v+' L').join(' · ');},
+      (fountain?'세 부표가 모두 점선에 닿으면 배수문이 열려. ':'세 수조를 점선 눈금에 맞추자. ')+target.map((v,i)=>ABC[i]+' '+v+' L').join(' · ');},
     get hint(){
       if(!released)return '먼저 '+signal+'만 맞춰. 한 통이 비거나 다른 통이 찰 때까지 물이 흘러. 가득 찬 통의 물을 다른 통으로 덜면 얼마나 남을까?';
       return '물을 보내면 출발 수조가 비거나 받는 수조가 찰 때까지 멈출 수 없어. 작은 수조를 가득 채웠다 비워서 양을 재 봐.';
     },
-    size:6,path,feedback:'버튼의 화살표 방향으로 옮겨. 물은 버리거나 더할 수 없어.',
+    size:6,path,feedback:fountain?'도윤 “'+ABC[source]+'에 물이 가득 찼어. 옆에 빈 통으로 나눠 줘.”':'버튼의 화살표 방향으로 옮겨. 물은 버리거나 더할 수 없어.',
     act(i){
       const next=pour(amount,cap,i),[a,b]=pourMoves[i];
       if(!next){this.feedback=amount[a]===0?ABC[a]+' 수조가 비어 있어.':ABC[b]+' 수조가 이미 가득 찼어.';return false;}
@@ -649,6 +662,10 @@ function tide(rng,l){
           box(x-44,y,88,h,'#132f42',ok?MINT:DIM,4);
         if(v)s+=box(x-41,150-v*unit,82,v*unit,ok?'#19766e':'#216284','none',2);
         for(let j=1;j<cap[i];j++)s+=line(x-42,150-j*unit,x-34,150-j*unit,DIM,1.5);
+        if(fountain){
+          const top=150-v*unit;
+          s+=line(x-14,top,x+14,top,'#081c26',10)+line(x-13,top,x+13,top,ok?MINT:'#ffb362',6);
+        }
         if(active){
           s+=line(x-51,150-marker*unit,x+51,150-marker*unit,ok?MINT:AMBER,3,'stroke-dasharray="6 5"')+
             txt(x,174,(ok?'✓ ':released?'목표 ':'부표 ')+marker+' L',ok?MINT:AMBER,16);

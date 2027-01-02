@@ -278,8 +278,9 @@ function frame(now) {
   const canMove=playing&&free&&!(ctx.glassesOffer&&tale.S.four);
   const cafe=mode==='story'&&tale.S.counter;
   ctx.shelfHeight=cafe?1.607+.95*(cafe.shelf+1-cafe.fall):undefined;
-  // 이동 시 선택한 시점은 유지한다. 손 앞의 물체를 조작할 때만 어깨에 가리지 않게 한다.
-  const closeWork=!!(mode==='story'&&free&&tale.S.four&&tale.goal&&(tale.S.framed||tale.goal.rhythm||ctx.glassesOffer)&&tale.nearGoal(tale.goal));
+  // 근접 작업과 사다리 직전의 좁은 길에서는 선택한 시점을 바꾸지 않고 잠시 눈높이로 본다.
+  const closeWork=!!(mode==='story'&&free&&tale.S.four&&tale.goal&&
+    (tale.S.windowRail?.toLadder||(tale.S.framed||tale.goal.rhythm||ctx.glassesOffer)&&tale.nearGoal(tale.goal)));
   moves.ready(canMove,mode==='battle',closeWork);
   minimap?.update(ctx,canMove,mode==='story'?tale.goal:null);
   canvas.classList.toggle('lost-focus',!!(playing&&mode==='story'&&tale.S.blur&&!calm.matches));

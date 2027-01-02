@@ -189,6 +189,8 @@ export function expedition(store){
   }
   function collect(k){
     if(!take(map,s,k))return false;
+    // 방류는 해결 순간 한 번만 적용한다. 저장·복구와 길 안내도 실제 수위를 쓴다.
+    if(k==='A'&&key()==='9-4')s.water=.04+Math.max(0,s.water-.04)*.16;
     if(k==='P')a.pack++;
     if(k==='A')a.log.push(s.evidence?.memory||brief.clue);
     if(k!=='P'){
@@ -206,6 +208,11 @@ export function expedition(store){
         return ['로봇으로 방송실 둘러보기','의자 밑과 책상 아래를 빠짐없이 살피자.','의자 밑에도, 책상 밑에도 아무도 없다. 민서 “아까 그 불은 뭐였지?”'];
       if(k==='C')return ['선곡기 옆의 불 확인하기','25번이 끝나면 꺼지는지 보자.',brief.pre];
       if(k==='A'&&!a.layout?.boothScan)return [brief.job,'쪽지에 적힌 26번으로 바꿔 보자.',brief.after];
+    }
+    if(key()==='9-4'){
+      if(k==='B'&&Array.isArray(a.work.B)&&!a.layout?.fountainScan)
+        return ['로봇으로 분수 테두리 보기','조절대 표식 두 개를 확인하고 반대편 출구로 가자.','수조 세 개 뒤에 배수문이 보인다.'];
+      if(k==='A')return [brief.job,'세 부표의 높이가 점선에 맞으면 물에 잠긴 바닥이 드러난다.',brief.after];
     }
     if(key()==='10-6'&&k==='B'&&map.labels.B!=='접수표')
       return ['접수대 물받이 연결하기','접수표가 나오는 곳에 물이 샌다. 물길을 돌리자.','물줄기가 멎었다. 복도와 녹음실에서 출력된 표가 두 장 보인다.'];
@@ -351,6 +358,7 @@ export function expedition(store){
     const slot=a.site+k;
     if(!Array.isArray(a.work[k])){
       a.layout={slot,...labPreset(a.day,a.site,k)};
+      if(a.layout.deckScan)a.layout.lens=a.facts['8-4']?.fact||'';
       if(a.layout.pondScan)a.layout.rimClear=s.visited.includes('F');
       if(a.layout.port==='galley')a.layout.lift=map.wetSide===1;
     }
