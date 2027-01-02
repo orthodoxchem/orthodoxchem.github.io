@@ -1,6 +1,7 @@
 import {gateDawn} from './gateDawn.js';
 import {railSpout} from './railSpout.js';
 import {rainMic} from './stationBell.js';
+import {trackLock} from './trackLock.js';
 import {cartScout} from './cartScout.js';
 import {portTask} from './portTask.js';
 import {intakeTask} from './intakeTask.js';
@@ -86,7 +87,7 @@ export function labPreset(day,site,station){
   // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
   const port=({'7-5B':'gutter','8-1B':'galley','8-1A':'serving','10-6B':'forms','10-6A':'intake'})[key];
   return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',boothScan:key==='8-4B',bridgeScan:key==='3-6B',pondScan:key==='5-2B',...(key==='8-6A'?{deckScan:true}:{}),...(key==='13-2A'?{foldScan:true}:{}),flowerScan:key==='4-5B',flowerCall:key==='4-5A',
-    ...(key==='14-2B'?{cartScan:true}:{}),
+    ...(key==='14-2B'?{cartScan:true}:key==='14-2A'?{trackLock:true}:{}),
     ...(key==='14-4B'?{rainMic:true}:{}),
     ...(key==='11-1B'?{shutterScan:true}:{}),
     ...(key==='9-4B'?{fountainScan:true}:key==='9-4A'?{fountain:true}:{}),
@@ -118,6 +119,7 @@ export function createLab(kind,seed=0,day=1,options={}){
     kind==='echo'&&options.northTape?relayTape({svg,line,box,txt,grid,btn}):
     kind==='tide'&&options.poolScan?readingPool({svg,line,box,dot,txt,grid,btn},options.stamp):
     kind==='echo'&&options.freightLatch?freightLatch({svg,line,txt,box,dot,note,grid,btn}):
+    kind==='tide'&&options.trackLock?trackLock({svg,line,box,dot,txt,grid,btn},options.route,options.cart):
     kind==='rove'&&options.cartScan?cartScout({svg,line,box,dot,txt,grid,btn},options.track):
     kind==='rove'&&options.fountainScan?fountainScout({svg,line,txt,box,dot,grid,btn},fountainPlan(mod(seed-3967,10000))):
     kind==='rove'&&options.shutterScan?shutterScout({svg,line,txt,box,dot,grid,btn},options.footSteps):

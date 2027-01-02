@@ -60,7 +60,20 @@ export function expedition(store){
     record.active=a;store.set('field14',record);
   }
   const key=()=>a.day+'-'+(a.site+1);
+  const eastAhead=()=>facts()['13-6']?.fact==='eastFirst';
+  function crossing(){
+    const g=facts()['13-6'];
+    if(!['westFirst','eastFirst'].includes(g?.fact))return '서관의 마지막 줄이 확인소에 도착했다.';
+    const t=m=>'06:0'+m;
+    return '운전 기록  서관 '+t(g.westAt)+' 개방 · 동관 '+t(g.eastAt)+' 개방 · '+t(g.westAt+3)+' 서관 세 줄 통과';
+  }
   function supportName(){
+    if(key()==='14-1'){
+      brief={...chapter.sites[0],clue:'물줄기가 걷혔다. ‘송신실 → 버스 대합실 건너편’. 그 아래로 서관 확인소에서 오는 짐수레 레일이 이어진다.',
+        after:eastAhead()?'무전기에서 선생님 목소리가 튀어나왔다. “겨울아! 인원표를 노란 짐수레에 걸어 뒀어. 대합실에서 불 켜 주면 밀게.”':
+          '무전기에서 선생님 목소리가 튀어나왔다. “겨울아! 노란 짐수레 보냈어. 인원표를 손잡이에 묶었는데, 받았니?”'};
+      return;
+    }
     if(key()==='13-6'){
       // 구판에서 첫 배관을 열었던 저장은 안내음 입력까지 함께 보존한다.
       map.oldDawn=!a.layout?.dawn&&!a.facts['13-6']&&
@@ -82,6 +95,20 @@ export function expedition(store){
       const old=(Array.isArray(a.work.B)||s.visited.includes('B')||Array.isArray(a.work.A))&&
         !a.layout?.cartScan&&!a.facts['14-2'];
       brief=chapter.sites[a.site];
+      map.oldLock=old||(Array.isArray(a.work.A)&&!a.layout?.trackLock);
+      if(!map.oldLock){
+        map.labels.A='짐수레 수문';
+        brief={...brief,job:'수문을 열고 짐수레 받기',
+          why:'구조대에 몇 명이 기다리는지 알려야 한다. 선생님이 인원표를 묶어 둔 짐수레를 받자.',
+          pre:'수문이 한쪽으로 눌렸다. 양쪽 벽의 노란 선은 같은 높이인데 물높이가 다르다.',
+          clue:eastAhead()?'수신등을 보자 서관에서 수레를 밀었다. 바퀴가 멈춤턱에 닿으면서 쪽지판이 짐받이 사이로 미끄러졌다.':
+            '겨울이 노란 끈을 띄운 사이 도윤이 수레를 당겼다. 끈에서 빠진 쪽지판이 짐받이 사이로 떨어졌다.',
+          after:'리안 “끝에 글씨 보여. 내가 저쪽 잡을게. 같이 들어 보자!”',
+          extra:['인원표가 걸린 짐수레 찾기','세 통로가 물에 잠겼다. 짐수레의 바퀴 간격은 여덟 눈금, 우편 수레는 여섯 눈금이다.',
+            eastAhead()?'민서 “서관 쪽 대기선에 있어. 노란 끈에 묶인 게 인원표야. 먼저 물을 빼자.”':
+              '도윤 “수문 바로 앞에 수레가 걸렸어. 저 노란 끈, 바퀴에 깔린 거 아니야?”']};
+        return;
+      }
       if(!old)brief={...brief,why:'세 통로가 물에 잠겼다. 서관에서 보낸 노란 짐수레를 찾아야 한다. 짐수레 바퀴 간격은 여덟 눈금이다.',
         pre:'세 통로가 배수조 한 곳으로 이어진다. 가장 큰 통에 물이 몰렸다. 부표 옆에 밸브 표시가 보인다.',
         clue:'물이 빠지자 사진에서 본 노란 끈이 수면 위로 나왔다. 짐수레 손잡이에 쪽지판이 걸려 있다.',
@@ -263,8 +290,14 @@ export function expedition(store){
   function begin(day,pick){
     if(a||day<1||day>Math.min(14,record.days.length+1)||!cases[day-1]?.options[pick])return false;
     a={day,pick,site:0,carry:0,pack:0,spent:0,fails:0,work:{},field:null,log:[],seconds:0};
+    if(day===9){
+      const kit=(record.latest?.[8]||record.days[7])?.night?.fact;
+      if(kit==='chalkLine'||kit==='blankTicket')a.stationKit=kit;
+    }
     if(day===11){
-      const receipt=(record.latest?.[10]||record.days[9])?.facts?.['10-6']?.fact;
+      const last=record.latest?.[10]||record.days[9];
+      const receipt=last?.facts?.['10-6']?.fact;
+      if(['passLoop','passPocket'].includes(last?.night?.fact))a.pass=last.night.fact;
       const reply=replyFor(a,record);
       if(receipt==='deskTime')a.reply='도윤 “어제 그 2분 있잖아. 친구들 다 가고 혼자 있으면 길었겠다.” '+reply;
       if(receipt==='deskLetter')a.reply=pick===1?
@@ -327,6 +360,12 @@ export function expedition(store){
       if(k==='A')return [brief.job,'민서 “같이 열면 전력이 모자란대. 모형으로 먼저 해 보자. 줄 하나가 지나가는 데 1분이야.”',brief.after];
       if(k==='B')return brief.extra;
     }
+    if(key()==='14-2'&&!map.oldLock){
+      if(k==='A')return [brief.job,'리안 “새로 들어오는 물은 막았어. 양쪽 물높이가 같아야 문이 안 걸려. 노란 선 보이지?”',brief.after];
+      if(k==='C')return ['수문의 물자국 살피기','수레는 찾았다. 손잡이를 당겨도 수문이 한쪽에 걸린다.',brief.pre];
+      if(k==='F')return [map.pair[0],'새 물이 들어오면 아무리 빼도 안 줄어. 리안한테 가자.',
+        '리안 “여기서 막고 있을게. 겨울아, 벽에 노란 줄 보였지? 저기까지 빼야 선로가 드러나.”\n'+map.pair[2],map.pair[3]];
+    }
     if(key()==='14-2'&&a.facts['14-2']&&k==='A')
       return [brief.job,'배수구의 비닐은 치웠다. 부표를 올리고 배수조의 물을 옮겨 수문을 열자.',brief.after];
     if(key()==='14-3'&&a.facts['14-2']&&k==='F')
@@ -352,6 +391,10 @@ export function expedition(store){
     }
     if(key()==='11-5'&&s.solvedFloor?.focus==='B'){
       if(k==='C')return ['판독등이 비춘 글씨 읽기','판독대에 켜진 불빛이 바닥을 타고 이어진다. 이 선이 어디로 갈까?',brief.pre];
+      if(k==='F'&&a.pass)return ['민서와 지갑 그림 대조하기','204번 표가 든 지갑을 꺼내 두 자리 그림을 찾아보자.',
+        (a.pass==='passLoop'?'도윤이 가방을 돌리자 민서가 앞 고리의 지갑을 들었다.':'민서가 도윤의 가방 옆 주머니에서 지갑을 꺼냈다.')+
+        ' 민서 “어제 본 그림이야. 겨울아, 내 옆에 앉아.”\n'+
+        (s.trail?'표지 옆 샛문을 지도에 표시했다. ':'')+'14걸음 더 갈 수 있다.'];
       if(k==='F')return ['민서와 두 자리 찾기','불빛을 따라가며 두 줄의 발자국을 찾자.',
         '발자국이 나란히 선 곳에 ‘두 자리’ 표지가 있다. 민서 “저기야. 같이 들어 줄래?”\n'+
         (s.trail?'표지 옆 샛문을 지도에 표시했다. ':'')+'14걸음 더 갈 수 있다.'];
@@ -406,6 +449,12 @@ export function expedition(store){
       return ['회랑 빗물 나눠 받기','창을 가린 빗물을 돌리려면 저장통을 비워야 한다.',brief.extra[2]];
     if(key()==='6-6'&&k==='B'&&map.labels.B==='호출기')
       return ['화물대 접근음 답하기','입구에서 들리는 순서대로 다섯 음에 답하자.','화물대 입구가 열렸다. 바퀴 자국 두 줄이 안쪽으로 이어진다.'];
+    if(key()==='10-1'&&k==='C'){
+      const night=(record.latest?.[9]||record.days[8])?.night?.fact;
+      if(night==='stayWinter'||night==='stayDoyun')return ['부스에서 본 표지 찾기',brief.why,
+        (night==='stayDoyun'?'도윤 “여기 있을게. 어제 글로 썼잖아.” 민서가 도윤의 가방을 옆에 놓았다.':
+          '민서 “겨울아, 어제 말한 대로 진짜 넷이 같이 보네.” 내가 민서 곁에 앉았다.')+'\n'+brief.pre];
+    }
     if(key()==='10-4'&&k==='A'&&s.visited.includes('B'))
       return [brief.job,'종이 앞뒤로 번진 잉크가 겹친다. 반사경으로 빛을 돌려 이름과 뒷면 글씨를 읽자.',brief.after];
     if(key()==='10-4'&&k==='B'&&Array.isArray(a.work.B))
@@ -450,10 +499,8 @@ export function expedition(store){
     if(k==='F'){
       const [job,why,done,obstacle]=map.pair;
       if(key()==='14-1'){
-        const gate=facts()['13-6']?.fact;
-        if(gate==='eastFirst'||gate==='westFirst')return [job,why,
-          (gate==='eastFirst'?'도윤이 뒤를 돌아봤다. “우리 문 닫혔어. 이제 저쪽도 올라가겠지? …저기 봐. 서관에 불 켜졌어!”':
-            '도윤 “서관 셔터부터 열린 거 봤어. 우리 문도 열리니까 민서가 그제야 숨을 쉬더라.”')+'\n'+done,obstacle];
+        return [job,why,crossing()+'\n'+(eastAhead()?'도윤 “우리 문이 닫힐 때는 저쪽이 깜깜했거든. 다 나왔구나. …선생님은 왜 무전이 없지?”':
+          '도윤 “우리가 나올 때 서관 문은 벌써 열려 있었어. 다 갔다는데… 선생님 목소리 들렸어?”')+'\n'+done,obstacle];
       }
       const team=encounter(a.day,a.site);
       const clue=s.trail&&key()==='8-2'?'발자국을 따라 창가로 난 샛문을 찾았다. 남은 걸음이 14 늘었다.':s.trail?'발자국이 끊긴 곳에 샛문이 있었다. 지도에 표시했다. 14걸음 더 갈 수 있다.':done;
@@ -465,6 +512,9 @@ export function expedition(store){
       }
       return [job,why,allyLines[a.day-1][a.site]+'\n'+clue,obstacle];
     }
+    if(k==='C'&&key()==='9-1'&&a.stationKit==='blankTicket')return [
+      '시각 없는 표와 막차 기록 대조하기','어젯밤 도면 위에 펼친 표다. 역무용 수신기에는 열차 시각이 남았을까?',
+      '도윤이 어젯밤 표를 수신기 옆에 놓았다. “이쪽엔 막차 시각이 있어. 근데 출발했다는 거야, 취소됐다는 거야?”'];
     if(k==='C'&&key()==='8-2'&&a.facts['8-1'])return [
       '젖은 쪽지 가장자리 살피기',brief.why,
       (a.facts['8-1'].fact==='earBoard'?'도윤이 재생기 뒤의 테이프와 쪽지 모서리를 맞댔다. ':
@@ -494,7 +544,10 @@ export function expedition(store){
   }
   function openTeam(reset=false){
     const cfg=joint();if(!cfg)return false;
-    if(reset||!a.team?.state||!Array.isArray(a.team.past))a.team=beginWork(cfg,facts());
+    if(reset||!a.team?.state||!Array.isArray(a.team.past)){
+      a.team=beginWork(cfg,facts());
+      if(key()==='9-1'&&s.focus==='F'&&a.stationKit==='chalkLine')a.team.state.chalk=true;
+    }
     save();return true;
   }
   function assist(i){
@@ -531,6 +584,10 @@ export function expedition(store){
       if(a.layout.dawn)a.layout.pair=a.facts['13-5']?.fact==='together';
       if(key()==='1-2'&&k==='B'&&a.escape?.signalDry===true)a.layout.lantern=true;
       if(a.layout.cartScan)a.layout.track=facts()['12-3']?.fact||'';
+      if(a.layout.trackLock){
+        if(map.oldLock)delete a.layout.trackLock;
+        else {a.layout.route=facts()['13-6']?.fact||'';a.layout.cart=a.facts[key()]?.fact;}
+      }
       if(a.layout.rainMic)a.layout.trail=s.visited.includes('F');
       if(a.layout.handScreen)a.layout.liftShade=a.pick===1;
       if(a.layout.shutterScan)a.layout.footSteps=s.visited.includes('F');
@@ -561,6 +618,10 @@ export function expedition(store){
         a.facts[key()]={...s.evidence};
       }
       if(a.layout?.cartScan&&lab.receipt)a.facts[key()]={...lab.receipt};
+      if(a.layout?.trackLock&&lab.receipt&&a.facts[key()]){
+        const item=a.facts[key()];
+        Object.assign(item,lab.receipt,{memory:item.memory+' '+brief.clue});
+      }
       if(a.layout?.dawn&&station==='A'&&lab.receipt){
         s.evidence={...lab.receipt};a.facts[key()]={...s.evidence};
         brief={...brief,clue:s.evidence.memory};
@@ -617,7 +678,7 @@ export function expedition(store){
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
-    get instrument(){return a.layout?.dawn&&lab?map.labels[station]:lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종','기록기','식당 창'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
+    get instrument(){return (a.layout?.dawn||a.layout?.trackLock)&&lab?map.labels[station]:lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종','기록기','식당 창'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];

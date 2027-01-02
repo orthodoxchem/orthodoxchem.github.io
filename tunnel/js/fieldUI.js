@@ -241,6 +241,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      ${row(canContinue?btn('next','다음 날 · '+txt(cases[day].place),'primary'):'',homeButton())}`,'watch-card');
  }
  function home(){
+   releaseJourney();prints={};passing=null;
    game.closeLab();game.save();
    const a=game.active,r=game.record,n=r.days.length,d=a?.day||Math.min(n+1,14),c=cases[d-1];
    if(!a&&!n)return ridgeView();
@@ -276,7 +277,9 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    choice();
  }
  function choice(){
-   const c=cases[day-1];
+   const stayed=day===10&&['stayDoyun','stayWinter'].includes(game.watch.result(9)?.fact);
+   const c=stayed?{...cases[day-1],
+     question:'도윤이 가방을 멨다. “혼자 안 갈게. 다 같이 역에 가서 찾아볼까?” 리안이 벽을 가리켰다. “잠깐, 부스에서 본 그림이야.” 게시판부터 확인하려면 뭘 준비할까?'}:cases[day-1];
    const answer=day===13&&(game.record.latest?.[12]||game.record.days[11])?.facts?.['12-6']?.fact==='westAnswer';
    const gate=day===14&&(game.record.latest?.[13]||game.record.days[12])?.facts?.['13-6'];
    const morning=gate?.fact==='westFirst'?'서관에서 첫 줄이 움직였다. 도윤이 시계를 본다. “약속한 시간 됐어. 우리 차례야.” ':
@@ -547,6 +550,81 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    else brief(false);
  }
  let albumPhase='',beats=0,passing=null;
+ let trip=null,prints={};
+ function releaseJourney(){
+   if(trip){trip=null;world?.clear();}
+ }
+ function drawTrip(q,t){
+   try{
+     if(!q.draw){
+       world.set(makeMap(14,5,cases[13].sites[5]));
+       q.draw=world.journey(q.canvas,q.kind);
+     }
+     q.draw(t);
+   }catch(error){
+     console.error('승강장 장면 렌더링 실패',error);q.canvas.hidden=true;q.draw=()=>{};
+   }
+ }
+ function tripView(kind,pocket,film){
+   const walk=kind==='platform',photo=kind==='teacher';
+   const title=walk?'은결이 손을 따라':photo?'사진 밖의 한 사람':'열어 둔 자리';
+   const line=walk?'은결 “여기서 오른쪽이야. 저기 2번 아래 선생님 보여?”':
+     photo?'겨울 “오 선생님, 잠깐만요. 또 사진에 안 나오셨잖아요.”':'오 선생님 “다들 들어갔지? 나도 탄다.”';
+   const detail=walk?(pocket?'민서가 속삭였다. “은결아.” ':'')+'민서가 노란 이어폰을 감은 재생기를 돌려주다 둘이 같이 울었다. 은결이가 내 손을 잡았다.':
+     photo?(film?'도윤이 즉석카메라에 아껴 둔 필름을 넣었다. “마지막 한 장, 누굴 찍기로 했더라?”':'수학여행 날에도 카메라 뒤에 계셨다. 선생님이 내 휴대폰을 보고 멋쩍게 웃으셨다.'):
+     '친구들이 자리에 앉는 동안 나는 문 옆에 서 있었다. 승강장엔 선생님만 남았다.';
+   const label=walk?'중앙 홀에서 친구들과 2번 승강장 쪽을 바라본다':photo?'해솔역에서 두 손으로 카메라를 든 선생님':'3호차 안에서 본 선생님이 승강장에 서 있다';
+   const action=walk?btn('stride','2번 승강장으로 걷기　W','primary'):
+     photo?btn('pose','손 흔들어 주세요　A / D')+btn('snap','선생님 찍기　E','primary'):
+     btn('stride','문 옆으로 비켜 서기　E','primary');
+   modal('album',`<div class="kicker">${walk?'해솔역　 /　 중앙 홀':photo?'해솔역　 /　 2번 승강장':'구조 열차　 /　 3호차 문 앞'}</div>
+     <h2>${title}</h2>
+     <canvas class="portrait" width="${photo?1280:864}" height="${photo?640:432}" role="img" aria-label="${label}"></canvas>
+     <p class="handoff" aria-live="polite">${line}</p><p class="dim">${detail}</p>
+     ${row(action,homeButton())}`,'album');
+   trip={kind,canvas:$('.portrait'),time:0,last:0,moving:false,pose:0,inside:false};
+   drawTrip(trip,0);
+ }
+ function travel(dt){
+   const q=trip;
+   if(!q?.moving||page!=='album')return;
+   const walk=q.kind==='platform';
+   q.time+=dt;
+   const t=Math.min(1,q.time/(walk?1.96:2.43)),slow=matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const sample=slow?Math.floor(2*t)/2:t;
+   if(sample===1||sample-q.last>=.022){
+     drawTrip(q,sample);q.last=sample;
+   }
+   if(t<1)return;
+   q.moving=false;
+   if(walk)return album('class');
+   q.inside=true;
+   q.canvas.setAttribute('aria-label','선생님의 두 발이 모두 3호차 안에 들어왔다');
+   $('.handoff').textContent='겨울 “선생님도 타셨어요.”';
+   $('.dim').textContent='두 구두가 다 노란 선을 넘었다. 그제야 나는 문에서 눈을 뗐다.';
+   const button=$('[data-go="stride"]');
+   button.textContent='내 자리로 가기　E';button.disabled=false;
+ }
+ function startTrip(){
+   if(page!=='album'||!trip||trip.moving||trip.kind==='teacher')return;
+   if(trip.inside)return album('train');
+   const walk=trip.kind==='platform',button=$('[data-go="stride"]');
+   trip.moving=true;button.disabled=true;
+   button.textContent=walk?'승강장으로 걷는 중':'선생님이 올라오신다';
+   trip.canvas.setAttribute('aria-label',button.textContent);
+ }
+ function teacherPose(){
+   if(page!=='album'||trip?.kind!=='teacher')return;
+   const wave=trip.pose=1-trip.pose;
+   drawTrip(trip,wave);
+   trip.canvas.setAttribute('aria-label',wave?'선생님이 한 손을 들어 흔든다':'선생님이 두 손으로 카메라를 들고 웃는다');
+   $('.handoff').textContent=wave?'선생님 “이렇게? 너희 사진 찍을 때보다 떨리는데.”':'겨울 “카메라도 같이 나오게요. 저희 찍어 주실 때처럼.”';
+   $('[data-go="pose"]').textContent=wave?'카메라 들어 주세요　A / D':'손 흔들어 주세요　A / D';
+ }
+ function capture(kind,next){
+   if(page!=='album'||albumPhase!==kind)return;
+   prints[kind]=$('.portrait');sound('shutter');album(next);
+ }
  function portrait(kind,beat=0,pocket=false){
    const canvas=$('.portrait');
    try{
@@ -572,26 +650,29 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      $('.handoff').textContent=p.exchange;
      $('.dim').textContent=p.pocket?'민서가 손잡이를 놓고 은결이에게 녹음기 이어폰 한쪽을 건넸다.':'민서가 손잡이를 놓았다. 어제 맞은편 창에 대고 있던 손이 민서의 손을 감쌌다.';
      portrait('door',3,p.pocket);
-   }else if(p.beat===3&&p.time>=5.85)album('class');
+   }else if(p.beat===3&&p.time>=5.85)album('platform');
  }
  function album(phase){
    const r=game.record,run=r.latest?.[14]||r.days[13];
    if(!run||game.active)return home();
+   releaseJourney();
+   if(phase==='door')prints={};
    albumPhase=phase;beats=0;passing=null;
    const fact=run.facts?.['14-6']?.fact;
    const door=phase==='door',hands=phase==='hands',photo=phase==='class',pocket=fact==='pocket';
+   if(['platform','teacher','board'].includes(phase))return tripView(phase,pocket,run.pack>0);
    const greeting=fact==='heard'?'민서 “아까 내가 잡아 준댔지. 도윤아, 먼저 들어가.”':
      '민서 “도윤아. 이번엔 내가 문 잡을게. 너 먼저 가.”';
    const place=door||hands?'해솔역　 /　 중앙 홀':photo?'해솔역　 /　 2번 승강장':'구조 열차　 /　 3호차';
    const exchange=pocket?'민서 “너 들으라고 녹음했어.”\n은결 “내 이름, 지금도 한 번만 불러 줘.”':
      '민서 “산장에 전화했지? 못 받아서 미안해.”\n은결 “받았잖아. 어제 창문에서.”';
-   const line=door?greeting:hands?'두 번, 쉬고 한 번. 도윤이 내 손을 똑같이 눌러 줬다.':photo?exchange:
+   const line=door?greeting:hands?'두 번, 쉬고 한 번. 도윤이 내 손을 똑같이 눌러 줬다.':photo?'선생님 “이제 다 보인다. 겨울아, 네가 신호 줘.”':
      '뒤에서 내 등받이를 두 번, 한 박자 쉬고 한 번 더 쳤다. 이번엔 내가 손을 뻗었다.';
    const fromPier=run.facts?.['14-5']?.fact;
    const arrival=fromPier==='front'?'나는 뒤를 돌아봤다. 리안이 발판에서 마지막으로 내려왔다. ':fromPier==='rear'?'내 발이 바닥에 닿자 그제야 리안이 줄을 놓았다. ':'';
    const detail=door?arrival+'민서가 오른손으로 문을 당겼다. 도윤이 문턱에서 멈췄다. 5호차에서처럼 손잡이로 뻗은 손이 떨렸다. 나는 도윤의 손등에 손을 얹었다.':
      hands?'은결이가 우리 쪽으로 다가왔다.':
-     photo?(pocket?'민서가 속삭였다. “은결아.” ':'')+'노란 이어폰을 감은 재생기를 돌려주다 둘은 같이 울었다. 리안이 날 맨 앞으로 당겼다. 선생님이 웃으셨다. “이제 다 보인다. 겨울아, 네가 신호 줘.”':'';
+     photo?'2번 승강장에 도착하니 리안이 날 맨 앞으로 당겼다. 이번엔 내 안경까지 다 나오게 서라고 했다.':'';
    const caption=door?'민서가 문을 잡고 도윤이를 기다린다':hands?'도윤이 겨울의 손에 답하고 은결이 문으로 다가온다':photo?'3호차에 모였던 우리 반 서른 명이 해솔역에서 다시 모였다':'겨울이 뒷자리의 민서를 돌아봤다';
    const action=door?btn('group','도윤의 손등에 그 신호 보내기　E','primary'):hands?btn('waiting','곧 단체 사진을 찍는다','primary','disabled'):photo?btn('aboard','하나, 둘, 셋!　E','primary'):btn('answer','민서 쪽 등받이 두드리기　E','primary');
    modal('album',`<div class="kicker">${place}</div>
@@ -609,7 +690,6 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    }
    if(phase==='train'){
      const current=$('.reply');
-     sound('shutter');
      for(const delay of [540,770,1390])setTimeout(()=>{
        if(current.isConnected&&live&&page==='album'&&albumPhase==='train'&&!beats)sound('knock');
      },delay);
@@ -636,12 +716,19 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(r.days.length<14)return home();
    const count=r.days.reduce((n,d)=>n+Math.max(d.pack,r.best[d.day]?.pack||0),0),time=Math.round(r.elapsed/60);
    const note=count>=42?'민서가 우리가 모은 가방에서 마른 양말을 꺼냈다. 은결이가 제일 먼저 두 짝을 받아 들었다.':'민서가 옆자리로 건너와 이어폰 한쪽을 내게 건넸다.';
+   const reply=(r.latest?.[14]||r.days[13]).pack>0?'나는 방금 뽑은 사진을 휴대폰으로 찍어 올리고 원본은 선생님께 드렸다.':'그 아래에 내가 찍은 선생님 사진도 올렸다.';
    modal('ending',`<div class="kicker">터널 30　 /　 구조 열차</div><h1>우리 반 단체방</h1>
-    <canvas class="portrait print" width="1280" height="640" role="img" aria-label="선생님이 보내 준 해솔역 단체 사진"></canvas>
-    <p>${txt(note)} 그때 선생님이 사진을 보내셨다.</p>
-    <p class="clue">홍리안　“겨울이 이번엔 안경만 나온 거 아니지?”<br>한겨울　“응. 나도 보여. 다 보여.”</p>
+    <canvas class="portrait print" width="1280" height="1292" style="aspect-ratio:1280/1292;width:min(100%,68vh)" role="img" aria-label="선생님이 찍은 우리 반과 내가 찍은 선생님 사진"></canvas>
+    <p>${txt(note)} 선생님이 단체 사진을 보내셨다. ${reply}</p>
+    <p class="clue">홍리안　“겨울이 이번엔 안경만 나온 거 아니지?”<br>한겨울　“응. 나도 보여. 선생님도 보여.”</p>
     <small>14일 · 84개 현장 · 비상 가방 ${count}개 · 누적 플레이 ${time?time+'분':'1분 미만'}</small>${row(homeButton(),btn('title','처음 화면','primary'))}`,'album');
-   portrait('class');
+   const canvas=$('.portrait'),ctx=canvas.getContext?.('2d');
+   if(!ctx||prints.class?.hidden||prints.teacher?.hidden)canvas.hidden=true;
+   else{
+     ctx.fillStyle='#f9f3e4';ctx.fillRect(0,640,1280,12);
+     ctx.drawImage(prints.class,0,0);ctx.drawImage(prints.teacher,0,652);
+   }
+   prints={};
  }
  function guide(){
    under=page;
@@ -776,7 +863,10 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
     case 'next':day++;return choice();
     case 'final':return album('door');
     case 'group':if(page==='album'&&albumPhase==='door')return album('hands');break;
-    case 'aboard':if(page==='album'&&albumPhase==='class')return album('train');break;
+    case 'aboard':return capture('class','teacher');
+    case 'snap':return capture('teacher','board');
+    case 'pose':return teacherPose();
+    case 'stride':return startTrip();
     case 'answer':return knockBack();
    }
  }
@@ -876,8 +966,12 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      else if(page==='supplies'&&/^(Digit|Numpad)[12]$/.test(e.code)){e.preventDefault();command('pick-'+(Number(e.code.at(-1))-1));}
      return;
    }
-   if(page==='album'&&['Space','KeyE','Enter'].includes(e.code)){
-     e.preventDefault();if(!e.repeat)command(albumPhase==='door'?'group':albumPhase==='class'?'aboard':'answer');return;
+   if(page==='album'){
+     const id=albumPhase==='teacher'&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(e.code)?'pose':
+       albumPhase==='platform'&&['KeyW','ArrowUp'].includes(e.code)?'stride':
+       ['Space','KeyE','Enter'].includes(e.code)?({door:'group',class:'aboard',teacher:'snap',board:'stride',platform:'stride',train:'answer'})[albumPhase]:null;
+     if(id){e.preventDefault();if(!e.repeat)command(id);}
+     return;
    }
    if(page==='lab'&&game.lab?.mirrorKeys){
      const lab=game.lab,i=e.code==='KeyL'&&lab.lantern?lab.mirrorKeys:
@@ -918,8 +1012,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      const k=({KeyD:0,ArrowRight:0,Digit2:1,Numpad2:1,KeyA:2,ArrowLeft:2,Digit1:3,Numpad1:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
    }
-   if(page==='lab'&&['난간 점검 로봇','방송실 수색 로봇','대합실 탐사차','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇'].includes(game.lab?.title)&&e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
-   if(page==='lab'&&['난간 점검 로봇','끝방 수색 로봇','운반교 수색 로봇','방송실 수색 로봇','대합실 탐사차','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
+   if(page==='lab'&&['난간 점검 로봇','방송실 수색 로봇','대합실 탐사차','짐수레 수문','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇'].includes(game.lab?.title)&&e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
+   if(page==='lab'&&['난간 점검 로봇','끝방 수색 로봇','운반교 수색 로봇','방송실 수색 로봇','대합실 탐사차','짐수레 수문','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
      if(game.lab.title==='연못 탐사정'&&(e.code==='KeyS'||e.code==='ArrowDown')){e.preventDefault();return;}
      const k=({KeyD:0,ArrowRight:0,KeyS:1,ArrowDown:1,KeyA:2,ArrowLeft:2,KeyW:3,ArrowUp:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
@@ -950,6 +1044,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    const elapsed=last?Math.max(0,(now-last)/1000):0,dt=Math.min(.24,elapsed);
    last=now;
    if(passing&&!document.hidden)passDoor(dt);
+   if(trip?.moving&&!document.hidden)travel(dt);
    if(ridge&&!document.hidden){
      ending.update(dt);engine.renderer.setRenderTarget(null);
      engine.renderer.render(ending.scene,ending.camera);
@@ -998,7 +1093,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    home();raf=requestAnimationFrame(frame);
  }
  function stop(){
-   albumPhase='';passing=null;
+   albumPhase='';passing=null;trip=null;prints={};
    lowerRadio();
    if(!live)return;live=false;escort=null;release();
    globalThis.document?.removeEventListener?.('visibilitychange',hideEscort);game.save();game.closeLab();world.clear();game=world=null;

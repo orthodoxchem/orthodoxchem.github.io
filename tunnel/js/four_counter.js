@@ -211,10 +211,20 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
         snd('whoosh');sim.gesture(pal,'reach');
         yield* focus(56.68,16.98,-.26);
         yield* animate(.54,v=>{q.cargo=.12*v;palm(.24);});
-        const moved=yield* reach([57.57,17.85,.78],'짐과 함께 창가 쪽으로 밀기',
-          ['짐 옆에 붙어서 창가로 한 걸음 더 움직여 봐.'],
-          {pass:true,r:.35,place:'창가',reason:'리안이 끈을 당긴다. 손은 짐 가까이에 두자',
+        const cues={
+          push:['리안이 끈을 당긴다. 손은 짐 가까이에 두자','짐 옆에 붙어서 창가로 한 걸음 더 움직여 봐.'],
+          side:['창을 따라 짐 옆 표시로','창가까지 왔어. 창문을 따라 옆으로 움직여서 짐 옆 물빛 고리에 서 봐.'],
+          back:['창문에서 반걸음 물러나기','짐 옆 표시를 지나쳤어. 창에서 반걸음만 떨어져 봐.']
+        };
+        let last='push';
+        const moved=yield* reach([57.57,17.85,.78],'짐을 창가 표시까지 옮기기',
+          [cues.push[1]],
+          {pass:true,r:.35,place:'창가',reason:cues.push[0],
             tick(g,dt){
+              const cue=me.y>g.y+.22?'back':me.y>=g.y-.27&&Math.abs(me.x-g.x)>.22?'side':'push';
+              if(last!==cue){
+                last=cue;g.reason=cues[cue][0];t.hints(cues[cue][1]);
+              }
               palm(.24);
               q.cargo=.12+.86*clamp((me.y-16.57)/1.23,0,1);
               return me.x<58.63&&me.y>15.45;

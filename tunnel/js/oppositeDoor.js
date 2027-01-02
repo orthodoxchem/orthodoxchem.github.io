@@ -368,9 +368,18 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
   send(1,75.36,23.51,2.2,Math.PI);
   yield* animate(.32,()=>{dy.grip=null;dy.gripLift=0;});
   q.phase='return';
+  const round='사다리는 잠깐만. 창 끝을 돌아 반대편에 선 도윤에게 가.';
+  const call='도윤 앞에서 같이 가자고 불러 줘.';
+  let direction=round;
   yield* reach([67.64,22.88,1.2],'창 반대편 도윤에게 돌아가기',
-    ['사다리는 잠깐만. 창 끝을 돌아 반대편에 선 도윤에게 가.','도윤 앞에서 같이 가자고 불러 줘.'],{
-      r:1.23,reason:'도윤이 아직 손잡이 옆에 서 있다',face:[dy.x,dy.y],arrival:'도윤에게 같이 가자고 말하기'
+    [round,call],{
+      r:1.23,reason:'도윤이 아직 손잡이 옆에 서 있다',face:[dy.x,dy.y],arrival:'도윤에게 같이 가자고 말하기',
+      atHint:call,
+      tick(g){
+        const next=me.y<22?round:me.x>g.x+g.r?'도윤이를 지나쳤어. 주황 고리가 있던 창 끝 쪽으로 돌아가.':
+          '창 뒤편이야. 손잡이 옆 도윤이에게 가까이 가.';
+        if(next!==direction){direction=next;t.hints(next,call);}
+      }
   });
   sim.gesture(me,'wave');
   yield* focus(dy.x,dy.y,-.15,.31);

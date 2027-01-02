@@ -5,7 +5,7 @@ import { cafeDoors } from './stepArt.js';
 export function cafeSignal(t,markSafe){
   const {S,F,sim,me,hud,art,view,animate,U,safe,mods,record}=t;
   const min=sim.ents[13],q=S.stepBridge;
-  let next=q.time+.29,second=false,pairs=0,still=0,aim=0,read=false;
+  let next=q.time+.29,second=false,pairs=0,aim=0;
   const close=()=>me.x>=53.18&&me.x<=55.16&&me.y>11.38&&me.y<13;
   function clear(){
     hud.knock=null;min.grip=null;q.echo=null;
@@ -20,7 +20,7 @@ export function cafeSignal(t,markSafe){
   function tick(dt){
     if(F.cafeSignal)return;
     if(me.y>=13||me.y<=10.65||me.x<49||me.x>55.98){
-      clear();second=false;still=aim=0;return;
+      clear();second=false;aim=0;return;
     }
     q.echo??={hit:-4};
     min.grip='rail';min.dir=0;
@@ -31,9 +31,8 @@ export function cafeSignal(t,markSafe){
       next=q.time+(second?.20:5.6);
     }
     if(!second&&q.time-q.echo.hit>.7)hud.knock=null;
-    if(!close()){q.echo.lit=false;still=aim=0;return;}
+    if(!close()){q.echo.lit=false;aim=0;return;}
     const stopped=Math.hypot(me.vx,me.vy)<.76;
-    still=stopped?still+dt:0;
     const dx=Math.cos(view.yaw),dz=Math.sin(view.yaw);
     const hit=me.x+dx*(13.47-me.y)/Math.max(.01,dz);
     // 첫 두 칸에서만. 빨간 X와 반대편 문, 보조 이동 중의 스침은 응답으로 세지 않는다.
@@ -41,10 +40,6 @@ export function cafeSignal(t,markSafe){
     aim=stopped&&beam?aim+dt:0;
     q.echo.lit=beam;
     if(aim>.28&&!second){clear();return false;}
-    if(still>.39&&!read){
-      read=true;
-      U('toast','홍리안','컵 있는 창을 비춰 볼래? 급하면 청록 문으로 뛰어!',3.1);
-    }
   }
   function* reply(){
     clear();second=false;

@@ -204,12 +204,13 @@ export function* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm}){
     if(!sound&&pal.x>47.8){sound=true;snd(high?'splash':'creak');}
   });
   t.hud.rescueShot=null;
-  U('toast','홍리안','이 문은 막혔어! 매점 입구는 창 끝 청록 문이야!',2.8);
 }
 
 // 민서는 바로 옆에 있지만, 첫 문은 충돌로 주저앉았다. 경로와 거리는 계속 민서까지 잰다.
 export function* enterCafe(t,reach,markSafe){
   const {S,F,me,U,snd,hints}=t,q=S.stepBridge;
+  // 걸어도 첫 창 앞은 1초 안에 지나간다. 접근하기 전에 한 번만 선택지를 보여 준다.
+  if(!F.cafeSignal)U('toast','홍리안','이 문은 막혔어. 첫 창에 손전등 비춰 볼래? 급하면 청록 문으로!',3.1);
   const window=cafeSignal(t,markSafe);
   const {shut,open}=cafeDoors;
   const cues={
@@ -218,11 +219,13 @@ export function* enterCafe(t,reach,markSafe){
     glass:['컵 쪽을 비추거나 청록 문으로','잠깐 멈춰. 노란 창틀 위 컵 쪽으로 돌아 봐.','물이 차면 바로 창 끝의 청록 문으로 뛰어도 돼.'],
     reply:['손이 가리킨 청록색 문으로','첫 창에서 본 손이 가리킨 쪽이야. 청록 문으로 들어가.','유리창을 끝까지 따라가. 빨간 X 쪽은 막혔어.'],
     along:['창문 끝에 청록색 문이 있다','매점 창문을 따라가. 끝에 청록색 불이 켜진 문이 있어.','지도에서 붉은 X를 지나 청록색 문으로 들어가.'],
+    past:['청록 문을 지나쳤다','청록 문을 지나쳤어. 열차 벽을 따라 발판 쪽으로 조금만 돌아와.','빨간 X까지 가지 말고, 청록색 불이 켜진 입구로 들어가.'],
     turn:['청록색 문 안으로 들어가기','청록색 문틀 사이로 들어가. 문은 이미 열려 있어.','매점 안에서 오른쪽 통로로 돌아.'],
     inside:['주황색 가방 뒤에서 난 소리','통로 끝 주황색 가방이 쌓인 쪽으로 가 봐.','가방 뒤, 노란 난간을 잡은 손이 보여.']
   };
   const zone=()=>me.x<47?'back':me.y>=14&&me.x>=49&&me.x<62?'inside':
-    me.y>10.65&&me.y<14&&Math.abs(me.x-open[0])<=1.06?'turn':
+    me.x>open[0]+1.06?'past':
+    me.y<14&&Math.abs(me.x-open[0])<=1.06?'turn':
     window.close()&&!F.cafeSignal?'glass':
     me.y>11.07&&me.y<13&&Math.abs(me.x-shut[0])<1.63?'shut':F.cafeSignal?'reply':'along';
   let last='';
@@ -235,7 +238,7 @@ export function* enterCafe(t,reach,markSafe){
       last=here;
       const [why,first,second]=cues[here];
       g.reason=why;g.cafeDoors=here==='inside'?null:cafeDoors;
-      hints(first,second);
+      hints(first,here==='shut'&&F.cafeSignal?cues.reply[1]:second);
     },
     away(){
       const here=zone();

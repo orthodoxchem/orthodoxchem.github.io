@@ -389,7 +389,7 @@ export async function createUI(root, api) {
   });
 
   // ── 대사창 ──
-  const dlg = $('.dlg'), dlgName = $('.dlg-name'), dlgWho = $('.dlg-who'), dlgMood = $('.dlg-mood'), dlgTyped = $('.dlg-typed'), dlgGhost = $('.dlg-ghost');
+  const dlg = $('.dlg'), dlgNext = $('.dlg-next'), dlgName = $('.dlg-name'), dlgWho = $('.dlg-who'), dlgMood = $('.dlg-mood'), dlgTyped = $('.dlg-typed'), dlgGhost = $('.dlg-ghost');
   const tTyped = document.createTextNode(''), tGhost = document.createTextNode(''); dlgTyped.append(tTyped); dlgGhost.append(tGhost);
   const ln = { open: false, who: null, text: '', n: 0, wait: true, bark: false, done: true, acc: 0, last: 0, hold: 0, raf: 0 };
   const CPS = 45, PAUSE = { '.': .16, ',': .09, '?': .18, '!': .16, '…': .2, '~': .08 };
@@ -767,6 +767,7 @@ export async function createUI(root, api) {
   function update(dt, ctx) {
     if (disposed || !ctx || !ctx.sim) return; const sim = ctx.sim, me = sim.me || ctx.me, st = ctx.story || null;
     if (mode !== 'play' || !me) { hideTags(); return; }
+    if(dlgNext.hidden!==!!st?.waitNext)dlgNext.hidden=!!st?.waitNext;
     const talk = !!(st && st.talk); if (talk !== storyTalk) { storyTalk = talk; syncVN(); }
     const riding=sim.story&&!!ctx.ride;
     cls(root,'is-ride',riding);

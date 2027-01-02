@@ -3,6 +3,7 @@
 import {newPose, sampleClip, poseMix,BI,rotZ,rotY,rotX,aimBone} from './charanim.js';
 import {floorFor} from './fieldFloor.js';
 import {installFountain} from './fountainWorld.js';
+import {arrivalStage} from './fieldArrival.js';
 import {fishPlayer,packPlayer,playerSleeve,trayPaper} from './floorEarbuds.js';
 
 const PI=Math.PI, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -1723,5 +1724,25 @@ export function createFieldWorld(engine,chars){
       }
     }
   }
-  return {set,render,clear,photograph,busy:q=>prop&&propAction?.busy?.(prop,q)};
+  // 움직이는 동안에만 한 장의 버퍼와 배역을 빌린다. 모달을 닫으면 clear가 모두 돌려준다.
+  function journey(canvas,kind){
+    const {scene:stage,cam,update}=arrivalStage(T,kind,batch,keep,
+      id=>id===0?hero:ally.id===id?ally:student(id),
+      (a,x,z,phase,walk)=>{
+        pace=phase;elapsed=phase;pose(a,x,0,z,Math.PI/2,true,walk);
+      });
+    const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d');
+    const rt=keep(new T.WebGLRenderTarget(w,h,{colorSpace:T.SRGBColorSpace,samples:kind==='teacher'?2:0}));
+    const pixels=new Uint8Array(w*h*4),frame=ctx.createImageData(w,h);
+    return fraction=>{
+      update(fraction);
+      const old=R.getRenderTarget();
+      try{
+        R.setRenderTarget(rt);R.render(stage,cam);R.readRenderTargetPixels(rt,0,0,w,h,pixels);
+        for(let y=0;y<h;y++)frame.data.set(pixels.subarray((h-y-1)*w*4,(h-y)*w*4),y*w*4);
+        ctx.putImageData(frame,0,0);
+      }finally{R.setRenderTarget(old);}
+    };
+  }
+  return {set,render,clear,photograph,journey,busy:q=>prop&&propAction?.busy?.(prop,q)};
 }

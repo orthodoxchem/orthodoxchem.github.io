@@ -42,18 +42,29 @@ export function createStory(env) {
     S.speaker=id;
     if (actor) { actor.talk = clamp(text.length*.07, .65, 3.8); if (mood !== undefined) actor.mood = mood; }
     U('line',name,text,{mood,wait:true}); ev('line',{who:name,text});
-    if(S.afterBeats){S.afterBeats=false;S.beatGuard=.72;}
-    let elapsed = 0;
+    // 같은 키로 타자 출력을 마치고, 대사를 넘기고, 다음 물건까지 잡지 않도록 한다.
+    // 보고 있는 줄에서만 기다린다. 닫은 뒤의 첫 조작에는 지연을 두지 않는다.
+    const manual=short&&!auto,reply=manual&&S.afterBeats;
+    S.afterBeats=false;
+    let elapsed=0,ready=reply?.72:manual?.36:.08;
+    hud.waitNext=manual;
     do {
-      yield; elapsed += S.dt;
-      if (auto && elapsed >= .09) break;
-      if (S.advance) {
-        S.advance = false;
-        if (mods().ui?.lineDone === false) U('skipLine');
-        else if (elapsed > .08) break;
+      yield; elapsed+=S.dt;
+      if(auto&&elapsed>=.09)break;
+      if(S.advance){
+        S.advance=false;
+        if(mods().ui?.lineDone===false){
+          U('skipLine');
+          if(manual)ready=Math.max(ready,elapsed+.34);
+        }else if(elapsed>ready)break;
+        // 난간·손등을 두드리던 입력은 이 답신에서만 흘려보낸다.
+        // 연타해도 계속 대기 상태에 빠지지 않게 연장에는 끝을 둔다.
+        if(reply)ready=Math.max(ready,Math.min(1.54,elapsed+.24));
       }
-    } while (true);
-    U('line',null); S.speaker=-1; S.focus = null; S.lock = false; hud.talk = false;S.beatGuard=0;
+      hud.waitNext=manual&&elapsed<=ready;
+    }while(true);
+    hud.waitNext=false;
+    U('line',null); S.speaker=-1; S.focus = null; S.lock = false; hud.talk = false;
   }
   function* lines(...rows) {
     for (const row of rows) {
@@ -353,7 +364,7 @@ export function createStory(env) {
     for (const k in S) delete S[k];
     Object.assign(S,{A:getAnchors(s),flags:F,lock:false,waveCd:0,dt:0,eye:0,goal:null,focus:null,hintsUsed:F.hints});
     Object.assign(hud,{chapter:'1부. 나 아직 안 탔어',quest:null,steps:[],aff:F.aff,air:null,timer:null,
-      saved:F.saved,total:28,talk:false,palReady:false,palCd:0,hintN:0,hintMax:0,hot:null,panel:null,bag:save?.bag?.map(o=>({...o}))||[]});
+      saved:F.saved,total:28,talk:false,waitNext:false,palReady:false,palCd:0,hintN:0,hintMax:0,hot:null,panel:null,bag:save?.bag?.map(o=>({...o}))||[]});
     sim.downed=null; sim.haz.fill(0); sim.zone.L=0; sim.zone.R=G.W; sim.zone.phase='story';
     sim.picks.length=0; me.inv=Array.from({length:4},(_,i)=>save?.inv?.[i]?{...save.inv[i]}:null);
     startStage(stageOnly?'intro':from);
@@ -398,7 +409,6 @@ export function createStory(env) {
   function update(dt,ctx) {
     if(!live) return;
     S.dt=dt; S.cineDt=ctx?.cineDt||dt; F.time+=dt;
-    if(S.beatGuard>0)S.beatGuard=Math.max(0,S.beatGuard-dt);
     if(short&&S.blur){
       // 쓰러진 위치에서 리안의 손을 찾는 동안에는 시선만 움직인다.
       const [,x,y]=chapters.intro;
@@ -448,7 +458,6 @@ export function createStory(env) {
     ctx.story=hud;
   }
   function interact() {
-    if(hud.talk&&S.beatGuard>0){S.beatGuard=Math.max(S.beatGuard,.24);return;}
     if(hud.talk){ S.advance=true; return; }
     const g=S.goal;
     if(!g||S.lock) return;
