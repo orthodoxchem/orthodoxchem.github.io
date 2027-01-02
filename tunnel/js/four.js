@@ -39,6 +39,11 @@ export function fourStage({S,F,sim,put,follow},id){
     const tile=z*G.W+car.x0;
     if((z<car.y0||z>car.y1)&&!G.SOLID[sim.t[tile]])sim.t[tile]=G.T.RUBBLE;
   }
+  // 5호차 북측은 낙석으로 폐쇄되었다. 객실 지형과 미니맵, G의 탐색이 모두 같은 벽을 본다.
+  for(let x=car.x0+1;x<car.x1;x++){
+    const n=car.y0*G.W+x;
+    if(sim.t[n]===G.T.CAR)sim.t[n]=G.T.HULL;
+  }
   setGate(sim,S,!['run','last'].includes(id));
   for(const e of sim.ents){
     e.grip=null;e.gripLift=0;e.counterHand=null;e.bagHand=null;e.inactive=!cast.includes(e.id); e.alive=!e.inactive;
@@ -822,8 +827,8 @@ export function fourScript(t){
     npc(13,{mode:'goto',x:66.32,y:16.75,keep:.32,moving:true});
     S.allowWalkAhead=true;
     yield* focus(73.48,15.46,-.12);
-    yield* reach(22,'카트 옆 도윤에게 돌아가기',
-      ['방금 지나온 통로로 돌아가.','도윤이가 5호차 입구에서 움직이지 못하고 있어.'],{r:1.53,reason:'도윤이가 혼자 남았다',
+    yield* reach([67.45,15.34,.95],'카트 옆 도윤에게 돌아가기',
+      ['방금 지나온 통로로 돌아가.','도윤이가 5호차 입구에서 움직이지 못하고 있어.'],{r:1.16,face:[doyun.x,doyun.y],place:'5호차 통로',reason:'도윤이가 혼자 남았다',
         arrival:'도윤의 상태 살피기',atHint:'도윤이가 아직도 손잡이를 잡고 있어. 손을 살펴봐.',
         away(){
           if(Math.hypot(me.x-S.A.ladder.x,me.y-S.A.ladder.z)>3)return false;

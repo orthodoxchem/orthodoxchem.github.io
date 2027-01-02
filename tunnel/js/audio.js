@@ -151,6 +151,13 @@ export function buildKit(ac, opt = {}) {
     nz(B.white,'bandpass',1450,470,1.1,t,.051,.24,d,.001);
     nz(B.brown,'lowpass',640,230,.5,t+.032,.14,.3,d,.003);return .25;
   });
+  // 전시 수조 안에서 난 짧은 금속성 울림. 한 번 닿을 때 한 번만 재생한다.
+  def('glassTap',{pri:3,gap:.09,send:.2},(t,d)=>{
+    tone('sine',768,737,t,.127,.21,d,.002);
+    tone('sine',1854,1818,t,.098,.073,d,.001);
+    nz(B.white,'bandpass',2030,1130,1.4,t,.022,.106,d,.001);
+    return .18;
+  });
   def('shutter',{pri:2,gap:.12,send:.08},(t,d)=>{
     nz(B.white,'bandpass',2700,820,1,t,.061,.32,d);
     nz(B.white,'bandpass',1300,2300,1,t+.074,.054,.22,d);

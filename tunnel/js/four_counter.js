@@ -165,7 +165,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
       ['선반 끝까지 나와. 왼쪽에 손잡이, 오른쪽 창가에 주황색 고리가 있어.','선반을 받치면 매점 뒤로, 짐을 옮기면 창가로 민서가 지나갈 수 있어.'],
       {r:.8,place:'선반 손잡이',reason:'민서가 다친 팔을 쓰지 않고 지날 길을 찾자',
         tick(g){
-          const far=dist(me,...front)<dist(me,...rear);
+          const far=g.walkChoice?g.walkChoice==='창가 짐':dist(me,...front)<dist(me,...rear);
           chosen=far?'front':'rear';
           const [x,y,h]=far?front:rear,[ox,oy]=far?rear:front;
           Object.assign(g,{x,y,h,arrival:far?'창가 짐 띄우기':'리안과 선반 받치기',

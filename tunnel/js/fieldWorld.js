@@ -1099,7 +1099,12 @@ export function createFieldWorld(engine,chars){
     propAction=floorFor(map);
     if(propAction?.build){
       prop=new T.Group();prop.visible=false;scene.add(prop);
-      const moving=batch(prop);propAction.build(moving);keep(moving.finish());
+      const moving=batch(prop);
+      propAction.build(moving,(name,build)=>{
+        const part=new T.Group();part.name=name;prop.add(part);
+        const layer=batch(part);build(layer);keep(layer.finish());
+      });
+      keep(moving.finish());
     }
     hero=student(0);ally=student(({도윤:22,민서:13,리안:1})[map.labels?.F]||1);
     const halos=keep(new T.MeshBasicMaterial({color:0xfff3ad,toneMapped:false}));
@@ -1295,7 +1300,7 @@ export function createFieldWorld(engine,chars){
     const sh=pxSize*len/H;
     active.scale.set(sh*active.userData.aspect,sh,1);
   }
-  function render(s,dt=1/60){
+  function render(s,dt=1/60,playing=true){
     if(!scene||!s)return;
     R.getSize?.(size);
     const W=R.domElement?.clientWidth||size.x||1280,H=R.domElement?.clientHeight||size.y||720;
@@ -1310,7 +1315,7 @@ export function createFieldWorld(engine,chars){
     elapsed+=step;
     showOpenings();
     if(drone)fly(s,step);
-    if(prop)propAction.animate(prop,stage?.q,map,s,elapsed,step);
+    const cue=prop&&propAction.animate(prop,stage?.q,map,s,elapsed,step,playing);
     if(reunion)drawStage(s,step);
     const angle=PI-(s.dir||0)*PI/2;
     const F=markers.find(m=>m.c==='F');
@@ -1346,7 +1351,7 @@ export function createFieldWorld(engine,chars){
       cart||lift?yaw+Math.atan2(Math.sin(PI-yaw),Math.cos(PI-yaw))*still:yaw+Math.sin(PI/2-yaw)*lean;
     pose(hero,px-(cart||lift?0:.28*lean),py,pz-(cart?.268*still:lift?-.12*still:.18*lean),
       facing,s.mode!=='first',weight,work,still);
-    const custom=companions(s,e,s.floor?.actors);
+    const custom=companions(s,e,cue?.actors||s.floor?.actors);
     if(F&&!custom){
       if(ally.positioned){previous.ax=ally.node.position.x;previous.az=ally.node.position.z;ally.positioned=false;}
       const x=s.ally?previous.prevX:F.x,z=s.ally?previous.prevZ:F.z;
@@ -1378,6 +1383,7 @@ export function createFieldWorld(engine,chars){
     scene.fog.density=cam===first?(day===9?.046:.026):.009;
     labels(s,W,H,cam);
     R.setRenderTarget(null);R.render(scene,cam);
+    return cue;
   }
   // 같은 카메라로 3호차 탑승객을 다시 찍는다. 사진을 위해 웹 화면 크기나 사용자의
   // 해상도 설정을 바꾸지 않는다. 기기에서 렌더링한 픽셀은 현재 회차가 끝나면 버린다.
@@ -1476,5 +1482,5 @@ export function createFieldWorld(engine,chars){
       }
     }
   }
-  return {set,render,clear,photograph};
+  return {set,render,clear,photograph,busy:q=>prop&&propAction?.busy?.(prop,q)};
 }

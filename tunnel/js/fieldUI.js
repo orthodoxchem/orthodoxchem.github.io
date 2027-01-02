@@ -38,10 +38,10 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
  const $=sel=>root.querySelector(sel);
  let game,world,live=false,page='',day=1,raf=0,last=0,dirty=true,under='',showHint=false,hold=null,nextMove=0,notice='',noticeAt=0,turn=0;
  const sounds=new Map();
- function sound(name){
+ function sound(name,synced=false){
    if(api.mute)return;
    const now=performance.now();
-   if(now-(sounds.get(name)||-999)<135)return;
+   if(!synced&&now-(sounds.get(name)||-999)<135)return;
    sounds.set(name,now);api.fieldSound?.(name);
  }
  const fresh=()=>{dirty=true;hold=null;};
@@ -179,6 +179,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      const line=task.balance?(s.deepStep?'물길 · 2걸음　':'')+task.meter:ready?task.meter+'　·　'+task.prompt:route;
      $('.lead').innerHTML='<b class="'+(ready?'amber':'accent')+'">'+txt(line)+'</b>'+clock+
        '<small>'+txt(notice&&!beat?notice:task.hint)+'</small>'+
+       (task.listen?'<small class="float-caption amber" aria-live="polite"></small>':'')+
        (beat&&notice?'<small class="amber">'+txt(notice)+'</small>':!ready&&!task.balance?'<small>'+txt(task.meter)+'</small>':'');
      $('.cmds').innerHTML=ready?btn('use',txt(task.prompt)+' E','primary'):btn('why','힌트 H');
    }else $('.cmds').innerHTML=act+(matchMedia('(pointer:coarse),(max-width:680px)').matches?'':btn('guide','조작법'));
@@ -225,6 +226,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(c===game.alternate)game.prioritize(c);
    if(s.floor&&c!=='P'){
      hold=null;
+     if(world.busy?.(s.floor.q))return note('잠깐, 부표와 유리를 같이 보자.');
      const k=s.focus,out=game.operate();
      if(!out)return note(s.floor.hint);
      if(day===1&&map.site===4){
@@ -237,7 +239,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      else if(day===14&&map.site===4&&s.floor?.q.step===1)sound('knock');
      else if(k==='>'&&s.floor?.q.stage===2)sound('clunk');
      else if(k==='>'&&s.floor?.q.stage===3)sound('pick');
-     else sound(out.done?'pick':s.floor?.beat?'mtick':'whoosh');
+     else if(!out.quiet)sound(out.done?'pick':s.floor?.beat?'mtick':'whoosh');
      if(out.done&&k==='>')return finish();
      if(out.done)return found(k,out.msg);
      faceDevice(s);game.save();
@@ -499,7 +501,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(s.mode!=='first'||!s.floor)return;
    if(day===5&&game.map.site===1&&s.x===1&&s.z>=7&&s.z<=11)s.dir=s.floor.q.stage===4?0:2;
    else if(day===1&&!game.map.site&&s.floor.focus==='C'&&(s.floor.balance||onPoint(s)))s.dir=1;
-   else if(s.floor.focus==='A'&&onPoint(s))s.dir=0;
+   else if(s.floor.listen&&onPoint(s))s.dir=3;
+   else if(s.floor.focus==='A'&&onPoint(s))s.dir=day===6&&game.map.site===5?2:0;
  }
  function step(d){
    if(page!=='walk')return;
@@ -540,6 +543,10 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    }
    if(page==='album'&&['Space','KeyE','Enter'].includes(e.code)){
      e.preventDefault();if(!e.repeat)command(albumPhase==='door'?'group':albumPhase==='class'?'aboard':'answer');return;
+   }
+   if(page==='lab'&&game.lab?.title==='끝방 수색 로봇'){
+     const k=({KeyD:0,ArrowRight:0,KeyS:1,ArrowDown:1,KeyA:2,ArrowLeft:2,KeyW:3,ArrowUp:3,Backspace:4,KeyE:5})[e.code];
+     if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
    }
    if(page==='team'){
      const k=/^(Digit|Numpad)[1-5]$/.test(e.code)?'act-'+(Number(e.code.at(-1))-1):({KeyH:'clue',Backspace:'undo'})[e.code];
@@ -584,7 +591,14 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    }
    if((dirty||page==='walk')&&game.s){
      const s=game.s;
-     world.render(target(s)===s.focus?s:{...s,focus:'P'},dt);dirty=false;
+     const playing=page==='walk'&&!document.hidden;
+     const cue=world.render(target(s)===s.focus?s:{...s,focus:'P'},dt,playing);
+     if(playing&&cue){
+       if(cue.sound)sound(cue.sound,true);
+       const text=$('.float-caption');
+       if(text&&text.textContent!==cue.caption)text.textContent=cue.caption;
+     }
+     dirty=false;
    }
    raf=requestAnimationFrame(frame);
  }

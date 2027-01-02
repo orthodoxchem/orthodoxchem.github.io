@@ -1,3 +1,4 @@
+import {roomScout} from './roomScout.js';
 // 현장 장비 8종. 상태는 세션 안에만 두고, 빛·물·신호는 같은 상태에서 계산해 그린다.
 // solution()은 검사용 초기 해법의 복사본이다. 조작 화면은 플레이어의 입력만 반영한다.
 const MINT='#86e7cd', INK='#101f2c', PALE='#edf6f3', AMBER='#ffbf77', DIM='#91abb9', EDGE='#426075';
@@ -61,14 +62,14 @@ const offsetBySite={
 export function labPreset(day,site,station){
   const key=day+'-'+(site+1)+station;
   // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
-  return {offset:offsetBySite[key]??0,aligned:key==='11-2B'};
+  return {roomScan:key==='2-2A',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
 }
 export function createLab(kind,seed=0,day=1,options={}){
   const factory={power,mirror,balance,echo,pipe,tide,radio,rove}[kind];
   if(typeof factory!=='function')throw new RangeError('알 수 없는 현장 장비');
   const level=day<4?0:day<8?1:day<12?2:3;
   const rng=random(seed+(options.offset??0),day,kind);
-  const lab=factory(rng,level,options);
+  const lab=kind==='rove'&&options.roomScan?roomScout({svg,line,txt,box,dot,note,grid,btn,dx,dy}):factory(rng,level,options);
   let closed=false;
   return {
     title:lab.title,get goal(){return lab.goal;},get hint(){return lab.hint;},

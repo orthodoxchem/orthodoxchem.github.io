@@ -132,9 +132,15 @@ export function* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm}){
   };
   for(;;){
     const [x,z]=stepTip(q);
-    yield* reach([x,z,.54],'발판 끝의 주황 고리 잡기',
+    let overrun=false;
+    const caught=yield* reach([x,z,.54],'발판 끝의 주황 고리 잡기',
       ['물살에 발판 끝이 바깥으로 밀렸어.','발판을 밟거나 물병이 떠내려간 쪽으로 돌아가.'],
-      {r:.89,place:'두 객차 사이',reason:'리안이 붙잡은 발판 한쪽이 빠졌다',atHint:'끝에 달린 주황 고리를 잡아.',
+      {r:1.12,place:'두 객차 사이',reason:'리안이 붙잡은 발판 한쪽이 빠졌다',atHint:'끝에 달린 주황 고리를 잡아.',
+        away(){
+          const [a,b]=stepTip(q),d=gap(me,a,b);
+          U('toast','홍리안',d<2.3?'발판 끝 주황 고리까지 한 발만 더!':me.x>52?'매점 말고 내 쪽 봐! 물 위에 주황 고리가 있어.':'떠내려간 물병 쪽으로 와. 발판 끝에 고리가 있어!',2.25);
+          return true;
+        },
         tick(g,dt){
           if(dt>0){
             const weight=q.riding ? .064 : 0;
@@ -143,7 +149,20 @@ export function* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm}){
               q.drop+(.135+weight-q.drop)*(1-Math.exp(-dt*7)),dt);
           }
           [g.x,g.y]=stepTip(q);
+          if(me.x>52.58&&!q.called){overrun=true;return false;}
+          if(me.x>52.3&&!q.guideBack){
+            q.guideBack=true;t.hints('매점으로 너무 멀리 갔어. 물병이 떠내려간 곳에 주황 고리가 있어.','고리를 노란 턱에 걸어야 리안이 건널 수 있어.');
+          }else if(me.x<51.9&&q.guideBack){
+            q.guideBack=false;t.hints('발판 끝의 주황 고리를 잡아.','물병을 따라 물살을 돌아가도 돼.');
+          }
         }});
+    if(!caught&&overrun){
+      q.called=true;snd('creak');api.shake?.(.13);
+      yield* focus(...stepTip(q),-.39,.37);
+      U('toast','홍리안','겨울아, 나 못 건너! 저 주황 고리부터 잡아 줘!',2.65);
+      t.hints('주황 고리부터 잡아야 리안이 건널 수 있어.');
+      continue;
+    }
     q.pull=true;snd('mtick');
     const start=Math.max(.001,q.angle),from=me.y;
     const target=pin[1]-.24;

@@ -8,13 +8,15 @@ export function makeGuide({tale,ui,root,onReach}){
   const near=()=>!!(eligible()&&tale.nearGoal(tale.goal));
   const low=g=>g.low&&sim?.me.stance!=='sit'&&sim?.me.stance!=='crawl';
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-  function cancel(){target=null;stall=settle=0;}
+  function cancel(){if(target?.other)delete target.walkChoice;target=null;stall=settle=0;}
   function toggle(){
     if(tale.S?.allowWalkAhead&&!tale.hud.talk&&!tale.goal){
       tale.S.walkAhead=!tale.S.walkAhead;return;
     }
     if(!eligible()||target){cancel();return;}
     target=tale.goal;ttl=0;
+    // 창가 짐까지 가는 도중 선반을 스쳐도, 방금 누른 G가 가리키던 물건을 계속 향한다.
+    if(target.other)target.walkChoice=target.place;
   }
   el.addEventListener('click',()=>{
     el.blur();

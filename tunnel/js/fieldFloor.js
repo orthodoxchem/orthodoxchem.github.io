@@ -12,12 +12,20 @@ import {floorCrossing} from './floorCrossing.js';
 import {floorBeacon} from './floorBeacon.js';
 import {floorPond} from './floorPond.js';
 
-const actions=[floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorTeam,floorCrossing];
+import {floorChock} from './floorChock.js';
+import {floorPhone} from './floorPhone.js';
+import {floorAwning} from './floorAwning.js';
+import {floorBuoy} from './floorBuoy.js';
+import {floorPhoto} from './floorPhoto.js';
+import {floorReel} from './floorReel.js';
+import {floorRoll} from './floorRoll.js';
+const actions=[floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorTeam,floorCrossing];
+actions.push(floorRoll);
 export const floorFor=map=>actions.find(a=>a.key===map.day+'-'+(map.site+1));
 
 export function refreshFloor(map,s,active,prior){
   const cfg=floorFor(map);
-  if(!cfg||s.solvedFloor||Array.isArray(active.work[cfg.focus])||s.visited.includes(cfg.focus))return;
+  if(!cfg||(cfg===floorChock&&active.team)||s.solvedFloor||Array.isArray(active.work[cfg.focus])||s.visited.includes(cfg.focus))return;
   // 이전 판의 조작을 중간에 저장한 경우 그 조작을 유지한다.
   map.labels[cfg.focus]=cfg.label;
   // 추가 이동은 입구부터 반영한다. 해결 중간에 남은 걸음이 갑자기 늘지 않는다.

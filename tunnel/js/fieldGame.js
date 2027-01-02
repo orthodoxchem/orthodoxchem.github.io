@@ -93,9 +93,10 @@ export function expedition(store){
   function begin(day,pick){
     if(a||day<1||day>Math.min(14,record.days.length+1)||!cases[day-1]?.options[pick])return false;
     a={day,pick,site:0,carry:0,pack:0,spent:0,fails:0,work:{},field:null,log:[],seconds:0};
-    // 첫날을 걷는 중에 터널을 다시 플레이해도 도윤이 기억하는 선택은 바뀌지 않는다.
-    if(day===1){
-      const memory=store.get('escapeTrail',null);
+    // 6일에도 이번 지상 여정의 첫날 기억을 쓴다. 터널만 따로 다시 플레이해도 바뀌지 않는다.
+    if(day===1||day===6){
+      const first=record.latest?.[1]||record.days[0];
+      const memory=day===6&&first?.escape?first.escape:store.get('escapeTrail',null);
       if(memory?.version===1&&typeof memory.strap==='boolean')a.escape={...memory};
     }
     load();return true;
@@ -171,7 +172,7 @@ export function expedition(store){
     save();return true;
   }
   function joint(){
-    if(!s||s.lost||s.tiles[s.z][s.x]!==s.focus)return null;
+    if(!s||s.floor||s.lost||s.tiles[s.z][s.x]!==s.focus)return null;
     return s.focus==='F'?encounter(a.day,a.site):s.focus==='A'?evidence():null;
   }
   function openTeam(reset=false){
@@ -251,6 +252,7 @@ export function expedition(store){
     a.spent+=s.spent;a.carry=s.visited.includes('P')?1:0;
     if(a.site===5){
       const day=a.day,run={day,pick:a.pick,pack:a.pack,fails:a.fails,spent:a.spent,seconds:Math.round(a.seconds),facts:a.facts};
+      if(day===1&&a.escape)run.escape={...a.escape};
       const fresh=day>record.days.length;
       if(fresh)record.days.push(run);
       else (record.latest??={})[day]=run;
