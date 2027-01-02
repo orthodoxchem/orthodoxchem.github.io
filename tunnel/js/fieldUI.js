@@ -192,10 +192,57 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      </section></div>`;
    $('.summit section').focus({preventScroll:true});
  }
+ // 밤은 낮의 마지막 저장 뒤에 선택한다. 밤을 유보하고 다음 날로 가도 다시 열 수 있다.
+ function watchOffer(d){
+   const w=game.watch.at(d);
+   if(!w)return '';
+   const label=game.watch.pending(d)?d+'일 밤 이어하기':game.watch.result(d)?d+'일 밤 다시 하기':w.offer;
+   return btn('dusk-'+d,txt(label),'watch-offer');
+ }
+ function watchStart(d){
+   if(!game.watch.start(d))return;
+   day=d;showHint=false;watchView();
+ }
+ function watchView(){
+   const v=game.watch.view(day);
+   if(!v)return home();
+   const buttons=v.buttons.map((label,i)=>{
+     const key=['W','D','S','A','E','F'][i];
+     return btn('watchstep-'+i,'<kbd>'+key+'</kbd><span>'+txt(label||'—')+'</span>',
+       'watch-btn key-'+i+(i>=4?' main':''),label?'':'disabled');
+   });
+   const arrows=buttons.slice(0,4).join(''),moves=buttons.slice(4).join('');
+   const previous=page==='watch',old=previous?$('.modal')?.scrollTop||0:0;
+   const q=game.watch.pending(day).q;
+   const held=previous&&hold?.night&&!q.warn&&hold.phase===q.phase&&game.watch.canHold(day,hold.d)?hold:null;
+   modal('watch',`<div class="night-head"><div class="kicker">${day}일 밤　 /　 ${txt(game.watch.at(day).place||cases[day-1].place)}</div><h2>${txt(v.title)}</h2></div>
+     <div class="night-scene">${v.scene}</div>
+     <div class="night-voice" aria-live="polite"><b class="accent">${txt(v.goal)}</b><p>${txt(v.line)}</p></div>
+     <div class="night-keypad${game.watch.at(day).repeat===false||v.buttons.slice(0,4).some(b=>b&&b.length>1)?' night-switches':''}"><div class="night-pad">${arrows}</div><div class="night-pair">${moves}</div></div>
+     ${showHint?'<p class="clue">'+txt(v.hint)+'</p>':''}
+     <div class="night-tools">${btn('watchhint',showHint?'힌트 접기':'힌트 H')}${btn('watchundo','한 수 뒤로','',v.undo?'':'disabled')}${btn('home','저장 후 목록')}</div>`,'watch-card');
+   if(old)$('.modal').scrollTop=old;
+   hold=held;
+ }
+ function watchStep(i){
+   if(page!=='watch')return;
+   const done=game.watch.act(day,i);
+   if(!done)return watchView();
+   showHint=false;sound('solve');
+   const canContinue=game.record.days.length===day&&day<14;
+   const frame=game.watch.ending;
+   modal('dawn',`<div class="night-head"><div class="kicker">${day}일 밤　 /　 ${txt(game.watch.at(day).place||cases[day-1].place)}</div><h2>${txt(game.watch.at(day).title)}</h2></div>
+     ${frame?.scene?'<div class="night-scene">'+frame.scene+'</div>':''}
+     ${frame?.line?'<p>'+txt(frame.line)+'</p>':''}
+     <p class="clue">${txt(done.memory)}</p>
+     ${canContinue?'':'<p>'+txt(done.morning)+'</p>'}
+     ${row(canContinue?btn('next','다음 날 · '+txt(cases[day].place),'primary'):'',homeButton())}`,'watch-card');
+ }
  function home(){
    game.closeLab();game.save();
    const a=game.active,r=game.record,n=r.days.length,d=a?.day||Math.min(n+1,14),c=cases[d-1];
    if(!a&&!n)return ridgeView();
+   const waiting=!a&&r.watchDay&&game.watch.pending(r.watchDay)?r.watchDay:0;
    const subtitle=a?a.day+'일차 · '+(a.site+1)+'번째 현장부터':n===14?'14일의 기록을 다시 읽거나 다른 선택을 해 볼 수 있어.':'물에 잠긴 열차를 빠져나왔다. 먼저 떠난 스물여섯 명을 찾아야 한다.';
    const list=cases.map((o,i)=>{
      const replay=i<n,on=i===d-1,allowed=on||replay;
@@ -203,6 +250,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    }).join('');
    modal('home',`<div class="flex split"><div class="kicker">터널 30　 /　 2부　 ·　 ${n}일 완료</div>${btn('title','처음 화면')}</div>
      <h1>${n===14&&!a?'서른 명의 사진':'사라진 반을 찾아서'}</h1><p>${txt(subtitle)}</p>
+     ${waiting?watchOffer(waiting):''}
      <div class="agenda">${list}</div>
      <div class="rule"><div class="kicker">${d}일차　 /　 ${txt(c.place)}</div><h2>${txt(c.title)}</h2></div>
      <p>${txt(a?game.site.why:n===14?c.ending:n?c.opening:'드론은 무전기만 줄에 매달아 내려 주고 고갯길 위로 돌아갔다. 부러진 안테나를 잡고 아무리 불러 봐도 대답이 없었다.')}</p>
@@ -218,6 +266,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      modal('memory',`<div class="kicker">${d}일차의 기록　 /　 ${txt(c.place)}</div><h2>${txt(c.title)}</h2>
       <p>${txt(c.opening)}</p><div class="clue"><b>${txt(c.options[r.pick].label)}</b><br>${txt(game.reply(r))}</div><p>${txt(c.ending)}</p>
       ${memories(r.facts)}${game.record.best[d]?.pack?pocket(d):''}
+      ${r.night?'<p class="clue">'+txt(r.night.memory)+'</p>':''}${watchOffer(d)}
       <small>물자 ${r.pack}/6　·　${r.spent}걸음　·　${r.fails}회 재시도</small>
       ${row(homeButton(),!game.active?btn('again','다른 선택으로 다시 걷기','primary'):'') }`);
      return;
@@ -227,6 +276,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
  function choice(){
    const c=cases[day-1];
    modal('choice',`<div class="kicker">${day}일차　 /　 ${txt(c.place)}</div><h2>${txt(c.title)}</h2>
+     ${game.watch.result(day-1)?'<p class="clue">'+txt(game.watch.result(day-1).morning)+'</p>':''}
      <p>${txt(c.opening)}</p><p class="rule">${txt(c.question)}</p>
      ${c.options.map((o,i)=>btn('pick-'+i,txt(o.label)+'<small>'+txt(effects[o.effect])+'</small>','option')).join('')}
      ${row(homeButton())}`);
@@ -475,6 +525,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      const c=cases[day-1];
      modal('evening',`<div class="kicker">${day}일차　 /　 현장 6곳 통과</div><h2>${txt(c.title)}</h2>
        <p>${txt(c.ending)}</p><small>${r.run.spent}걸음 · 비상 가방 ${r.run.pack}/6 · 재시도 ${r.run.fails}회</small>
+       ${watchOffer(day)}
        ${row(day<14?btn('next','다음 날 · '+txt(cases[day].place),'primary'):btn('final','구조 열차에 오르기','primary'),homeButton())}`);return;
    }
    world.set(game.map);
@@ -616,6 +667,10 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(k==='move')return step(n);
    switch(k){
     case 'day':return choose(n);
+    case 'dusk':if(['home','memory','evening'].includes(page))return watchStart(n);break;
+    case 'watchstep':return watchStep(n);
+    case 'watchundo':if(page==='watch'){game.watch.undo(day);return watchView();}break;
+    case 'watchhint':if(page==='watch'){showHint=!showHint;return watchView();}break;
     case 'radio':if(page==='ridge'){if(ridge)ending.drone('called');sound('radioNoise');return ridgeView(true);}break;
     case 'pick':if(['choice','supplies'].includes(page)&&game.begin(day,n)){
       const direct=page==='supplies';
@@ -736,10 +791,19 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(!el||!root.contains(el)||el.disabled)return;
    if(el.dataset.lab!==undefined&&page==='lab')return manipulate(Number(el.dataset.lab));
    if(el.dataset.go?.startsWith('move-')&&e.detail)return;
+   if(e.detail&&page==='watch'&&/^watchstep-[0-3]$/.test(el.dataset.go)&&game.watch.at(day)?.repeat!==false)return;
    command(el.dataset.go);
  }
  function down(e){
    const id=e.target.closest('button')?.dataset.go;
+   if(page==='watch'&&/^watchstep-[0-3]$/.test(id)&&game.watch.at(day)?.repeat!==false){
+     if(e.target.closest('button').disabled||e.button>0)return;
+     e.preventDefault();
+     const d=Number(id.slice(-1));
+     hold=game.watch.canHold(day,d)?{d,id:e.pointerId,night:true,phase:game.watch.pending(day).q.phase}:null;
+     nextMove=performance.now()+360;
+     return watchStep(d);
+   }
    if(escort&&id==='halt'){e.preventDefault();leaveEscort();return;}
    if(escort&&id?.startsWith('move-'))leaveEscort();
    if(!id?.startsWith('move-')||page!=='walk')return;
@@ -761,6 +825,19 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;
      if(page==='walk')menu();else if(page==='guide')command('leave');
      else if(['menu','map','why','block','lab','team','check','journal'].includes(page))dismiss();else if(page==='home'||page==='ridge')onTitle();else home();return;
+   }
+   if(page==='watch'){
+     const i=({KeyW:0,ArrowUp:0,KeyD:1,ArrowRight:1,KeyS:2,ArrowDown:2,KeyA:3,ArrowLeft:3,KeyE:4,KeyF:5})[e.code];
+     if(i!==undefined){
+       e.preventDefault();if(e.repeat)return;
+       if(game.watch.canHold(day,i)){hold={d:i,code:e.code,night:true,phase:game.watch.pending(day).q.phase};nextMove=performance.now()+360;}
+       else hold=null;
+       return watchStep(i);
+     }
+     if(e.code==='Backspace'||e.code==='KeyH'){
+       e.preventDefault();release();if(!e.repeat)command(e.code==='Backspace'?'watchundo':'watchhint');
+     }
+     return;
    }
    if(page==='ridge'||page==='supplies'){
      if(e.repeat)return;
@@ -828,6 +905,10 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      engine.renderer.render(ending.scene,ending.camera);
    }
    if(!document.hidden&&['walk','lab','team','found','brief','map'].includes(page))game.time(Math.min(1,elapsed));
+   if(!document.hidden&&page==='watch'){
+     game.watch.time(day,Math.min(1,elapsed));
+     if(hold?.night&&now>=nextMove){nextMove=now+189;watchStep(hold.d);}
+   }
    if(page==='walk'){
      if(escort)walkTogether(now);
      if(hold&&now>=nextMove){nextMove=now+165;step(hold.d);}

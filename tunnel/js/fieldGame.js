@@ -1,6 +1,7 @@
 import {cases,allyLines} from './relayCases.js';
 import {createLab,labPreset} from './fieldLab.js';
 import {encounter,beginWork,cooperate} from './rescue.js';
+import {nightWatches} from './nightWatch.js';
 import {makeMap,startField,move,take,side,goal,items,alternative,followLead} from './fieldRoute.js';
 import {mountain} from './evidenceMountain.js';
 import {coast} from './evidenceCoast.js';
@@ -41,6 +42,7 @@ export function getRecord(store){
 }
 export function fieldTitle(store){
   const r=getRecord(store),a=r.active;
+  if(!a&&r.watchDay&&r.watches?.[r.watchDay])return r.watchDay+'일 밤 · 이어하기';
   return a?a.day+'일차 · '+(a.site+1)+'/6':r.days.length===14?'구조 기록':r.days.length?(r.days.length+1)+'일차':'14일 생존';
 }
 function restore(map,a){
@@ -361,7 +363,7 @@ export function expedition(store){
     a.site++;a.work={};a.field=null;a.checkpoint=null;a.team=null;load();return {site:a.site};
   }
   function time(dt){if(a){a.seconds+=dt;record.elapsed+=dt;}}
-  return {get record(){return record;},get active(){return a;},get map(){return map;},get chapter(){return chapter;},
+  return {watch:nightWatches(record,save),get record(){return record;},get active(){return a;},get map(){return map;},get chapter(){return chapter;},
     get site(){return brief;},get s(){return s;},get lab(){return lab;},get station(){return station;},
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},

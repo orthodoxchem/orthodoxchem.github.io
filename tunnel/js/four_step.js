@@ -1,7 +1,7 @@
 // 3호차 옆문과 매점 사이. 화면에 보이는 물병, 물살, 밟는 발판과 두 학생이 한 상태를 쓴다.
 import { clamp, smooth, m } from './const.js';
 import { waterDepth } from './flood.js';
-import { pivot, pin, hold, span, localStep, stepHeight, stepTip, createStepArt } from './stepArt.js';
+import { pivot, pin, hold, span, deckY, localStep, stepHeight, stepTip, createStepArt } from './stepArt.js';
 
 const near=[44.48,13.23,.54],brace=[45.47,13.39],far=[...pin,.63];
 const warning='카페칸 통로가 잠기기 전에';
@@ -38,6 +38,7 @@ function mount(t,q){
       if(q.pull)sim.stepLine=props.tether;else if(sim.stepLine)delete sim.stepLine;
     },
     dispose(){
+      t.hud.rescueShot=null;
       props?.dispose();
       if(q.bracing)pal.counterHand=null;
       delete sim.stepLine;
@@ -188,6 +189,17 @@ export function* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm}){
   // 발판이 걸리면 반대쪽에서 바로 손을 놓고 건너온다. 다음 목표로 가는 동안에도 따라온다.
   q.bracing=0;pal.counterHand=null;
   npc(1,{mode:'goto',x:50.56,y:12.5,moving:true,keep:.24});
-  U('toast','홍리안','걸렸다! 이 문은 막혔어. 벽 따라 끝까지 가!',2.6);
   save('crossed');
+  // 겨울은 고리가 걸린 쪽을 보고 있다. 반대편을 받치던 리안이 직접 건너오는 동안
+  // 통로 쪽에서 발판과 발을 함께 보여 주고 겨울이 보고 있던 방향으로 돌아간다.
+  const high=q.water>=deckY;
+  U('toast','홍리안',high?'발판 위까지 물이 올라와! 지금 건널게!':'걸렸다! 손 놓는다. 나도 건널게!',1.6);
+  const shot=t.hud.rescueShot={eye:[50.74,2.68,9.82],target:[46.45,1.73,12.55]};
+  let sound=false;
+  yield* animate(1.33,()=>{
+    shot.target[0]=clamp(pal.x+.35,46.45,49.92);
+    if(!sound&&pal.x>47.8){sound=true;snd(high?'splash':'creak');}
+  });
+  t.hud.rescueShot=null;
+  U('toast','홍리안','이 문은 막혔어. 벽 따라 끝까지 가!',2.6);
 }

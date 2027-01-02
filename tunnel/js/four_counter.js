@@ -1,5 +1,6 @@
 // 1부 카페칸. 카운터와 객차 바닥은 원래 지형을 쓰고 밀려온 짐과 선반만 추가한다.
 import { G, clamp } from './const.js';
+import { waterDepth } from './flood.js';
 import { createCounterArt } from './counterArt.js';
 
 const rear=[59.33,14.54,1.16],front=[57.56,16.57,.78];
@@ -77,6 +78,12 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
   S.counterScene={
     update(dt){
       q.t+=dt;
+      // 처치 발판의 윗면은 객차 바닥에서 0.443 월드 단위다. 대화 중에는 재촉하지 않는다.
+      if(!q.wet&&phase!=='walk'&&min.grip==='sleeve'&&S.flood?.active&&!S.lock&&
+        S.flood.remaining>4&&waterDepth(S.flood.visibleLevel??S.flood.level)>=.443*.75){
+        q.wet=true;snd('splash');
+        U('toast','차민서','앉아 있는 데까지 물이 올라와. 겨울아, 내 목소리 들려?',2.7);
+      }
       // 1인칭과 전신 모두 선반 아래에서 일어서지 않는다.
       if(q.fall===1&&q.shelf<.98&&me.y<15&&me.y>14&&me.x>53.69&&me.x<57.33){
         if(me.stance==='stand'){me.stance='sit';me.slow=Math.max(me.slow,.12);}
@@ -85,6 +92,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
       sceneHands();props.update(q);
     },
     dispose(){
+      t.hud.rescueShot=null;
       resetTiles();props.dispose();
       min.bagHand=pal.counterHand=null;delete min.counterSpeed;
       S.counter=null;
@@ -108,6 +116,21 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     put(1,...post,null,q.route==='front'?2.45:-2.6);
     pal.lookId=-1;pal.mood='fear';
     npc(1,{aim:{x:57.65,y:q.route==='front'?16.2:14.64}});
+  }
+  // 민서가 말을 건넬 때도, 등을 돌려 가방을 내밀 때도 두 사람을 옆에서 본다.
+  // 카운터와 벽을 피하고 겨울이 민서를 가리지 않는 쪽을 고른다.
+  function pairShot(sitting=false){
+    const a=Math.atan2(me.y-min.y,me.x-min.x);
+    const x=lerp(min.x,me.x,.41),z=lerp(min.y,me.y,.41);
+    for(const d of [1.28,-1.28,1.65,-1.65,.99,-.99]){
+      const b=a+d;
+      for(const r of [1.95,1.57,1.22]){
+        const u=x+r*Math.cos(b),v=z+r*Math.sin(b);
+        if(sim.block(u,v,.19)||!sim.los(min.x,min.y,u,v)||!sim.los(me.x,me.y,u,v))continue;
+        if(u>53.92&&u<57.4&&v<15.4)continue;
+        t.hud.rescueShot={eye:[u,2.42,v],target:[x,sitting?2.00:2.15,z]};return;
+      }
+    }
   }
   art.set('aidStep',...stool);
   art.satchel?.({back:true});
@@ -143,8 +166,13 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     yield* animate(.85,v=>{q.fall=blend(v);});
     snd('clunk');block();
     yield* say(1,'짐이 쏟아졌어! 겨울아, 매점 뒤로 돌아와!');
+    pairShot(true);S.framed=!!t.hud.rescueShot;
+    const face=view.yaw;
+    if(S.framed)me.dir=view.yaw=Math.atan2(min.y-me.y,min.x-me.x);
     yield* say(13,'겨울아… 나 또 두고 갈 거야?','fear');
     yield* say(0,'아니, 너 팔 짚으면 또 피 나잖아. 잠깐만. 내가 길 내고 데리러 올게.');
+    if(S.framed)me.dir=view.yaw=face;
+    t.hud.rescueShot=null;S.framed=false;
     yield* focus(53.27,14.54,-.14,.56);
     save('start','매점 발판');
   }
@@ -248,6 +276,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     // 발판에 앉았다가 일어나며 겨울의 등이 향한 쪽에 선다.
     const mx=min.x,mz=min.y,d=Math.atan2(me.y-mz,me.x-mx);
     const tx=me.x-.97*Math.cos(view.yaw),tz=me.y-.97*Math.sin(view.yaw);
+    pairShot();
     yield* animate(.73,v=>{
       const k=blend(v);
       const x=lerp(mx,tx,k),z=lerp(mz,tz,k);
@@ -259,9 +288,10 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
     yield* standUp();
     if(!memo||memo.phase!=='walk'){
       S.framed=true;
-      yield* say(13,'가방 고리 잡았어. 나 뛰지는 못해.');
+      yield* say(13,q.wet?'와 줬구나. 고리 잡았어. 뛰지 말고 같이 가.':'오른손으로 잡았어. 천천히 걸어 줘. 뛰면 놓쳐.');
       S.framed=false;
     }
+    t.hud.rescueShot=null;
   }
   let lost=false;
   for(;;){
@@ -271,7 +301,22 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
         ['민서가 놓친 자리로 돌아가.','등에 멘 가방 고리를 다시 잡게 해 줘.'],
         {r:1.17,place:'민서',reason:'민서가 혼자 남았다',arrival:'민서에게 다시 고리 건네기'});
       snd('cloth');
+      pairShot();
       yield* focus(through&&me.x<57.8?58.48:end[0],through&&me.x<57.8?14.52:end[1],-.13,.34);
+      // 고리가 손끝보다 멀면 민서가 남은 반 걸음을 다가온다. 고리는 겨울의 등에 그대로 있다.
+      const ax=min.x,az=min.y,dx=me.x-.38*Math.cos(view.yaw)-ax,dz=me.y-.38*Math.sin(view.yaw)-az;
+      const span=Math.hypot(dx,dz),closer=Math.min(.25,Math.max(0,span-.528))/(span||1);
+      yield* animate(.48,v=>{
+        const k=blend(Math.min(1,v*1.4)),x=min.x,z=min.y;
+        sim.shift(min,ax+k*closer*dx-x,az+k*closer*dz-z);
+        const step=dist(min,x,z);
+        min.walk+=step;min.counterSpeed=step/Math.max(.001,S.dt);
+        min.dir=Math.atan2(me.y-min.y,me.x-min.x);
+        giveHandle(blend(Math.min(1,v*1.3)));
+      });
+      min.counterSpeed=0;
+      t.hud.rescueShot=null;
+      if(q.hand)U('toast','차민서','다시 잡았어. 같이 걸어.',1.85);
     }
     // 지나온 길을 따라간다. 멀리 떨어진 채 카운터를 가로지르거나 뒤에서 순간 이동하지 않는다.
     const line=[[me.x,me.y]];
@@ -319,7 +364,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
         }});
     if(crossed&&min.x>=58.06)break;
     min.bagHand=null;q.hand=false;lost=true;
-    snd('cloth');U('toast','차민서','잠깐, 놓쳤어! 나 여기 있어!',2.3);
+    snd('cloth');U('toast','차민서',me.sprint?'겨울아, 뛰지 마! 고리 놓쳤어!':'잠깐, 놓쳤어! 나 여기 있어!',2.3);
   }
   stop();S.safePoint=null;delete F.counterResume;F.counterRoute=q.route;
   min.bagHand=null;min.counterSpeed=0;q.hand=false;min.mood='sorrow';

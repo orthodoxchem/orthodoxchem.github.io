@@ -100,6 +100,15 @@ export function makeMovement({root,engine,inp,keys,view,ui,guide,calm}){
   }
   function positionCamera(dt,ctx,cam,active){
     ctx.third=false;
+    // 짧은 구조 장면 동안만 고정된 자리에서 본다. 이동 방향이나 저장한 시점 설정은 바꾸지 않는다.
+    const shot=ctx.story?.rescueShot;
+    if(shot&&!active){
+      zoom=0;returnDelay=third?.46:0;ctx.third=true;
+      cam.position.set(...shot.eye);cam.lookAt(...shot.target);cam.updateMatrixWorld();
+      const dx=shot.target[0]-shot.eye[0],dz=shot.target[2]-shot.eye[2],d=Math.hypot(dx,dz)||1;
+      view.dirX=dx/d;view.dirZ=dz/d;
+      return;
+    }
     // 손을 뻗고 한 걸음만 움직여도 이어지는 근접 장면 사이에는 어깨 너머로 튀지 않는다.
     if(!active||!third){zoom=0;returnDelay=third ? .46 : 0;return;}
     // 경사로에서는 미는 학생 바로 뒤를 피해서 두 사람이 모두 보이는 쪽에서 따라간다.
