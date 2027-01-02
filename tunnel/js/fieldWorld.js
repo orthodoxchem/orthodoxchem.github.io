@@ -1320,6 +1320,7 @@ export function createFieldWorld(engine,chars){
     showOpenings();
     if(drone)fly(s,step);
     const cue=prop&&propAction.animate(prop,stage?.q,map,s,elapsed,step,playing);
+    if(active&&cue?.grip)actionGrip=cue.grip;
     if(reunion)drawStage(s,step);
     const angle=PI-(s.dir||0)*PI/2;
     const F=markers.find(m=>m.c==='F');

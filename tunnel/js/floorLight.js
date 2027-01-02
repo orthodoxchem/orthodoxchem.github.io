@@ -1,7 +1,11 @@
 // 8-2 식당 창가. 민서가 접힌 쪽지를 잡고 겨울은 일정한 높이로 손전등을 옮긴다.
 // 광원에서 먼 쪽은 종이의 가운데 접힌 선에 가린다. 가까운 면의 눌린 자국만 읽힌다.
+import {fishPlayer} from './floorEarbuds.js';
 const lane=(x,z,m)=>z===m.marks.A[1]&&Math.abs(x-m.marks.A[0])<=2;
-const start=(map,s)=>s.visited?.includes('A')?{stage:4,seen:3,done:true}:{stage:0,seen:0,done:false};
+function start(map,s,history){
+  const pair=history?.['8-1']?.fact;
+  return s.visited?.includes('A')?{stage:4,seen:3,done:true}:{stage:0,seen:0,done:false,pair:pair||''};
+}
 const lamp=.47,fold=.15,half=.70;
 const note=q=>(q.seen&1?'2':'□')+(q.seen&2?'6':'□');
 function observe(q,map,s){
@@ -73,6 +77,11 @@ function draw(b,at,map,s,q){
   }
   rail(0,y-.057,1.76,.092,1.02,navy);
   rail(0,y,1.48,.029,.86,0xffe3aa);
+  if(q.pair){
+    const side=q.pair==='earBoard'?-1:1;
+    rail(side*1.107,y-.073,.535,.102,.676,navy);
+    fishPlayer(b,X+side*1.083,y+.018,z);
+  }
   for(const dir of [-1,1]){
     rail(dir*.775,y+.018,.074,.075,.23,0x4e8eb1);
     b.light(X+dir*.775,y+.061,z,.051,.014,.14,q.seen&(dir<0?1:2)?mint:amber);

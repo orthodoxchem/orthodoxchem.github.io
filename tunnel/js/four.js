@@ -203,7 +203,7 @@ export function fourScript(t){
     yield* lines('수학여행 첫날. 사진 한 장 찍자고 우리 반 서른 명이 3호차에 다 모였다.');
     S.ride='classPic';
     yield* say(1,'한겨울, 뒤에 서면 또 안 나와. 이리 와.');
-    snd('tick');U('fade',.42,.06);yield* wait(.13);U('fade',0,.31);
+    snd('tick');U('fade',.42,.06);yield* animate(.13,()=>{});U('fade',0,.31);
     S.ride='ear';
     yield* knock('내 등받이');
     yield* say(null,'뒷자리 민서가 내 등받이를 쳤다. 두 번, 쉬고 한 번. 매점에 같이 가자는 신호다.');
@@ -333,7 +333,7 @@ export function fourScript(t){
       if(!helped)yield* say(1,'내가 옆에서 받칠게. 가까이 붙어서 한 번 더!');
     }
     stop();S.safePoint=null;min.grip=null;snd('creak');yield* animate(.62,v=>{art.release?.(v);art.lift?.(1-v);});
-    U('fade',1,.35);yield* wait(.39);
+    U('fade',1,.35);yield* animate(.39,()=>{});
   }
 
   // 고리의 월드 좌표가 오른손의 목표이기도 하다. y는 객차 바닥 기준이다.
@@ -351,7 +351,7 @@ export function fourScript(t){
     put(13,50.66,18.36,'sit',-.34);min.lookId=0;min.mood='sorrow';min.grip='sleeve';
     put(1,51.87,18.92,'crouch',Math.PI);pal.lookId=13;pal.mood='fear';
     shift(me,51.63,16.31,2.01);view.yaw=2.01;view.pitch=-.38;
-    U('fade',0,.54);yield* wait(.56);
+    U('fade',0,.54);yield* animate(.56,()=>{});
     yield* lines('리안과 함께 민서를 매점 옆 발판에 앉혔다. 아직 발밑까지는 물이 차지 않았다.',
       [13,'나 계속 두드렸는데… 왜 이제 와.','sorrow'],
       [0,'혼자 가라고 해서 미안해. …야, 너 소매에 피가!'],
@@ -455,7 +455,7 @@ export function fourScript(t){
       }
       yield* frameGate(.48,-.29);snd('hiss');api.shake?.(.15);
       yield* lines([1,'아, 차가워! 이거 왜 이래?','fear'],'리안이 손을 뗀 자리에 하얗게 성에가 앉았다.');
-      S.freeze=.33;snd('ice');yield* wait(.37);S.freeze=0;
+      S.freeze=.33;snd('ice');yield* animate(.37,()=>{});S.freeze=0;
       yield* say(0,'리안아, 한 번만 더! 물 새는 데만 얼릴 수 있어?');
       yield* reach([62.55,15.5,.9],'리안과 터진 관 얼리기',['문 오른쪽으로 물이 쏟아져.','R을 누르면 리안이 물을 얼려.'],
         {...close,act:'pal',reason:'물이 쏟아져 문을 열 수 없다',face:[64,16.52]});
@@ -691,6 +691,7 @@ export function fourScript(t){
           }
           if(!d.partner&&d.open>=.5){
             d.open=.5;speed=0;catchTime=.52;d.partner=true;
+            hints('도윤이가 받치고 있어. 손을 오른쪽 끝으로 옮겨서 같이 밀자.');
             checkpoint.braced=true;checkpoint.hand=d.value;
             sim.gesture(doyun,'reach');snd('clunk');api.shake?.(.09);
           }
@@ -977,13 +978,13 @@ export function fourScript(t){
     api.ending(result);U('fade',0,1.35);yield* wait(1.67);
     yield* lines('리안이 올라가서 손을 내밀었다. 그 손을 잡고 나도 밖으로 나왔다.',
       '리안의 휴대폰에 아침에 찍은 단체 사진이 떠 있었다.',[1,'겨울아. 이번엔 너도 나왔네.']);
-    yield* wait(.58);
+    yield* animate(.58,()=>{});
     safe(mods().ending,'drone');
     yield* lines('민서가 능선 위로 다가오는 불빛을 향해 손을 흔들었다.',
       [13,'여기요! 여기 네 명 있어요! 저희 열차가 저 밑에 있어요!'],
       [1,'잠깐, 저거 드론이야. 밑에 뭐가 달려 있어.']);
     safe(mods().ending,'drone','radio');
-    yield* wait(.78);
+    yield* animate(.78,()=>{});
     yield* say(0,'무전기야. …안테나가 부러졌어.');
     result.escape={version:1,strap:!!F.strap,cafe:F.counterRoute||'',rejoined:!!F.rejoined};
     S.lock=true;api.result(result);

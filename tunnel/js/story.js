@@ -323,6 +323,7 @@ export function createStory(env) {
     if(!progress)ev('checkpoint',{id});
   }
   function* run(from) {
+    if(short) S.lock=false;
     const tools={sim,me,pal,S,F,hud,engine,api,view,art,auto,mods,safe,ev,U,snd,shift,npc,put,follow,sendRear,moveVolunteer,gather,
       say,lines,choose,wait,step,hints,hint,mission,visit,dial,animate,note,aff,take,found,record};
     const game=script(tools);
@@ -360,6 +361,7 @@ export function createStory(env) {
     safe(mods().world,'setBreaker',true); safe(mods().world,'setHatch',false);
     if(stageOnly) return;
     clearDialog(); U('fade',0,.4);
+    if(short) S.lock=true; // 첫 프레임의 시퀀스 시작 전까지 이동을 막는다.
     art=createFieldArt(engine,sim,view); live=true;
     seq=run(from);
   }

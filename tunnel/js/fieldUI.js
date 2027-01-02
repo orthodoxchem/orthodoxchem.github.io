@@ -243,6 +243,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
  }
  function walking(d,how=''){
    if(page!=='walk'||!vec[d])return;
+   if(game.s.floor?.holdForReply&&world.busy?.(game.s.floor.q))return note(game.s.floor.wait);
    const {s}=game,[dx,dz]=vec[d],c=s.tiles[s.z+dz]?.[s.x+dx],cost=block[c];
    if(cost&&!how){
      turn=d;
@@ -279,7 +280,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(c===game.alternate)game.prioritize(c);
    if(s.floor?.focus===s.focus&&c!=='P'){
      hold=null;
-     if(world.busy?.(s.floor.q))return note('잠깐, 부표와 유리를 같이 보자.');
+     if(world.busy?.(s.floor.q))return note(s.floor.wait||'잠깐, 부표와 유리를 같이 보자.');
      const k=s.focus,out=game.operate();
      if(!out)return note(s.floor.hint);
      if(day===1&&map.site===4){
@@ -526,7 +527,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
       return;
     }
     case 'view':game.s.mode=game.s.mode==='over'?'first':'over';faceDevice(game.s);
-      if(day===13&&game.map.site===4&&game.s.mode==='over')game.s.lookAway=true;
+      if((day===13||day===7)&&game.map.site===4&&game.s.mode==='over')game.s.lookAway=true;
       game.save();return note(game.s.mode==='first'?'좌우로 돌기 · 앞으로 걷기':'위에서 보기 · 위쪽이 북쪽이야.');
     case 'map':return mapUI();
     case 'parallel':if(game.prioritize(game.alternate)){

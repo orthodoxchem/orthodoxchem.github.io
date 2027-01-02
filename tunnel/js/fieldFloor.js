@@ -23,7 +23,10 @@ import {floorRunoff} from './floorRunoff.js';
 import {floorLanding} from './floorLanding.js';
 import {floorSiphon} from './floorSiphon.js';
 import {floorWindow} from './floorWindow.js';
-const actions=[floorWindow,floorSiphon,floorLanding,floorRunoff,floorRoll,floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorTeam,floorCrossing];
+import {floorEarbuds} from './floorEarbuds.js';
+import {floorVent} from './floorVent.js';
+import {floorMarket} from './floorMarket.js';
+const actions=[floorMarket,floorVent,floorEarbuds,floorWindow,floorSiphon,floorLanding,floorRunoff,floorRoll,floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorTeam,floorCrossing];
 
 export const floorFor=map=>actions.find(a=>a.key===map.day+'-'+(map.site+1));
 
@@ -42,7 +45,7 @@ export function refreshFloor(map,s,active,prior){
   if(!q){
     const history=prior?.()||active.facts||{};
     if(cfg.enabled&&!cfg.enabled(s,history))return;
-    q=cfg.start(map,s,history,active.escape);
+    q=cfg.start(map,s,history,active.escape,active.pick);
   }
   s.floor={focus:cfg.focus,q,...cfg.view(q,map,s)};
   const names={

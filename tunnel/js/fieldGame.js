@@ -90,6 +90,10 @@ export function expedition(store){
     }
     s=restore(map,a);
     if(!s||s.done)s=fresh(0);
+    if(a.day===8&&!a.site&&!a.escape){
+      const memory=(record.latest?.[1]||record.days[0])?.escape;
+      if(memory?.version===1&&typeof memory.strap==='boolean')a.escape={...memory};
+    }
     const action=floorFor(map);
     if(action&&!Array.isArray(a.work[action.focus]))map.labels[action.focus]=action.label;
     if(evidence())map.labels.A=evidence().instrument;
@@ -102,10 +106,10 @@ export function expedition(store){
   function begin(day,pick){
     if(a||day<1||day>Math.min(14,record.days.length+1)||!cases[day-1]?.options[pick])return false;
     a={day,pick,site:0,carry:0,pack:0,spent:0,fails:0,work:{},field:null,log:[],seconds:0};
-    // 6일에도 이번 지상 여정의 첫날 기억을 쓴다. 터널만 따로 다시 플레이해도 바뀌지 않는다.
-    if(day===1||day===6){
+    // 6일과 8일에도 이번 지상 여정의 첫날 기억을 쓴다. 터널만 따로 다시 플레이해도 바뀌지 않는다.
+    if(day===1||day===6||day===8){
       const first=record.latest?.[1]||record.days[0];
-      const memory=day===6&&first?.escape?first.escape:store.get('escapeTrail',null);
+      const memory=day!==1&&first?.escape?first.escape:store.get('escapeTrail',null);
       if(memory?.version===1&&typeof memory.strap==='boolean')a.escape={...memory};
     }
     load();return true;
@@ -175,6 +179,10 @@ export function expedition(store){
       }
       return [job,why,allyLines[a.day-1][a.site]+'\n'+clue,obstacle];
     }
+    if(k==='C'&&key()==='8-2'&&a.facts['8-1'])return [
+      '이어폰과 재생기의 물고기 맞춰 보기',brief.why,
+      (a.facts['8-1'].fact==='earBoard'?'도윤이 손잡이에서 찾은':'리안이 바퀴 옆에서 빼낸')+
+        ' 이어폰을 재생기 옆에 댔다. 민서 “꼬리까지 딱 맞아. 은결이가 붙인 거야.” '+brief.pre];
     if(k==='C'&&key()==='6-6'&&a.facts['6-5']?.fact==='siphon')return [
       '물이 빠진 자리에 난 바퀴 자국 따라가기','출구를 비우니 화물대 쪽으로 두 줄이 이어진다.',
       '사이펀으로 물을 뺀 자리에서 바퀴 자국을 따라왔다. '+brief.pre];
