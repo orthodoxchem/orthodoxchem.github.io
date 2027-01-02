@@ -1,13 +1,14 @@
 // 5호차 정비 난간. 19~20행은 열차 쪽, 22~23행은 벽 쪽 통로다.
 import {G,m,clamp} from './const.js';
-import {waterDepth} from './flood.js';
+import {exitDepth,signalLine} from './flood.js';
+import {railSignal} from './railSignal.js';
 import {exitPanel,startExit,stepExit,closeExit,followExit} from './exitBrace.js';
 
 const west=67.2,east=74.25,track=20.79,railY=1.375;
 const ramp=t=>t*t*(3-2*t);
 const towards=(v,end,step)=>v+clamp(end-v,-step,step);
 
-function walkway(engine,q){
+function walkway(engine,q,ladder){
   const T=engine?.THREE;
   if(!T?.Mesh||!engine.scene?.add)return {draw(){},dispose(){}};
   const root=new T.Group(),cache=new Map(),owned=new Set();
@@ -41,14 +42,29 @@ function walkway(engine,q){
   box(root,steel,70.5,.432,21.5,9,.864,.34);
   box(root,rubber,70.5,.882,21.5,9,.09,.49);
   box(root,steel,70.5,3.13,21.5,9,.13,.53);
-  const gauge=[];
+  const gauge=[],blue=ink(0x339cff,true);
+  const blueMark=m(signalLine),redMark=m(exitDepth(.93));
   for(const x of [66.07,68.96,71.98,74.93]){
     box(root,steel,x,2,21.5,.095,2.3,.19);
     box(root,brass,x,1.14,21.07,.115,.568,.72);
     box(root,yellow,x,railY+.04,21.04,.13,.04,.52);
     // 물에 잠긴 눈금은 보이지 않게 해, 발밑에 남은 높이를 읽을 수 있게 한다.
-    for(let i=0;i<6;i++)gauge.push(box(root,i===5?red:i%2?yellow:glass,x,1.14+i*.108,21.397,.111,.039,.022));
+    for(let i=0;i<4;i++){
+      const isLine=i===1||i===3,y=[1.14,blueMark,1.356,redMark][i];
+      gauge.push(box(root,i===1?blue:i===3?red:glass,x,y,21.38,isLine?.268:.111,isLine?.061:.031,.036));
+    }
   }
+  // 실제 사다리의 왼쪽 기둥에 고정된 비상등과 잠기는 고리.
+  const sx=ladder.x-.526,sz=ladder.z+.22;
+  for(const side of [-.3,.3]){
+    gauge.push(tube(root,blue,ladder.x+side,blueMark,sz-.02,.054,.078));
+    gauge.push(tube(root,red,ladder.x+side,m(exitDepth(1)),sz-.02,.054,.078));
+  }
+  box(root,rubber,sx+.118,blueMark,sz,.235,.109,.079);
+  gauge.push(tube(root,blue,sx,blueMark,sz,.065,.058));
+  const rescue=railSignal(T,own);
+  rescue.root.position.set(sx,blueMark,sz);
+  rescue.root.scale.setScalar(m(1));root.add(rescue.root);
   for(const z of [track,track+.22]){
     tube(root,steel,70.5,railY,z,.057,9,'x');
     tube(root,yellow,70.5,railY+.031,z,.028,9,'x');
@@ -113,6 +129,7 @@ function walkway(engine,q){
   const drawExit=exitPanel({root,group,ink,box,tube,steel,brass,rubber,yellow,red,glass,mint});
   return {draw(){
     drawExit(q);
+    rescue.light(q.water<blueMark?1:0);
     for(const m of gauge)m.visible=m.position.y>q.water;
     const sway=q.wobble*Math.sin(18*q.time);
     brake.position.y=1.64+sway;spoke.rotation.x=13*q.gate+q.wobble;
@@ -180,14 +197,14 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
   }
   startExit(t,q,replay);
   const seal=()=>{for(const x of [73,74])wall(x,18,G.T.HULL);};
-  const art=walkway(engine,q),prior=S.pipe;
+  const art=walkway(engine,q,S.A.ladder),prior=S.pipe;
   let helpers=[],disposed=false,catchUp=false,arrived=false;
   // 1부의 기존 일시정지ㆍ재시작ㆍ종료 경로에 장면 수명과 임시 충돌벽을 함께 묶는다.
   S.pipe={update(dt,freeze){
     prior?.update(dt,freeze);q.time+=dt;
     stepExit(t,q);
     const w=S.flood;
-    if(w)q.water=m(.35+waterDepth(w.visibleLevel??w.level));
+    if(w)q.water=m(exitDepth(w.visibleLevel??w.level));
     if(partners&&!arrived)arrived=partners.step(dt,catchUp);
     helpers=helpers.filter(fn=>!fn(dt));
     if(dy.grip==='cart'){

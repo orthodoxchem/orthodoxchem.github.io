@@ -54,10 +54,10 @@ function act(q,map,s){
   if(q.stage===2){q.stage=3;return {done:false,msg:q.lift?
     '리안이 줄을 당겼다. 도윤 “다 빠졌어. 이제 내려도 돼.”':
     '내가 건너자 민서가 도윤에게도 손을 내밀었다. 도윤 “잠깐, 여기 뭐가 걸려 있어.”'};}
-  q.done=true;
+  q.done=true;q.pickStep=s.step;
   const text=q.lift?'도윤이 지켜보는 동안 겨울이 앞바퀴를 띄웠다. 리안이 노란 이어폰을 꺼냈다.':
     '민서와 구조판을 펴고 함께 돌아갔다. 도윤이 손잡이에 걸린 노란 이어폰을 찾았다.';
-  const found='이어폰의 꼬리와 재생기의 머리를 맞대자 주황색 물고기 한 마리가 됐다.';
+  const found='이어폰과 재생기에 붙은 스티커가 주황색 물고기 한 마리가 됐다. 뒤집어 보니 파란 테이프가 반쯤 뜯겨 있다.';
   return {done:true,msg:found,evidence:{fact:q.lift?'earLift':'earBoard',text:found,
     memory:'도윤이 내 손을 두 번, 쉬고 한 번 눌러 줬다. '+text+' '+found}};
 }
@@ -126,6 +126,7 @@ function bud(b,x,y,z){
   b.rod(x+.024,y,z+.024,x+.095,y-.096,z+.04,.049,cream);
 }
 export function fishPlayer(b,x,y,z,paired=true){
+  if(paired&&b.restPlayer){b.restPlayer(x,y,z);return;}
   const {box,light,tube,rod}=b;
   box(x,y,z,.403,.082,.554,ink);
   light(x,y+.044,z-.092,.331,.016,.267,blue);
@@ -138,6 +139,43 @@ export function fishPlayer(b,x,y,z,paired=true){
   if(paired)for(const v of [-1,1])rod(x-.04,y+.06,z+.154,x-.119,y+.06,z+.154+v*.052,.043,fish,'lit');
   tube(x+.063,y+.077,z+.143,.026,.01,.026,ink);
 }
+// 8일의 이어폰 두 짝은 본체 모서리를 감싸고 노란 줄로 이어진다.
+// 사진 속 은결이에게 돌려준 재생기에는 8일 아침의 테이프가 남지 않는다.
+function tape(b,x,y,z){
+  b.light(x+.144,y+.066,z+.038,.146,.015,.076,0x319fff,0,-.28);
+  b.light(x+.204,y+.03,z+.052,.014,.069,.073,0x319fff);
+  b.light(x+.204,y-.011,z+.045,.014,.028,.048,0x319fff);
+}
+export function packPlayer(b){
+  fishPlayer(b,0,0,0);tape(b,0,0,0);
+  bud(b,.248,.07,-.086);bud(b,-.233,.06,.148);
+  const path=[[.248,.07,-.086],[.246,.062,.172],[.121,.058,.272],
+    [-.09,.057,.283],[-.233,.06,.148]];
+  for(let i=1;i<path.length;i++)b.rod(...path[i-1],...path[i],.034,cord,'lit');
+}
+export function trayPaper(b){
+  b.light(0,0,0,.178,.012,.208,cream);
+  b.light(.044,.004,.095,.084,.012,.045,cream);
+  b.light(-.047,.01,.074,.075,.009,.054,0x319fff);
+  for(let i=0;i<3;i++)b.light(.016,.011,-.069+i*.038,.099,.006,.009,ink);
+}
+export function playerSleeve(b){
+  b.rock(.034,-.104,.074,.376,.18,.40,0xe3a680);
+  b.rock(-.184,-.007,.102,.078,.114,.18,0xffcb96);
+  b.rock(.196,-.026,.122,.092,.138,.199,0xffcb96);
+  b.rod(.078,-.131,.191,.305,-.416,.695,.242,cream);
+  b.rod(.115,-.17,.253,.318,-.455,.715,.283,blue);
+}
+function detail(cam,group,s,ratio){
+  if(!group.userData.inspect||s.lookAway)return false;
+  const q=s.solvedFloor?.q;
+  if(!q||s.mode==='first'&&s.dir!==(q.lift?0:1))return false;
+  const [x,z]=playerSeat(q);
+  cam.aspect=ratio;cam.fov=Math.atan(Math.max(.48,.46/ratio))*360/Math.PI;
+  cam.position.set(x+.04,1.821,z+.402);cam.lookAt(x,1.015,z);
+  return true;
+}
+const playerSeat=q=>q.lift?[2,10.421]:[1.512,10];
 function draw(b,at,map,s,q){
   const {box,rod,light}=b;
   for(const [x,z] of [base,north,east,[2,10],[3,11],[1,9]]){
@@ -150,10 +188,12 @@ function draw(b,at,map,s,q){
   }
   const last=q.stage>=3;
   // 재생기 모서리의 반쪽 물고기는 마지막에 이어폰 쪽 꼬리와 짝을 이룬다.
-  const [x,z]=last?(q.lift?[2,10.421]:[1.512,10]):[1.796,10.245];
+  const [x,z]=last?playerSeat(q):[1.796,10.245];
   box(x,.514,z,.138,.676,.114,steel);
   box(x,.859,z,.467,.108,.57,ink);
   fishPlayer(b,x,.95,z,q.done);
+  if(q.done&&b.restPlayer)return;
+  tape(b,x,.95,z);
   bud(b,x+.257,1.015,z-.088);
   const route=last?[[x+.257,1.015,z-.088],[x+.216,1.006,z+.166],[x,1.005,z+.281],[x-.21,1.006,z+.161]]:
     [[x+.257,1.015,z-.088],[x+.24,1.026,z+.225],[1.794,.959,10.544],[1.614,.834,10.565],
@@ -193,7 +233,13 @@ const busy=(group,q)=>q.stage===1&&!q.done&&(group.userData.stage!==1||group.use
 function animate(group,q,map,s,time,dt,playing){
   group.visible=!!q;
   const u=group.userData;
+  u.inspect=false;
+  if(!q||!q.done)u.shown=0;
   if(!q){u.stage=null;return;}
+  // 물고기가 맞아 있음을 본 뒤 챙긴다. 대화창 안에서는 들여다보는 시간이 줄지 않는다.
+  if(q.done&&s.step===q.pickStep&&same(s,next(q))){
+    u.shown=(u.shown||0)+(playing?dt:0);u.inspect=u.shown<1.24;
+  }
   const n=q.stage,hand=atHand(q,s),pulse=group.getObjectByName('hand-reply'),cart=group.getObjectByName('meal-cart');
   pulse.visible=false;
   if(u.stage!==n){
@@ -208,6 +254,7 @@ function animate(group,q,map,s,time,dt,playing){
   u.angle=(u.angle??tilt)+(tilt-(u.angle??tilt))*(1-Math.exp(-8*dt));
   cart.position.set(2,deck+.133,9.606);
   cart.rotation.x=-u.angle;
+  if(u.inspect)return {actors:people(q,s)};
   // 답신 도중 물자 우회로 바뀌어도 박자는 진행한다. 이동을 영원히 막지 않는다.
   if(!playing||n!==1||q.done||s.focus!=='F'&&!hand)return;
   u.clock+=dt;
@@ -227,4 +274,4 @@ function animate(group,q,map,s,time,dt,playing){
     (answer?'도윤이 내 손을 눌렀다　':'겨울이 손등을 두드렸다　')+['','톡','톡 톡 …','톡 톡 … 톡'][count];
   return {sound,caption,grip:palm(answer?.51:press),actors:people(q,s,answer?press:0)};
 }
-export const floorEarbuds={key:'8-1',focus:'F',label:'도윤',extra:12,start,view,act,grip,frame,draw,build,animate,hide,height,busy};
+export const floorEarbuds={key:'8-1',focus:'F',label:'도윤',extra:12,start,view,act,grip,frame,detail,draw,build,animate,hide,height,busy};

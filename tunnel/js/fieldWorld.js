@@ -2,7 +2,7 @@
 // 재질과 지형은 이 장면이 소유하고 학생의 리그는 현장에 있는 동안만 빌린다.
 import {newPose, sampleClip, poseMix,BI,rotZ,rotY,rotX,aimBone} from './charanim.js';
 import {floorFor} from './fieldFloor.js';
-import {fishPlayer} from './floorEarbuds.js';
+import {fishPlayer,packPlayer,playerSleeve,trayPaper} from './floorEarbuds.js';
 
 const PI=Math.PI, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const lerp=(a,b,f)=>a+(b-a)*f;
@@ -42,7 +42,7 @@ export function createFieldWorld(engine,chars){
   const rand=i=>{const a=Math.sin(i*45.871+(map.seed||0)*.019)*7771.91;return a-Math.floor(a);};
   const shade=(color,scale)=>new T.Color(color).multiplyScalar(scale);
   const at=(x,z)=>repairs[x+','+z] ? .15 : ((level[z*w+x]??.5)-.5)*.32;
-  let platform,actorState,prop,propAction;
+  let platform,actorState,prop,propAction,kit;
   const friends=new Map();
   let actionGrip=null;
   const walkAt=(x,z)=>{
@@ -53,7 +53,7 @@ export function createFieldWorld(engine,chars){
     return at(x,z)+(how?(how==='trace'?.023:how==='board'?.102:.076):0);
   };
   function clear(){
-    actorState=platform=prop=propAction=null;
+    actorState=platform=prop=propAction=kit=null;
     friends.clear();actionGrip=null;
     for(const a of saved){
       const {node,c,inst}=a;
@@ -726,6 +726,16 @@ export function createFieldWorld(engine,chars){
       box(x,y+.21,z,.68,.41,.48,0x33625b);box(x,y+.423,z,.73,.096,.54,0x548571);
       light(x,y+.475,z,.31,.02,.074,white);light(x,y+.475,z,.074,.02,.31,white);
       for(const d of [-1,1])box(x+d*.23,y+.35,z+.25,.057,.11,.037,amber);
+    }else if(c==='C'&&day===8&&site===0){
+      // 배식구에서 안을 들여다본다. 젖은 종이의 테이프는 반대쪽에서 볼 때와 같은 파란색이다.
+      box(x,y+.298,z,.94,.595,.25,steel);
+      for(const side of [-1,1])box(x+.439*side,y+.785,z,.062,.716,.19,black);
+      box(x,y+1.136,z,.954,.074,.24,wood);
+      box(x,y+.61,z,.962,.064,.59,white);
+      box(x+.099,y+.66,z+.155,.35,.027,.307,0xfff1ce);
+      light(x+.052,y+.678,z+.213,.151,.012,.076,0x2386df);
+      for(let i=0;i<4;i++)box(x-.116,y+.684+i*.042,z-.029,.52,.038,.318,i%2?steel:0x96acb0);
+      light(x-.26,y+.034,z+.22,.412,.023,.281,0x43bbeb);
     }else if(c==='C'){
       box(x,y+.16,z,.7,.31,.47,wood);box(x,y+.496,z,.52,.4,.29,black);
       for(let i=0;i<4;i++)box(x-.104,y+.398+.045*i,z+.15,.19,.019,.022,0x92a6ad);
@@ -762,6 +772,34 @@ export function createFieldWorld(engine,chars){
       rod(x,y+.63,z,x,y+.03,z-.29,.049,amber);
       part('disk',x,y+.725,z,.648,.648,1,0xeaffff,0,0,-.7,'lit');
       part('hoop',x,y+.725,z,.701,.701,.7,black,0,0,-.7);
+    }else if(map.labels?.[c]==='빗물통'){
+      box(x,y+.399,z,.676,.761,.566,0x17435f);
+      for(const s of [-1,1])box(x,y+.399,z+s*.286,.597,.612,.021,0x2685ad);
+      for(let n=0;n<5;n++)light(x-.189,y+.169+n*.108,z+.304,n%2?.093:.137,.019,.015,white);
+      box(x,y+.807,z,.652,.078,.546,steel);
+      tube(x,y+.863,z,.248,.097,.248,amber);
+      rod(x+.158,y+.22,z,x+.42,y+.22,z,.094,steel);
+      rod(x+.42,y+.22,z,x+.42,y+.09,z,.094,steel);
+      light(x+.384,y+.295,z,.037,.172,.038,amber);
+    }else if(map.labels?.[c]==='물받이'){
+      box(x,y+.137,z,.501,.159,.428,amber);
+      box(x,y+.217,z,.433,.023,.361,steel);
+      const fast=map.wetSide??-1;
+      for(const sign of [-1,1]){
+        const px=x+sign*.343;
+        rod(px,y+.924,z-.335,px,y+.924,z,.075,steel);
+        rod(px,y+.924,z,px,y+.791,z,.075,steel);
+        rod(px,y+.79,z,px,y+.053,z,sign===fast?.069:.025,0x53d1ff,'lit');
+        box(px,y+.035,z,.165,.018,.264,0x329bc2);
+      }
+    }else if(map.labels?.[c]==='지렛대'){
+      box(x+.29,y+.154,z,.325,.285,.484,steel);
+      box(x+.281,y+.303,z+.079,.293,.018,.57,0xfff1ce);
+      light(x+.27,y+.317,z+.313,.164,.014,.086,0x2386df);
+      tube(x,y+.161,z,.303,.328,.303,amber,PI/2);
+      box(x,y+.344,z,.95,.068,.249,wood);
+      for(let n=0;n<9;n++)light(x+(n-4)*.101,y+.38,z+.083,.011,.01,.052,white);
+      for(let n=0;n<5;n++)box(x+.284,y+.406+n*.06,z,.343,.054,.428,n%2?0x96acb0:steel);
     }else if(map.labels?.[c]==='송수관'){
       tube(x,y+.22,z,.47,.46,.47,steel);tube(x,y+.525,z,.093,.26,.093,black);
       part('hoop',x,y+.64,z,.666,.666,.68,red,0,0,-PI/2);
@@ -961,6 +999,7 @@ export function createFieldWorld(engine,chars){
         }
       }
     }
+    if(kit)b.restPlayer=kit.place;
     if(f)platform?.draw(b,at,map,actorState,f.q);
     terrain=b.finish();
     built=new Set(Object.keys(repairs));
@@ -1001,6 +1040,52 @@ export function createFieldWorld(engine,chars){
       }
     }
   }
+  // 8일의 물건은 애니메이션 뒤에 손목 좌표를 읽는다. 빌린 학생의 본에는 노드를 추가하지 않는다.
+  function makePlayerKit(){
+    const object=(name,draw)=>{
+      const node=new T.Group();node.name=name;node.visible=false;scene.add(node);
+      const pieces=batch(node);draw(pieces);keep(pieces.finish());return node;
+    };
+    const player=object('파란 테이프와 노란 이어폰',packPlayer);
+    const sleeve=object('겨울의 소매',playerSleeve);player.add(sleeve);
+    const paper=site===1?object('식판 아래 쪽지',trayPaper):null;
+    const hand=new T.Vector3(),offset=new T.Vector3(),rest=new T.Vector3();
+    const place=(x,y,z)=>rest.set(x,y,z);
+    function held(node,a,dy,dz){
+      const wrist=a.inst?.bones?.[BI.rightHand];
+      if(wrist)wrist.getWorldPosition(hand);
+      else a.node.localToWorld(hand.set(-.261,.34,.055));
+      node.quaternion.copy(a.node.quaternion);
+      node.position.copy(hand).add(offset.set(0,dy,dz).applyQuaternion(node.quaternion));
+      node.rotateY(PI);
+    }
+    function carry(s,q){
+      return !site?q?.done&&!prop.userData.inspect:
+        !!(map.earbuds||q?.pair)&&(!q?.stage||q.done);
+    }
+    function show(s,q,cam,holding){
+      const desk=site?q?.stage&&q.pair&&!q.done:prop.userData.inspect;
+      const close=holding&&!hero.node.visible;
+      player.visible=!!(desk||holding);sleeve.visible=!!close;
+      if(desk){
+        player.position.copy(rest);player.rotation.set(0,0,0);player.scale.setScalar(1);
+      }else if(close){
+        // 카메라가 몸을 숨긴 1인칭. 걷는 박자에 맞춰 화면 오른쪽 아래로 손을 올린다.
+        const depth=.24,r=depth*Math.tan(cam.fov*PI/360);
+        const motion=Math.sin(4*PI*pace)*weight;
+        player.position.set(.59*r*cam.aspect,(-.458+.032*motion)*r,-depth);
+        player.position.applyMatrix4(cam.matrixWorld);player.quaternion.copy(cam.quaternion);
+        player.rotateX(1.02);player.rotateZ(-.18);player.scale.setScalar(r*Math.min(.67,.79*cam.aspect));
+      }else if(holding){
+        held(player,hero,.053,.037);player.scale.setScalar(.53);
+      }
+      if(paper){
+        paper.visible=!!(holding&&ally.id===13&&ally.node.visible);
+        if(paper.visible)held(paper,ally,.026,.047);
+      }
+    }
+    return {place,carry,show};
+  }
   function student(id){
     const c=id===0?chars?._hostBody:chars?._chars?.[id],inst=c?.inst;
     if(inst?.root&&inst.applyPose&&chars?._clips?.idle){
@@ -1032,7 +1117,9 @@ export function createFieldWorld(engine,chars){
     const scale=a.node.scale.x;
     if(motion==='sit'&&platform?.sit)return platform.sit(a,model,amount,chars._ikArm);
     if(motion==='count'&&platform?.poseHand)return platform.poseHand(a,model,amount,chars._ikArm);
-    if(motion==='team'||motion==='cover'){
+    if(motion==='hold'){
+      chars._ikArm?.(a.idle,model,'right',-.197/scale,.678/scale,.238/scale,-.61,-1,-.3,1);
+    }else if(motion==='team'||motion==='cover'){
       const [tx,ty,tz]=a.target;
       const {position,rotation}=a.node,dx=tx-position.x,dz=tz-position.z;
       const u=Math.cos(rotation.y),v=Math.sin(rotation.y);
@@ -1156,6 +1243,7 @@ export function createFieldWorld(engine,chars){
       });
       keep(moving.finish());
     }
+    if(day===8&&site<2)kit=makePlayerKit();
     hero=student(0);ally=student(({도윤:22,민서:13,리안:1})[map.labels?.F]||1);
     const halos=keep(new T.MeshBasicMaterial({color:0xfff3ad,toneMapped:false}));
     opening=keep(new T.InstancedMesh(shapes.box,mats.lit,w*h*2));
@@ -1224,6 +1312,14 @@ export function createFieldWorld(engine,chars){
         const dx=clamp((px-cx)*.73,-1.48,1.48);
         first.position.set(cx+dx,py+(paper?1.79:1.21),pz+(paper?.26:.72));
         first.lookAt(cx+(paper?dx*.16:0),.73,cz-(paper?.64:.465));
+        // 좁은 화면에서 쪽지를 놓은 순간만 받침도 보이게 하고, 옆걸음부터는 숫자 쪽을 본다.
+        const q=s.floor.q;
+        if(paper&&q.pair&&q.stage===1&&!q.seen&&s.x===cx&&ratio<1.13){
+          const middle=cx+(q.pair==='earBoard'?-.281:.281);
+          first.position.set(middle,py+2.005,pz+.46);
+          first.lookAt(middle,.73,cz-.64);
+          first.fov=Math.max(first.fov,2*Math.atan(.73/ratio)*180/PI);
+        }
       }
       if(!s.lookAway&&s.floor?.focus==='B'&&platform.key==='14-5'&&s.floor.point[0]===s.x&&s.floor.point[1]===s.z){
         const [a,b]=map.marks.B,q=s.floor.q;
@@ -1377,6 +1473,11 @@ export function createFieldWorld(engine,chars){
     if(!arrived){
       px=s.x;pz=s.z;py=walkAt(px,pz);yaw=angle;water=s.water||0;arrived=true;
       previous={x:px,z:pz,prevX:px,prevZ:pz,ax:F?.x??px,az:F?.z??pz,active:false};
+      if(kit&&s.ally&&Number.isInteger(s.entry)){
+        // 저장 복귀 때 쪽지를 든 동료와 겨울의 몸이 같은 칸에 포개지지 않게 한다.
+        previous.ax=previous.prevX=px-[0,1,0,-1][s.entry];
+        previous.az=previous.prevZ=pz-[-1,0,1,0][s.entry];
+      }
     }
     if(s.x!==previous.x||s.z!==previous.z){
       previous.prevX=previous.x;previous.prevZ=previous.z;previous.x=s.x;previous.z=s.z;
@@ -1400,12 +1501,13 @@ export function createFieldWorld(engine,chars){
     const operating=active&&s.floor.point[0]===s.x&&s.floor.point[1]===s.z;
     const cart=platform?.key==='3-6'&&s.z===map.marks.A[1]&&Math.abs(s.x-1.5)<1;
     const lift=platform?.key==='13-4'&&operating&&stage.q.fixed<4;
-    const work=actionGrip?(actionGrip.motion||'team'):cart?'cart':lift?'lift':s.floor?.balance&&platform.key==='7-3'?'balance':'';
+    const carrying=kit?.carry(s,stage?.q);
+    const work=carrying?'hold':actionGrip?(actionGrip.motion||'team'):cart?'cart':lift?'lift':s.floor?.balance&&platform.key==='7-3'?'balance':'';
     hero.target=actionGrip?.hero;
     const facing=actionGrip?Math.atan2(hero.target[0]-s.x,hero.target[2]-s.z):
       cart||lift?yaw+Math.atan2(Math.sin(PI-yaw),Math.cos(PI-yaw))*still:yaw+Math.sin(PI/2-yaw)*lean;
     pose(hero,px-(cart||lift?0:.28*lean),py,pz-(cart?.268*still:lift?-.12*still:.18*lean),
-      facing,s.mode!=='first'||!!(active&&s.floor.showHero&&!s.lookAway&&s.dir===s.floor.face),weight,work,still);
+      facing,s.mode!=='first'||!!(active&&s.floor.showHero&&!s.lookAway&&s.dir===s.floor.face),weight,work,carrying?1:still);
     const custom=companions(s,e,cue?.actors||(active?s.floor?.actors:null));
     if(F&&!custom){
       if(ally.positioned){previous.ax=ally.node.position.x;previous.az=ally.node.position.z;ally.positioned=false;}
@@ -1427,7 +1529,7 @@ export function createFieldWorld(engine,chars){
       previous.ax=lerp(previous.ax,aimX,e);previous.az=lerp(previous.az,aimZ,e);
       const d=Math.hypot(px-previous.ax,pz-previous.az);
       const facing=guide?PI-guide.d*PI/2:face?a-PI:Math.atan2(px-.28*lean-previous.ax,pz+.06*lean-previous.az);
-      pose(ally,previous.ax,walkAt(x,z),previous.az,facing,!s.ally||d>.42,Math.min(1,walking*5));
+      pose(ally,previous.ax,walkAt(x,z),previous.az,facing,!s.ally||d>.42,Math.min(1,walking*5),carrying&&ally.id===13?'hold':'');
     }else if(custom)ally.positioned=true;
     const pos=flakes.geometry.attributes.position;
     const fall=weather==='rain'?1.26:weather==='spray'?.4:.115;
@@ -1445,6 +1547,7 @@ export function createFieldWorld(engine,chars){
     const cam=camera(s,W,H,weight*.026*Math.sin(4*PI*pace),step);
     if(ceiling)ceiling.visible=cam===first;
     scene.fog.density=cam===first?(day===9?.046:.026):.009;
+    kit?.show(s,stage?.q,cam,carrying);
     labels(s,W,H,cam);
     R.setRenderTarget(null);R.render(scene,cam);
     return cue;

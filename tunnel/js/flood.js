@@ -4,6 +4,21 @@ import { G, m, clamp } from './const.js';
 
 // m 단위. 같은 함수로 수면, 길 표시, 수위계를 계산한다.
 export const waterDepth=rise=>.018+.78*clamp(rise,0,1);
+export const exitDepth=rise=>.35+waterDepth(rise);
+// 정비로 수위계의 파란 띠는 휴대용 비상등, 붉은 띠는 퇴로의 한계다.
+export const signalLine=.94;
+export const signalDry=rise=>exitDepth(rise)<signalLine;
+
+export function blockedByWater(S){
+  const f=S.flood;
+  if(f.zone==='hatch')return '사다리 아래 친구들이 고립됐다';
+  if(f.zone==='rail')return '정비로의 붉은 선까지 물이 찼다';
+  if(S.id==='signal')return S.safePoint?.kind==='lift'?'민서를 누른 짐이 잠겼다':'카페칸으로 가는 길이 잠겼다';
+  if(S.id==='counter')return '매점 통로가 막혔다';
+  if(S.id==='door')return S.cartReady?'카트 앞에서 길이 끊겼다':'5호차 입구가 잠겼다';
+  if(S.id==='last')return '리안이 버티던 옆문이 닫혔다';
+  return '5호차 옆문이 잠겼다';
+}
 
 function makeWater() {
   const width=G.W-3, depth=G.H-1;
@@ -88,12 +103,15 @@ function makeClock() {
       #ui .flood-clock time{font-size:20px}
       #ui .flood-clock strong,#ui .flood-clock span{font-size:11px}
     }
+    #ui .flood-clock small{display:block;color:#94e3ff;font-size:11px;line-height:1.45}
+    #ui .flood-clock small:empty{display:none}
     @media(max-width:410px){#ui .flood-clock strong{font-size:10px}}
+    @media(max-width:360px){#ui .flood-clock time{font-size:18px}#ui .flood-clock div{gap:2px}}
     </style>
     <div><strong>침수 경보</strong><time role="timer" aria-label="남은 시간"></time></div>
-    <span></span><i></i>`;
+    <span></span><small></small><i></i>`;
   row.append(root);
-  return {root,time:root.querySelector('time'),text:root.querySelector('span'),bar:root.querySelector('i'),depth:root.querySelector('strong')};
+  return {root,time:root.querySelector('time'),text:root.querySelector('span'),signal:root.querySelector('small'),bar:root.querySelector('i'),depth:root.querySelector('strong')};
 }
 
 export function createFlood(scene,snd=()=>{}) {
@@ -115,9 +133,9 @@ export function createFlood(scene,snd=()=>{}) {
     const rise=shown;
     uniforms.rise.value=rise;
     uniforms.time.value+=Math.max(0,dt||0);
-    water.position.y=m(.35+waterDepth(rise));
+    water.position.y=m(exitDepth(rise));
     const seconds=Math.max(0,Math.ceil(f.remaining||0));
-    const quiet=!f.active||S.lock||S.choice||dt<=0;
+    const quiet=(!f.active||S.lock||S.choice)&&!f.lost||dt<=0;
     if(quiet){
       if(clock&&!clock.root.hidden)clock.root.hidden=true;
       if(!f.running&&!f.active)prev=Infinity;
@@ -126,9 +144,13 @@ export function createFlood(scene,snd=()=>{}) {
     if(!clock)clock=makeClock();
     if(clock){
       const {root,time,text,bar}=clock;
-      const depth='수심 '+Math.round(waterDepth(rise)*100)+'cm';
+      // 표시 수심은 위험 지점 기준이다. 사다리를 오르는 겨울의 발밑은 이미 물 밖이다.
+      const below=f.zone==='hatch',outside=below||f.zone==='rail';
+      const depth=(outside?(below?'아래 ':'통로 '):'객차 ')+Math.floor((outside?exitDepth(rise):waterDepth(rise))*100)+'cm';
       if(clock.depth&&clock.depth.textContent!==depth)clock.depth.textContent=depth;
-      const warning=f.warning||'수위가 올라간다';
+      const hint=outside&&signalDry(rise)?'비상등 · 파란 띠 '+Math.round(signalLine*100)+'cm':'';
+      if(clock.signal&&clock.signal.textContent!==hint)clock.signal.textContent=hint;
+      const warning=f.lost?f.blocked:f.warning||'수위가 올라간다';
       const urgent=seconds<=10?'2':seconds<=30?'1':'0';
       const resumed=root.hidden;
       if(resumed)root.hidden=false;

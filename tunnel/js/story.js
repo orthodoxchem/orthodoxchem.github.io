@@ -412,12 +412,12 @@ export function createStory(env) {
       const at=S.id,failures=(F.failedAt===at?F.failures||0:0)+1;
       const resumeCart=S.cartReady?{strap:F.strap}:null;
       const resumeHatch=S.dial?.kind==='hatch'?S.resumeHatch||S.hatchStart:null;
-      const safePoint=S.safePoint;
+      const safePoint=S.safePoint,blocked=S.flood.blocked;
       flow.retry(); F.failures=failures;F.failedAt=at; S.retrying=true;S.resumeCart=resumeCart;
       S.resumeHatch=resumeHatch;S.safePoint=safePoint;
       const where=resumeHatch?'사다리 맨 위':resumeCart?'카트 앞':safePoint?.kind==='lift'?'민서 앞':['step','counter'].includes(safePoint?.kind)?safePoint.place:safePoint?.kind==='rail'?'정비로 이동등 앞':safePoint?'도윤을 구한 자리':'직전 지점';
       const bonus=failures-(resumeHatch?.prior??safePoint?.prior??0);
-      U('toast','물이 길을 덮었다',where+'에서 다시 시작해.'+(bonus<=3?' 10초를 더 벌었어.':''),3);
+      U('toast',blocked,where+'에서 다시 시작해.'+(bonus<=3?' 10초를 더 벌었어.':''),3);
       // reset 직후 dt는 0이다. 카메라가 장 시작 좌표를 그리기 전에 아래에서 구조 지점까지 복원한다.
     }
     if(short&&S.flood?.lost){clearHint();hud.hot=null;art.hideRoute();return;}

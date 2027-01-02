@@ -1,3 +1,5 @@
+import {portTask} from './portTask.js';
+import {tagScout} from './tagScout.js';
 import {roomScout} from './roomScout.js';
 import {bridgeScout} from './bridgeScout.js';
 import {freightLatch} from './freightLatch.js';
@@ -67,23 +69,25 @@ const offsetBySite={
 export function labPreset(day,site,station){
   const key=day+'-'+(site+1)+station;
   // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
-  return {freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',bridgeScan:key==='3-6B',pondScan:key==='5-2B',flowerScan:key==='4-5B',flowerCall:key==='4-5A',
-    innerPier:key==='7-4A',westSignal:key==='3-4B',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
+  const port=({'7-5B':'gutter','8-1B':'galley','8-1A':'serving'})[key];
+  return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',bridgeScan:key==='3-6B',pondScan:key==='5-2B',flowerScan:key==='4-5B',flowerCall:key==='4-5A',
+    nightGuide:key==='7-6A',innerPier:key==='7-4A',westSignal:key==='3-4B',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
 }
 export function createLab(kind,seed=0,day=1,options={}){
   const factory={power,mirror,balance,echo,pipe,tide,radio,rove}[kind];
   if(typeof factory!=='function')throw new RangeError('알 수 없는 현장 장비');
   const level=day<4?0:day<8?1:day<12?2:3;
   const rng=random(seed+(options.offset??0),day,kind);
-  const scout=options.caseCamera?caseCamera:options.pondScan?pondScan:options.flowerScan?flowerScout:options.bridgeScan?bridgeScout:options.roomScan?roomScout:null;
+  const scout=options.tagScan?tagScout:options.caseCamera?caseCamera:options.pondScan?pondScan:options.flowerScan?flowerScout:options.bridgeScan?bridgeScout:options.roomScan?roomScout:null;
   // B의 카메라와 A의 호출기는 같은 벨을 본다. fieldGame에서 B에 더한 3967을 되돌려 같은 음을 표시한다.
   const lead=scout===flowerScout?echoNotes(random((seed+6033)%10000+(offsetBySite['4-5A']??0),day,'echo'),level)
     .slice(0,2).map(n=>tonesText[n]).join(' · '):'';
-  const lab=kind==='echo'&&options.freightLatch?freightLatch({svg,line,txt,box,dot,note,grid,btn}):
+  const lab=options.port?portTask({svg,box,line,txt,dot,grid,btn},options):
+    kind==='echo'&&options.freightLatch?freightLatch({svg,line,txt,box,dot,note,grid,btn}):
     kind==='rove'&&scout?scout({svg,line,txt,box,dot,note,grid,btn,dx,dy},scout===pondScan?!!options.rimClear:lead):factory(rng,level,options);
   let closed=false;
   return {
-    title:lab.title,get goal(){return lab.goal;},get hint(){return lab.hint;},
+    port:options.port,title:lab.title,get goal(){return lab.goal;},get hint(){return lab.hint;},
     view:()=>style+'<div class="fl-work">'+lab.view()+'</div>',
     act(index){
       if(closed||lab.done||!Number.isInteger(index)||index<0||index>=lab.size)return false;
@@ -97,9 +101,36 @@ export function createLab(kind,seed=0,day=1,options={}){
   };
 }
 
+// 야간에는 식당 바로 옆 대피실로 들어갈 수 있다. 구 접점판 저장은 원래의 스위치 배열을 쓴다.
+function nightGuide(){
+  return {
+    title:'2호 야간 안내도',size:2,path:[1],
+    goal:'지금은 밤이다. 문이 열린 곳으로 안내등을 켜자.',
+    hint:'식당은 아침 여섯 시에 열린다. 밤에도 열려 있는 대피실에 가면 식당 벽 너머로 들을 수 있어.',
+    feedback:'민서 “식당 안에 우리 애들이 있으면 어쩌지? 조금 더 가까이 가 볼래.”',
+    act(i){
+      if(!i){this.locked=true;this.feedback='찰칵. 식당 문에 자물쇠 표시가 켜졌다. 도윤 “여섯 시까지는 안 열려. 저 옆방은?”';}
+      else this.done=true;
+    },
+    view(){
+      const left=this.locked?AMBER:DIM,right=this.done?MINT:DIM;
+      const route=box(8,8,202,92,'#263345',left)+box(210,8,202,92,'#183a40',MINT)+
+        txt(109,41,'식당   ♪',PALE,21)+txt(109,79,'06시 개방',AMBER,19)+
+        txt(311,41,'대피실',PALE,21)+txt(311,79,'밤에도 개방',MINT,19)+
+        line(109,103,109,132,left,5)+line(109,132,210,132,left,5)+
+        line(311,103,311,132,right,5)+line(311,132,210,132,right,5)+
+        dot(210,132,8,PALE)+txt(210,162,'승선구',PALE,17)+
+        (this.locked?box(164,34,26,24,AMBER,AMBER,3)+'<path d="M169 34v-5a8 8 0 1 1 16 0v5" stroke="'+AMBER+'" stroke-width="4" fill="none"/>':'');
+      return svg(171,route,'승선구에서 식당과 대피실로 가는 두 길. 식당은 06시에 열리고 대피실은 밤에도 열린다.')+
+        grid(2,[btn(0,'1　식당 쪽',this.locked?'fl-warn':''),btn(1,'2　대피실 쪽')]);
+    }
+  };
+}
+
 // 직렬 회로. 릴레이는 주접점 하나와 그 뒤의 보조 접점들을 반전시킨다.
 // 조작 순서를 섞기 전의 행렬이 삼각형이므로 임의의 초기 상태에 해가 유일하다.
-function power(rng,l){
+function power(rng,l,{nightGuide:night=false}={}){
+  if(night)return nightGuide();
   const n=5+l,ids=range(n),seq=shuffled(ids,rng),buttons=shuffled(ids,rng),groups=[];
   for(let k=0;k<n;k++){
     const rest=shuffled(seq.slice(k+1),rng);

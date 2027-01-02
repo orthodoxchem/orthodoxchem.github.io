@@ -194,6 +194,7 @@ function rescueDeck(engine){
     leaving=false;flightTime=0;cable.visible=true;
     flying=unroll=flight.visible=false;airtime=progress=drop=0;
     ctx.aidStage=flags?.aidStage||0;
+    ctx.signalDry=!!flags?.signalDry;ctx.signalTime=0;
     ctx.answered=false;ctx.wave=0;
     c?.stage?.(13,scene,m(-.94),.004,m(-1.55),.36);
     c?.stage?.(1,scene,m(-.034),.004,m(-1.094),.03);
@@ -210,6 +211,7 @@ function rescueDeck(engine){
     const z0=Math.max(.36,1.34/aperture-1.1),z=Math.max(1.15,1.71/aperture-1.35);
     camera.position.set(m(.037*Math.sin(t*1.26)),m(.51+1.102*v+.011*Math.sin(t*2)),m(z0+v*(z-z0)));
     const pan=deliver(dt,z,aperture);
+    ctx.signalTime=airtime;
     camera.lookAt(0,m(1.395-.2*v+.34*pan),m(-1.36));
     for(const {light,glow} of lamps){
       const bright=.5+.5*Math.sin(t*3.65);

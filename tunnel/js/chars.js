@@ -2,6 +2,7 @@
 // 규격: SPEC.md §5.  createChars(engine, sim, { onProgress }) → { update, onEvent, headPos, handPos, setQuality, reset, dispose }
 // 좌표: 월드 X = sim x, 월드 Z = sim y. 모델은 미터 단위 + (+Z 정면) → 루트 스케일 M, rotation.y = π/2 − dir.
 import { THREE } from './lib.js';
+import { railSignal } from './railSignal.js';
 import { createTripwear } from './tripwear.js';
 import { dressStudent } from './outfits.js';
 import { createMotion } from './motion.js';
@@ -1069,6 +1070,33 @@ export async function createChars(engine, sim, opts = {}) {
           }
           rotY(q,BI.head,-.34*smooth(2.85,3.55,time)*(1-smooth(4.6,5.4,time)));
           rotX(q,BI.spine,.043+.025*sway);
+          if(ctx.signalDry){
+            if(!c.signal){
+              const base=attach(c.inst,'rightHand');
+              if(base){
+                const s=c.signal=railSignal(THREE,o=>disposables.push(o),glowTex);
+                s.root.scale.setScalar(1/c.mscale);
+                s.root.position.set(-.066,-.026,.012);s.root.rotation.x=Math.PI/2;
+                base.add(s.root);
+              }
+            }
+            if(c.signal){
+              // 도윤이 쓰던 두 번, 한 박자 쉬고 한 번. 손등의 박자를 불빛으로 돌려준다.
+              const at=ctx.signalTime||0,w=smooth(0,.37,at)*(1-smooth(1.85,2.57,at));
+              const pulse=t=>smooth(0,.052,t)*(1-smooth(.152,.222,t));
+              const light=pulse(at-.32)+pulse(at-.72)+pulse(at-1.42);
+              c.signal.root.visible=true;c.signal.light(light);
+              aimBone(q,BI.rightUpperArm,md.restDir.subarray(BI.rightUpperArm*3),-.28-.3*w,-.86+1.22*w,.44);
+              aimBone(q,BI.rightLowerArm,md.restDir.subarray(BI.rightLowerArm*3),.23-.11*w,.03+w,.84-.56*w);
+              handQuat(careHand,true,.22,0,1,.94,0,-.22);
+              setWorldRot(q,BI.rightHand,careHand.x,careHand.y,careHand.z,careHand.w,1);
+              for(const finger of FING.right)for(const index of finger)mixTo(q,index,0,0,0,1,1);
+              for(const index of [BI.rightThumbMetacarpal,BI.rightThumbProximal,BI.rightThumbDistal])mixTo(q,index,0,0,0,1,1);
+              curl(q,'right',.81,.96,.88,.68);
+              rotZ(q,BI.rightThumbMetacarpal,.34);
+              rotX(q,BI.head,-.19*w);
+            }
+          }else if(c.signal)c.signal.root.visible=false;
         }
       }else{
         e.vx=e.vy=0;e.pose=pose;c.yaw=yaw;animateNpc(c,e,dt,time,false,ctx);
@@ -1082,6 +1110,7 @@ export async function createChars(engine, sim, opts = {}) {
       const obj=c.inst.root;
       (parent||group).add(obj);obj.position.copy(pos);obj.quaternion.copy(rot);obj.visible=visible;
       c.inst.hipsOffset.copy(offset);if(c.phone)c.phone.visible=phone;
+      if(c.signal)c.signal.root.visible=false;
       if(c.led){c.led.visible=led;c.led.parent.children[2].visible=glow;}
     }
     staged.clear();

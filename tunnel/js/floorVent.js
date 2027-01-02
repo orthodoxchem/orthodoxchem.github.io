@@ -21,7 +21,7 @@ function view(q,map,s){
     const clue=east?'도윤 “창틀 옆에 모터가 있어. 저 선이 어디까지 가는지 보자.”':
       '민서 “시곗바늘이 흰 선에 닿을 때마다 저쪽에서 소리가 나.”';
     return {...common,marker:device+' 옆 손잡이',title:!q.stage?'유리 회랑의 '+device+' 살피기':'전선을 따라 '+device+' 쪽으로',
-      hint:here?(!q.stage?clue:'겨울 “아까 비운 통이 여기 있어. 물받이를 이쪽으로 돌릴게.”'):
+      hint:here?(!q.stage?clue:'겨울 “빗물통에 자리가 났어. 물받이를 그쪽으로 돌릴게.”'):
         !q.stage?memory:'내린 발판을 건너자. 노란 전선이 창 모서리를 돌아간다.',
       prompt:!q.stage?'점검 발판 내리기':'물받이 돌리기',
       meter:!q.stage?'빗물에 가린 창':'연결된 발판'};

@@ -32,8 +32,12 @@ import {floorEaves} from './floorEaves.js';
 import {floorMooring} from './floorMooring.js';
 import {floorRoof} from './floorRoof.js';
 import {floorTag} from './floorTag.js';
+import {floorTracks} from './floorTracks.js';
+import {floorRailSong} from './floorRailSong.js';
 const actions=[floorTag,floorRoof,floorMooring,floorEaves,floorClaim,floorMarket,floorVent,floorEarbuds,floorWindow,floorSiphon,floorLanding,floorRunoff,floorRoll,floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorAtlas,floorTeam,floorCrossing];
 
+actions.push(floorTracks);
+actions.push(floorRailSong);
 export const floorFor=map=>actions.find(a=>a.key===map.day+'-'+(map.site+1));
 
 export function refreshFloor(map,s,active,prior){

@@ -59,6 +59,14 @@ export function expedition(store){
   }
   const key=()=>a.day+'-'+(a.site+1);
   function supportName(){
+    if(key()==='7-5'||key()==='8-1'){
+      for(const k of ['A','B']){
+        const current=!Array.isArray(a.work[k])||a.layout?.slot===a.site+k&&a.layout.port;
+        if(current&&k==='B')map.labels.B=key()==='7-5'?'빗물통':'물받이';
+        if(current&&k==='A'&&key()==='8-1')map.labels.A='지렛대';
+      }
+      return;
+    }
     if(key()==='6-6'){
       const old=(Array.isArray(a.work.B)||s.visited.includes('B'))&&!a.layout?.freightLatch;
       map.labels.B=old?'호출기':'도르래';
@@ -93,6 +101,8 @@ export function expedition(store){
     if(!a.work)a.work={};
     if(a.day===6)a.reply??=replyFor(a,record);
     a.facts??={};
+    if(a.day===8&&a.site===1)map.earbuds=a.facts['8-1']?.fact;
+    if(a.day===8&&!a.site)map.wetSide=a.pick===1?1:-1;
     // 구버전 송신기에서 중단했어도 녹음은 당시에 남긴 문장 그대로 들려준다.
     if(key()==='14-6'&&a.team?.state?.record){
       const line=facts()['11-6']?.text;
@@ -169,6 +179,15 @@ export function expedition(store){
     if(s.floor?.focus===k)return [s.floor.title,s.floor.hint,s.floor.meter];
     if(key()==='13-4'&&k==='F')return ['도윤과 운반대 살피기','운반대가 계속 흔들려서 걸쇠가 맞물리지 않는다. 도윤한테 가자.',allyLines[12][3]+'\n도윤이 흔들리는 발판을 붙잡았다.'];
     if(s.solvedFloor?.focus===k)return [s.solvedFloor.title,'',s.solvedFloor.msg];
+    if(key()==='8-1'&&k==='C')return ['배식구 너머 파란 테이프 확인하기',
+      s.visited.includes('F')?'리안이 식판 쪽을 가리켰다. 배식구 너머를 보자.':'리안이 식판 사이에서 종이 한 귀퉁이를 발견했다.',
+      '배식구 너머로 종이 끝이 보인다. 식판 밑에 끼어 있다. 싱크대에서 샌 물이 벌써 종이까지 번졌다.'];
+    if(key()==='8-1'&&k==='A'&&map.labels.A!=='지렛대')
+      return ['식판 무게 나누기','식판이 한쪽에 쏠려 젖은 쪽지를 누른다.',brief.after];
+    if(key()==='8-1'&&k==='B'&&map.labels.B!=='물받이')
+      return ['식당 바닥 물길 잇기','식판 밑으로 번지는 물을 두 곳으로 빼내자.',brief.extra[2]];
+    if(key()==='7-5'&&k==='B'&&map.labels.B!=='빗물통')
+      return ['회랑 빗물 나눠 받기','창을 가린 빗물을 돌리려면 저장통을 비워야 한다.',brief.extra[2]];
     if(key()==='6-6'&&k==='B'&&map.labels.B==='호출기')
       return ['화물대 접근음 답하기','입구에서 들리는 순서대로 다섯 음에 답하자.','화물대 입구가 열렸다. 바퀴 자국 두 줄이 안쪽으로 이어진다.'];
     if(key()==='10-4'&&k==='A'&&s.visited.includes('B'))
@@ -177,6 +196,12 @@ export function expedition(store){
       return ['로봇으로 종이띠 줄 찾기','창틀 아래로 로봇을 보내 파도가 그려진 줄을 찾자.',brief.extra[2]];
     if(key()==='10-5'&&k==='F'&&a.facts['10-4']?.fact==='tagHeld')
       return [map.pair[0],map.pair[1],'도윤 “파도 그려 놓은 자리 찾았어! 북쪽 의자에서 기다릴게.”\n'+map.pair[2]];
+    if(a.day===1&&k==='C'){
+      const title=['비탈 거울 살피기','안내함 덮개 살피기','로봇을 넣을 자리 살피기','초소에서 열차 승객 안내 찾기','수레가 기운 쪽 살피기','무전함의 목소리 확인하기'];
+      return [title[a.site],brief.why,brief.pre];
+    }
+    if(key()==='1-3'&&k==='A'&&(!Array.isArray(a.work.A)||a.layout?.tagScan))
+      return [brief.job,'민서 “저기 끈 보이지? 로봇 카메라로 표찰을 찍어 줘.”',brief.after];
     if(k==='A'&&key()==='1-1'&&s.solvedFloor?.focus==='C')
       return [brief.job,'작은 거울로는 잠깐 멈췄을 뿐이야. 정차대 반사경으로 빛을 모아 기체 밑의 마름모에 보내자.',brief.after];
     if(key()==='3-4'&&k==='A'){
@@ -207,7 +232,7 @@ export function expedition(store){
     if(k==='F'){
       const [job,why,done,obstacle]=map.pair;
       const team=encounter(a.day,a.site);
-      const clue=s.trail?'발자국이 끊긴 곳에 샛문이 있었다. 지도에 표시했다. 14걸음 더 갈 수 있다.':done;
+      const clue=s.trail&&key()==='8-2'?'발자국을 따라 창가로 난 샛문을 찾았다. 남은 걸음이 14 늘었다.':s.trail?'발자국이 끊긴 곳에 샛문이 있었다. 지도에 표시했다. 14걸음 더 갈 수 있다.':done;
       if(team){
         const title=['리안에게 상자 건네기','도윤과 내선 잡음 줄이기','도윤과 운반교 발판 걸기','도윤과 수거대 진동 잡기','리안 쪽 물살 줄이기','민서와 물 위 표식 따라가기','도윤과 승선 발판 잇기','민서와 발자국 찾기','리안과 물길 나누기','민서와 밑창 무늬 따라가기','도윤과 수신대 진동 잡기','리안과 지도 수레 멈추기','민서와 젖은 발자국 비추기','도윤과 짐칸 받침 고정하기'][a.day-1];
         const line=team.view(team.start()).line;
@@ -218,13 +243,17 @@ export function expedition(store){
     }
     if(k==='C'&&key()==='8-2'&&a.facts['8-1'])return [
       '젖은 쪽지 가장자리 살피기',brief.why,
-      (a.facts['8-1'].fact==='earBoard'?'도윤이 손잡이에 걸렸던 줄을 풀고 쪽지의 접힌 자리를 짚었다. ':
-        '리안이 바퀴 밑에서 빼낸 젖은 이어폰 줄을 종이 밖으로 밀었다. ')+brief.pre];
+      (a.facts['8-1'].fact==='earBoard'?'도윤이 재생기 뒤의 테이프와 쪽지 모서리를 맞댔다. ':
+        '리안이 젖은 이어폰을 치우고 민서가 쪽지를 펼쳤다. ')+brief.pre];
     if(k==='C'&&key()==='6-6'&&a.facts['6-5']?.fact==='siphon')return [
       '물이 빠진 자리에 난 바퀴 자국 따라가기','출구를 비우니 화물대 쪽으로 두 줄이 이어진다.',
       '사이펀으로 물을 뺀 자리에서 바퀴 자국을 따라왔다. '+brief.pre];
     if(k==='C')return ['현장 단서 살피기',brief.why,brief.pre||brief.why];
     if(k==='P')return ['비상 가방 챙기기','지도에서 우회 거리를 확인하자.','구조판 한 개와 능력 한 번을 얻었다.'+(a.site<5?' 다음 현장에서도 능력 한 번이 추가된다.':'')];
+    if(k==='>'&&a.day===1){
+      const place=chapter.sites[a.site+1]?.name||'산장 대기실';
+      return ['출구 · '+place,brief.after,''];
+    }
     if(a.site===5&&a.day===14)return ['중앙 홀에서 우리 반과 합류하기','선생님과 친구들이 2번 승강장 앞에서 기다리고 있다.',''];
     return ['출구로 이동하기',a.site===5?'네 명이 함께 이 구역을 떠나자.':'다음 목적지는 '+chapter.sites[a.site+1].name+'.',''];
   }
@@ -275,6 +304,7 @@ export function expedition(store){
     if(!Array.isArray(a.work[k])){
       a.layout={slot,...labPreset(a.day,a.site,k)};
       if(a.layout.pondScan)a.layout.rimClear=s.visited.includes('F');
+      if(a.layout.port==='galley')a.layout.lift=map.wetSide===1;
     }
     const preset=a.layout?.slot===slot?a.layout:{};
     lab=createLab(kind,(map.seed+(k==='B'?3967:0))%10000,a.day,{...preset,drone:a.day===1&&a.site===1&&k==='B'&&a.drone===true});
@@ -336,7 +366,7 @@ export function expedition(store){
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
-    get instrument(){return station==='B'&&map.labels.B==='도르래'?'도르래':lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
+    get instrument(){return lab?.port?map.labels[station]:station==='B'&&map.labels.B==='도르래'?'도르래':lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];

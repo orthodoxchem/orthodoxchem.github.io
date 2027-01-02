@@ -151,6 +151,13 @@ export function buildKit(ac, opt = {}) {
     nz(B.white,'bandpass',1450,470,1.1,t,.051,.24,d,.001);
     nz(B.brown,'lowpass',640,230,.5,t+.032,.14,.3,d,.003);return .25;
   });
+  // 2호 승선구. 식당 소리가 철제 난간 너머로 새어 나온다. 종이띠와 같은 순간에 한 음씩 난다.
+  [164.81,246.94,220,196].forEach((hz,i)=>def('railNote'+i,{pri:3,gap:.12,send:.18},(t,d)=>{
+    tone('sine',hz,hz,t,.255,.215,d,.019);
+    tone('triangle',2*hz,2*hz,t,.169,.068,d,.014);
+    tone('sine',1295,1240,t,.073,.051,d,.002);
+    return .28;
+  }));
   // 전시 수조 안에서 난 짧은 금속성 울림. 한 번 닿을 때 한 번만 재생한다.
   def('glassTap',{pri:3,gap:.09,send:.2},(t,d)=>{
     tone('sine',768,737,t,.127,.21,d,.002);

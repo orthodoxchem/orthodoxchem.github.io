@@ -184,8 +184,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      <section tabindex="-1" aria-live="polite">
        <h2>${called?'대답이 없다':'무전기야. …안테나가 부러졌어.'}</h2>
        ${called?`<p>치지직. 화면에 한 줄만 떠 있다. <strong>산장 무전함은 해가 지면 꺼집니다.</strong></p>
-       <p>민서가 손을 흔들었다. 드론이 멎었다가 다시 멀어진다. 리안이 길가를 가리켰다. “방금 저 거울이 번쩍였어. 따라가 보자!”</p>
-       <p class="supply">물이 바위 위로 올라온다. 하나만 챙겨서 비탈 거울로 가자.</p>
+       <p>리안 “신고가 됐을까? 거울이 번쩍이니까 드론이 멈췄어. 내려오게 해서 확인하자!”</p>
+       <p class="supply">바위까지 물이 찼다. 출구가 잠기기 전에 하나만 챙겨 비탈 거울로 가자.</p>
        <div class="grab">${c.options.map((o,i)=>btn('pick-'+i,'<b>'+(i+1)+'</b> '+txt(o.label)+'<small>'+txt(effects[o.effect])+'</small>','option')).join('')}</div>`:
        `<p>${txt(start)} 민서가 무전기를 가리켰다. “겨울아, 우리 여기 있다고 해 봐!”</p>
          ${btn('radio','송신 버튼 누르기　E','primary')}`}
@@ -287,7 +287,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(day===4&&!map.site)$('.claim-view').innerHTML=claimPanel(task?.claim);
    if(day===6&&map.site===4)$('.hose-view').innerHTML=task?.profile&&s.mode==='over'&&s.x===15&&s.z<=4?siphonPanel(task.profile):'';
    const alt=k!=='P'&&c===game.alternate,ready=alt||onPoint(s,k)||c==='P'&&!s.visited.includes('P');
-   const heading=game.job(k)[0];
+   const heading=day===1&&k==='P'?'가방 경유 · '+game.job(s.focus)[0]:game.job(k)[0];
    $('.cap .kicker').textContent=day+'일차　'+map.place+'　'+(a.site+1)+'/6';
    $('.cap h2').textContent=alt?game.job(c)[0]:heading;
    $('.meter').classList.toggle('low',rem<18);
@@ -305,7 +305,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      if(!buttons.innerHTML.includes('data-go="halt"'))buttons.innerHTML=btn('halt','멈추기 G','warm','aria-keyshortcuts="G"');
      dirty=true;return;
    }
-   const route=task&&onPoint(s,k)?task.prompt:alt?map.labels[c]+'부터 해도 돼. 계속 가면 '+dest+'까지 '+plan.cost+'걸음':ready?game.job(c)[0]:moveHint;
+   const route=day===1&&ready&&c==='>'?'출구 도착':task&&onPoint(s,k)?task.prompt:alt?map.labels[c]+'부터 해도 돼. 계속 가면 '+dest+'까지 '+plan.cost+'걸음':ready?game.job(c)[0]:moveHint;
    const footing=s.deepStep?'물길 · 2걸음　':s.mode==='first'?dirs[s.dir]+'을 보는 중 · ':'';
    const preview=plan.gate?viaGate(plan.gate):fast&&fast.cost+4<=direct.cost?'지도에서 '+(direct.cost-fast.cost)+'걸음 단축 가능':'';
    const pending=!ready&&map.labels[c]&&!s.visited.includes(c)&&c!==k?'여기는 '+map.labels[c]+' · 지금은 '+dest+' 쪽으로':s.rescue?'구조대가 놓은 발판을 따라가자.':'';
@@ -314,11 +314,14 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(task&&!alt&&!(c==='P'&&!s.visited.includes('P'))){
      const beat=task.beat;
      const clock=beat?'<div class="pulse-strip" aria-hidden="true"><i style="left:'+beat.open/beat.period*100+'%;width:'+(beat.close-beat.open)/beat.period*100+'%"></i><em></em></div>':'';
-     const line=task.balance?(s.deepStep?'물길 · 2걸음　':'')+task.meter:ready?task.meter+'　·　'+task.prompt:route;
+     const firstWalk=day===1&&!map.site&&task.focus==='C'&&task.q?.stage===0;
+     const meter=firstWalk?'걸을 때만 물이 차. 잠긴 칸은 두 걸음.':
+       s.mode==='first'&&task.bearings?task.bearings[s.dir]:task.meter;
+     const line=task.balance?(s.deepStep?'물길 · 2걸음　':'')+meter:ready?meter+'　·　'+task.prompt:route;
      $('.lead').innerHTML='<b class="'+(ready?'amber':'accent')+'">'+txt(line)+'</b>'+clock+
        '<small>'+txt(notice&&!beat?notice:task.hint)+'</small>'+
        (task.listen?'<small class="float-caption amber" aria-live="polite"></small>':'')+
-       (beat&&notice?'<small class="amber">'+txt(notice)+'</small>':!ready&&!task.balance?'<small>'+txt(plan.gate?preview:task.meter)+'</small>':'');
+       (beat&&notice?'<small class="amber">'+txt(notice)+'</small>':!ready&&!task.balance?'<small>'+txt(plan.gate?preview:meter)+'</small>':'');
      $('.cmds').innerHTML=ready?btn('use',txt(task.prompt)+' E','primary'):btn('why','힌트 H');
    }else if(road) $('.cmds').innerHTML=act+escortButton(road,true);
    else $('.cmds').innerHTML=act+(matchMedia('(pointer:coarse),(max-width:680px)').matches?'':btn('guide','조작법'));
@@ -619,7 +622,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
       lowerRadio();world.set(game.map);
       if(direct){
         walkUI();sound('pick');
-        return note('밝은 고리가 비탈 거울이야. 걸을 때만 물이 차. M으로 길을 봐.');
+        return note('밝은 고리가 비탈 거울이야. M으로 길을 봐.');
       }
       brief(true);
     }break;
@@ -768,6 +771,17 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(page==='album'&&['Space','KeyE','Enter'].includes(e.code)){
      e.preventDefault();if(!e.repeat)command(albumPhase==='door'?'group':albumPhase==='class'?'aboard':'answer');return;
    }
+   if(page==='lab'&&game.lab?.port){
+     const i=/^(Digit|Numpad)[123]$/.test(e.code)?Number(e.code.at(-1))-1:
+       ({KeyA:0,ArrowLeft:0,KeyD:1,ArrowRight:1,KeyE:2})[e.code];
+     if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
+     if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
+   }
+   if(page==='lab'&&game.lab?.title==='2호 야간 안내도'){
+     const n=({Digit1:0,Numpad1:0,Digit2:1,Numpad2:1})[e.code];
+     if(n!==undefined){e.preventDefault();if(!e.repeat)manipulate(n);return;}
+     if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
+   }
    if(page==='lab'&&game.instrument==='도르래'){
      const k=({KeyA:0,KeyD:0,Digit1:0,KeyE:1,Digit2:1,Backspace:2})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
@@ -777,7 +791,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      const k=({KeyD:0,ArrowRight:0,Digit2:1,Numpad2:1,KeyA:2,ArrowLeft:2,Digit1:3,Numpad1:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
    }
-   if(page==='lab'&&['끝방 수색 로봇','운반교 수색 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
+   if(page==='lab'&&game.lab?.title==='난간 점검 로봇'&&e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
+   if(page==='lab'&&['난간 점검 로봇','끝방 수색 로봇','운반교 수색 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
      if(game.lab.title==='연못 탐사정'&&(e.code==='KeyS'||e.code==='ArrowDown')){e.preventDefault();return;}
      const k=({KeyD:0,ArrowRight:0,KeyS:1,ArrowDown:1,KeyA:2,ArrowLeft:2,KeyW:3,ArrowUp:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}

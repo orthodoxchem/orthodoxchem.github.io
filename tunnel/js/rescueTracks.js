@@ -123,7 +123,7 @@ const trace={
     const [tx,ty,kind]=prints[s.n]||prints[2];
     const col=x=>165+x*64,row=y=>41+y*47;
     let rowAlt='';
-    let body=label(12,22,'재생기 옆',muted,14,'start')+
+    let body=label(12,22,'창가 통로',muted,14,'start')+
       rect(16,34,80,61,'#213e51',8)+tread(55,55,kind,paper)+label(56,87,kind+'줄',paper,16)+
       label(13,124,'민서',orange,16,'start')+label(13,143,'↕ 이동',muted,13,'start')+
       label(55,179,'단서 '+Math.min(3,s.n+1)+'/3',mint,16)+
@@ -141,7 +141,7 @@ const trace={
       line(108,row(s.y),127,row(s.y),orange,6)+line(col(s.x),163,col(s.x),174,mint,6)+
       label(134,192,'겨울  ↔',mint,15,'start')+label(454,192,'조작 '+s.moves+'   /   오답 없이 16회 이내',orange,14,'end');
     return {scene:svg('찾는 무늬 '+kind+'줄. 민서 '+(s.y+1)+'행, 겨울 '+(s.x+1)+'열. '+'왼쪽부터 줄 수'+rowAlt,body),
-      line:s.msg||'민서 “재생기 옆에 운동화 자국이 있어. 불빛을 겹쳐 봐. 셋이 걸어간 방향이 같을까?”',
+      line:s.msg||'민서 “창가 쪽으로 운동화 자국이 나 있어. 비춰 볼래? 셋 다 이리로 왔을까?”',
       goal:'줄이 '+kind+'개인 발자국 위에 두 불빛을 겹치고 대조하자.',
       buttons:[s.x?'겨울 ←':null,s.x<4?'겨울 →':null,s.y?'민서 ↑':null,s.y<2?'민서 ↓':null,'무늬 대조'],
       hint:'왼쪽 견본과 밑창의 가로줄 수가 같은 자국을 찾아. 겨울은 좌우로, 민서는 위아래로 옮겨. 둘이 비춘 한 칸을 대조하면 다음 구역이 보여.'};
