@@ -1,3 +1,5 @@
+import {dynamo} from './ridgePost.js';
+import {postFilm} from './postFilm.js';
 import {landingTray} from './landingTray.js';
 import {signFilm} from './signFilm.js';
 import {signFlow} from './signFlow.js';
@@ -9,12 +11,14 @@ import {stormTray,stormGlass} from './glassStorm.js';
 import {boothDoor} from './boothDoor.js';
 import {railSpout} from './railSpout.js';
 import {rainMic} from './stationBell.js';
+import {lodgeAntenna} from './lodgeAntenna.js';
 import {trackLock} from './trackLock.js';
 import {cartScout} from './cartScout.js';
 import {portTask} from './portTask.js';
 import {intakeTask} from './intakeTask.js';
 import {tagScout} from './tagScout.js';
 import {railScout} from './railScout.js';
+import {skidScout} from './skidScout.js';
 import {roomScout} from './roomScout.js';
 import {boothScout} from './boothScout.js';
 import {bridgeScout} from './bridgeScout.js';
@@ -101,12 +105,15 @@ export function labPreset(day,site,station){
     ...(key==='2-3A'||key==='2-3B'?{atticPhoto:station}:{}),
     ...(key==='1-2B'?{trailLight:true}:{}),
     ...(key==='1-3A'?{wetRail:true}:{}),
+    ...(key==='1-5B'?{skidScan:true}:{}),
     ...(key==='9-2A'||key==='9-2B'?{sign:station}:{}),
     ...(key==='14-1A'?{roofRadio:true}:{}),
     ...(key==='14-2B'?{cartScan:true}:key==='14-2A'?{trackLock:true}:{}),
     ...(key==='14-4B'?{rainMic:true}:{}),
+    ...(key==='1-6B'?{floatMast:true}:{}),
     ...(key==='14-5A'?{boothDoor:true}:{}),
     ...(key==='4-6B'||key==='4-6A'?{yard:true}:{}),
+    ...(key==='1-4B'||key==='1-4A'?{post:station}:{}),
     ...(key==='1-1B'?{landing:true}:{}),
     ...(key==='5-1B'||key==='5-1A'?{storm:true}:{}),
     ...(key==='11-1B'?{shutterScan:true}:{}),
@@ -125,7 +132,7 @@ export function createLab(kind,seed=0,day=1,options={}){
   if(typeof factory!=='function')throw new RangeError('알 수 없는 현장 장비');
   const level=day<4?0:day<8?1:day<12?2:3;
   const rng=random(seed+(options.offset??0),day,kind);
-  const scout=options.boothScan?boothScout:options.wetRail?railScout:options.tagScan?tagScout:options.caseCamera?caseCamera:options.pondScan?pondScan:options.flowerScan?flowerScout:options.bridgeScan?bridgeScout:options.roomScan?roomScout:null;
+  const scout=options.boothScan?boothScout:options.wetRail?railScout:options.skidScan?skidScout:options.tagScan?tagScout:options.caseCamera?caseCamera:options.pondScan?pondScan:options.flowerScan?flowerScout:options.bridgeScan?bridgeScout:options.roomScan?roomScout:null;
   // B의 카메라와 A의 호출기는 같은 벨을 본다. fieldGame에서 B에 더한 3967을 되돌려 같은 음을 표시한다.
   const lead=scout===flowerScout?echoNotes(random((seed+6033)%10000+(offsetBySite['4-5A']??0),day,'echo'),level)
     .slice(0,2).map(n=>tonesText[n]).join(' · '):'';
@@ -136,12 +143,15 @@ export function createLab(kind,seed=0,day=1,options={}){
     options.atticPhoto?atticPhoto({svg,line,box,dot,txt,grid,btn,note},options.atticPhoto==='B',options.photoClip):
     options.dawn&&kind==='echo'?gateDawn({svg,line,box,dot,txt,grid,btn},options.pair):
     options.dawn&&kind==='pipe'?railSpout({svg,line,box,dot,txt,grid,btn}):
+    options.post==='A'?postFilm({svg,line,box,dot,txt,grid,btn}):
+    options.post==='B'?dynamo({svg,line,box,dot,txt,grid,btn}):
     options.landing?landingTray({svg,box,line,txt,dot,grid,btn},options):
     options.rubbing?stationRubbing({svg,box,line,txt,dot,grid,btn},options.rubbing):
     options.waterDial?waterDial({svg,box,line,txt,dot,grid,btn},options):
     options.port==='forms'||options.port==='intake'?intakeTask({svg,box,line,txt,dot,grid,btn},options.port):
     options.port?portTask({svg,box,line,txt,dot,grid,btn},options):
     kind==='pipe'&&options.rainMic?rainMic({svg,line,box,dot,txt,grid,btn},options.trail):
+    kind==='tide'&&options.floatMast?lodgeAntenna({svg,line,box,dot,txt,grid,btn}):
     kind==='tide'&&options.yard?lampBeam({svg,line,box,dot,txt,grid,btn},options.flowerMap):
     kind==='mirror'&&options.yard?roofLight({svg,line,box,dot,txt,grid,btn},options.flowerMap):
     kind==='power'&&options.storm?stormTray({svg,line,box,dot,txt,grid,btn}):
@@ -162,7 +172,7 @@ export function createLab(kind,seed=0,day=1,options={}){
   let closed=false;
   return {
     port:options.port,title:lab.title,get goal(){return lab.goal;},get hint(){return lab.hint;},
-    mirrorKeys:lab.mirrorKeys,lantern:lab.lantern,
+    mirrorKeys:lab.mirrorKeys,switchKeys:lab.switchKeys,lantern:lab.lantern,
     view:()=>style+'<div class="fl-work">'+lab.view()+'</div>',
     act(index){
       if(closed||lab.done||!Number.isInteger(index)||index<0||index>=lab.size)return false;
@@ -220,7 +230,7 @@ function power(rng,l,{nightGuide:night=false}={}){
   path.forEach(flip);
   const gaps=()=>contacts.flatMap((v,i)=>v?[]:[i+1]);
   return {
-    title:'릴레이 스위치로 전원 연결하기',
+    title:'릴레이 스위치로 전원 연결하기',switchKeys:n,
     goal:'벌어진 접점을 모두 닫아 오른쪽 장비까지 전기를 보내자.',
     hint:'버튼 아래 번호가 함께 열리거나 닫혀. 한 버튼에만 적힌 접점부터 살펴봐. 같은 버튼을 두 번 누르면 원래대로 돌아와.',
     size:n,path,feedback:'주황색으로 끊긴 접점을 찾아. 버튼마다 함께 바뀌는 번호가 달라.',

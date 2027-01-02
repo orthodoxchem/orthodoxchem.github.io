@@ -34,7 +34,7 @@ function setGate(sim,S,closed){
   sim.t[gate]=closed?G.T.HULL:G.T.CAR;
   sim.fourGate=S.gate=closed;
 }
-export function fourStage({S,F,sim,put,follow},id){
+export function fourStage({S,F,sim,me,put,follow,view},id){
   sim.ents[13].leading=sim.ents[22].onShoulder=0;
   sim.ents[13].shelfHand=null;S.pullPin=false;
   sim.ents[22].emptyHands=false;
@@ -69,6 +69,11 @@ export function fourStage({S,F,sim,put,follow},id){
     put(13,far?73.5:gate?61.45:50.66,far?17.44:gate?16.65:18.36);
     F.aidStage=3;
     if(far)put(22,67.38+cartTilt(cartStop).dx,14.68,'crouch',Math.PI);
+    if(far&&F.stayed&&!F.railStart){
+      me.x=67.34;me.y=15.675;me.dir=view.yaw=-1.51;view.pitch=-.12;
+      put(1,68.61,15.5,null,0);
+      put(13,66.417,16.205,null,-1.64);
+    }
   }
   for(const i of cast.slice(1))sim.ents[i].mood='fear';
 }
@@ -856,25 +861,36 @@ export function fourScript(t){
     const offDoor=()=>me.x<64&&(me.y<15||me.y>=16);
     const runTips=()=>offDoor()?'유리문 가운데로 돌아와. 민서가 건넌 문턱을 먼저 지나야 해.':
       me.x<73.24?'좌석 사이를 따라 맨 끝까지 달려. 끝에서 오른쪽으로 꺾어.':me.x>74.98?'문을 지났어. 한 걸음 돌아와서 옆문으로 나가.':me.y<15?'통로로 나와서 반대편 옆문으로 뛰어.':'여기야! 창문 사이로 열린 옆문을 통과해.';
-    let runTip=runTips(),called=false;
+    // 옆문 길 안내를 따라가도 겨울이 직접 멈출 수 있다. G는 계속 옆문을 향한다.
+    const atCart=()=>Math.hypot(me.x-handleX,me.y-handleZ)<=1.58&&me.y>=14.84&&
+      sim.los(me.x,me.y,handleX,handleZ);
+    let runTip=runTips(),heard=false,stayed=false;
+    delete F.stayed;
     yield* reach([74.37,17.36,1],'5호차 끝 · 옆문으로 뛰기',
       [runTip],{r:1.17,pass:true,face:[74.34,19.36],reason:'얼음이 깨졌다. 물이 밀려온다',
-        tick(){
+        tick(g){
           steadyCart();
-          const next=runTips();if(next!==runTip)hints(runTip=next);
+          if(stayed)return false;
+          g.rescue=atCart();
+          if(g.rescue&&!heard){
+            heard=true;snd('clunk');
+            U('toast','권도윤','겨울아… 나, 손이 안 펴져.',1.65);
+          }
+          const next=g.rescue?(api.touch?'도윤 옆에 남으려면 아래 버튼을 눌러.':'E로 도윤 곁에 남거나 옆문까지 먼저 뛰어.'):runTips();
+          if(next!==runTip)hints(runTip=next);
         },
         away(){
           if(offDoor()){U('toast','차민서',runTips(),2.2);return true;}
           if(Math.abs(me.x-74.37)<1.4&&me.y>15.35){
             U('toast','홍리안','옆문이 보여! 문턱까지 한 걸음 더 가!',1.6);return true;
           }
-          if(Math.hypot(me.x-doyun.x,me.y-doyun.y)>1.44)return false;
-          U('toast','권도윤',called?'겨울아, 저 끝 옆문 좀 잡아 줘!':'…나도 갈게. 옆문 닫히지 않게 잡아 줘!',2.2);
-          called=true;return true;
+          if(!atCart())return false;
+          stayed=true;return true;
         }});
     F.exitLeft=S.flood.remaining;
     stop();snd('dark');S.power=.12;
-    yield* say(13,called?'도윤아, 너도 온다며! …겨울아, 도윤이가 안 와!':'겨울아! 잠깐, 도윤이 안 왔어!');
+    if(stayed){F.stayed=true;return;}
+    yield* say(13,heard?'겨울아, 도윤이가 아까 거기서 한 발도 못 움직였어!':'겨울아! 잠깐, 도윤이 안 왔어!');
     yield* focus(66.84,15.46,-.11);
   }
 
@@ -1084,21 +1100,70 @@ export function fourScript(t){
       f.startle=-.24*Math.sin(Math.PI*back);
       if(!heard&&v>=.5){heard=true;f.z=15.138;snd('clunk');}
     });
-    yield* say(22,'들었지? 저 소리… 또 밀리면 어떡해. 손이 안 펴져.','fear');
-    let hit=false;
-    yield* animate(.82,v=>{
-      const k=ease(v/.68),roll=ease((v-.676)/.324);
-      view.yaw=a-1.335*k;view.pitch=-.071-.481*k;S.eye=-.288+.08*k;
-      // 닿자마자 튕겨 나온 병을 통로 쪽에서만 걷어 낸다.
-      f.z=15.304-.166*Math.min(1,v/.62)+.555*roll;
-      f.x=66.015+.126*roll;f.y=level+.028+.016*Math.sin(v*7);
-      f.tilt=.064*Math.sin(v*6);f.yaw=-.244*roll;f.startle=-.22*Math.sin(Math.PI*roll);
-      if(!hit&&v>=.62){hit=true;f.z=15.138;f.yaw=0;snd('clunk');doyun.mood='fear';}
-      target();min.bagHand.weight=ease((v-.6)/.4);
-    });
+    yield* say(22,F.stayed?'저 소리야. 내가 놓는 순간 또 밀리면…':'들었지? 저 소리… 또 밀리면 어떡해. 손이 안 펴져.','fear');
+    if(F.stayed){
+      // 물살이 기둥에서 되돌아올 때에만 민서의 오른손이 닿는다.
+      yield* animate(.54,v=>{
+        const k=ease(v);
+        view.yaw=a-1.335*k;view.pitch=-.071-.481*k;
+        f.z=15.304-.166*k;f.x=66.015;
+      });
+      snd('clunk');f.startle=-.22;
+      yield* say(13,'아, 저 은색 병! 내 쪽으로 떠내려올 때 살짝만 띄워 줘. 내가 받을게.');
+      const y=()=>m(.35+waterDepth(S.flood.visibleLevel??S.flood.level))+.028;
+      const tip='병이 기둥을 치고 돌아오면 민서 손 밑에서 띄우자.';
+      mission('보온병을 민서 손까지 띄우기',['은색 보온병'],[tip]);
+      let phase=0,ready=false,heldY;
+      min.bagHand={x:66.22,y:y()-m(.35)+.22,z:15.73,weight:0};
+      yield* visit([67.34,15.675,1],'보온병을 민서 손까지 띄우기',{
+        r:1.85,place:'카트 앞바퀴',reason:'병이 기둥을 칠 때마다 도윤이 움찔한다',
+        accept(){
+          if(ready){heldY=f.y;return true;}
+          U('toast','차민서','너무 멀어! 병이 내 손 밑에 오면 그때!',1.16);
+          return false;
+        },
+        tick(g,dt){
+          shift(me,67.34,15.675,a-1.335);view.yaw=a-1.335;view.pitch=-.552;S.eye=-.288;
+          phase+=dt/2.36;
+          if(phase>=1){phase-=1;snd('clunk');}
+          const u=Math.sin(Math.PI*phase)**2;
+          f.x=66.015+.134*u;f.z=15.138+.59*u;f.y=y()+.016*Math.sin(phase*Math.PI*4);
+          f.yaw=-.244*u;f.tilt=.075*Math.sin(phase*Math.PI*2);
+          f.startle=-.22*(1-ease(phase/.17));
+          min.bagHand.weight=ease(phase*5);min.bagHand.y=y()-m(.35)+.22;
+          ready=u>=.67;
+          g.waitFlask=!ready;
+          g.arrival=ready?'지금! 보온병 띄우기':'민서 손 밑까지 기다리기';
+          g.nearHelp=ready?(api.touch?'지금 아래 버튼 누르기':'지금 E로 띄우기'):'은색 병이 되돌아온다';
+          g.atHint=tip;
+        }
+      });
+      const fromX=f.x,fromZ=f.z,fromYaw=f.yaw,fromTilt=f.tilt;
+      snd('cloth');
+      yield* animate(.44,v=>{
+        const k=ease(v);
+        palm(.18+.36*k);
+        f.x=at(fromX,66.141,k);f.z=at(fromZ,15.693,k);f.y=at(heldY,heldY+.17,k);
+        f.yaw=at(fromYaw,-.244,k);f.tilt=at(fromTilt,.083,k);
+        if(v>.72)target();
+      });
+    }else{
+      let hit=false;
+      yield* animate(.82,v=>{
+        const k=ease(v/.68),roll=ease((v-.676)/.324);
+        view.yaw=a-1.335*k;view.pitch=-.071-.481*k;S.eye=-.288+.08*k;
+        // 닿자마자 튕겨 나온 병을 통로 쪽에서만 걷어 낸다.
+        f.z=15.304-.166*Math.min(1,v/.62)+.555*roll;
+        f.x=66.015+.126*roll;f.y=level+.028+.016*Math.sin(v*7);
+        f.tilt=.064*Math.sin(v*6);f.yaw=-.244*roll;f.startle=-.22*Math.sin(Math.PI*roll);
+        if(!hit&&v>=.62){hit=true;f.z=15.138;f.yaw=0;snd('clunk');doyun.mood='fear';}
+        target();min.bagHand.weight=ease((v-.6)/.4);
+      });
+    }
+    const caught=f.y,after=m(.35+waterDepth(S.flood.level));
     yield* animate(.49,v=>{
       const k=ease(v);
-      f.x=66.141+.114*k;f.y=at(level+.028,held,k);f.z=15.693-.059*k;
+      f.x=66.141+.114*k;f.y=at(caught,held,k);f.z=15.693-.059*k;
       f.tilt=.083*k;f.yaw=-.244-.402*k;target(k);
       if(k>.16)min.doorGaze={track:true,x:doyun.x,y:m(.35)+1.88,z:doyun.y};
       view.yaw=a-1.335-.51*k;view.pitch=-.552+.053*k;
@@ -1107,7 +1172,7 @@ export function fourScript(t){
       '보온병이 기둥을 친 거야. 바퀴 밑에 내 가방 그대로 있지?');
     yield* animate(.67,v=>{
       const k=ease(v/.73),back=ease((v-.32)/.68);
-      f.x=66.255-.639*k;f.z=15.634+.368*k;f.y=at(held,level+.028,k);
+      f.x=66.255-.639*k;f.z=15.634+.368*k;f.y=at(held,after+.028,k);
       f.tilt=.083*(1-k);f.yaw=-.646+.176*k;
       target(1-ease(v/.31));min.bagHand.weight=1-ease((v-.38)/.24);
       const step=ease((v-.54)/.46);
@@ -1128,46 +1193,58 @@ export function fourScript(t){
     openDoor();pipe(0);npc(1);npc(13);S.power=.16;doyun.mood='fear';doyun.grip='cart';
     // 도윤을 데리러 뛰어가는 동안에도 처음 내려간 옆문 시계가 이어진다.
     flood(F.level||.62,Math.max(.78,F.level||0),Math.max(braceLeft,F.exitLeft??32),doorWarning());
-    if(!S.retrying)yield* lines([13,'저기… 아직도 카트 손잡이를 잡고 있어!'],
+    const back={mode:'goto',x:66.417,y:16.205,keep:.24,moving:true};
+    if(F.stayed){
+      S.walkAhead=false;
+      npc(13,back);
+      yield* focus(handleX,handleZ,-.29,.34);
+      if(!S.retrying)yield* lines([0,'도윤아, 나 여기 있어. 리안아! 옆문 좀 잡아 줘!'],
+        [1,'나 혼자? …알았어. 대신 문이 내려오면 바로 뛰어!','fear']);
+      yield* focus(74.37,15.52,-.05,.29);
+    }else if(!S.retrying)yield* lines([13,'저기… 아직도 카트 손잡이를 잡고 있어!'],
       [1,'잠깐, 민서야! 지금 돌아가면 우리도 못 나가!','fear'],
       [13,'나도 저기 혼자 있었어. 너희가 대답해 줬을 때까지.'],
       [0,'리안아, 여기 문 좀 잡아 줘. 민서랑 내가 데려올게.']);
     yield* holdExit(t);pal.mood='fear';min.mood='sorrow';min.lookId=-1;
     if(F.exitLeft<braceLeft&&!S.retrying)U('toast','홍리안','문 잡았어! 내가 버틸 테니까 도윤이 데려와!',3);
-    npc(13,{mode:'goto',x:66.417,y:16.205,keep:.24,moving:true});
+    npc(13,back);
     const flask={track:true,x:66.015,y:m(.35+waterDepth(S.flood.level))+.028,z:15.392,yaw:0,tilt:0};
     art.gate?.({flask});
-    S.allowWalkAhead=true;
-    yield* focus(73.48,15.46,-.12);
-    const inside=['방금 지나온 통로로 돌아가.','5호차 안 배식 카트 옆에 도윤이가 있어.'];
-    let pastCart=false;
-    let outside=false;
-    yield* reach([67.45,15.34,.95],'카트 옆 도윤에게 돌아가기',
-      inside,{r:1.16,face:[doyun.x,doyun.y],place:'5호차 통로',reason:'도윤이가 혼자 남았다',
-        arrival:'도윤의 상태 살피기',atHint:'도윤이가 아직도 손잡이를 잡고 있어. 손을 살펴봐.',
-        tick(g){
-          steadyCart();flask.y=m(.35+waterDepth(S.flood.visibleLevel??S.flood.level))+.028;
-          const past=me.y<18.82&&me.x<66.24;
-          if(outside===(me.y>=18.82)&&past===pastCart)return;
-          pastCart=past;
-          outside=me.y>=18.82;
-          if(past){
-            g.reason='카트 옆 도윤을 지나쳤다';
-            hints('카트를 지나쳤어. 유리문 앞에서 옆문 쪽으로 돌아와.','도윤이가 배식 카트 손잡이를 놓지 못하고 있어.');
-            return;
-          }
-          g.reason=outside?'사다리로 가기 전에 도윤을 데려오자':'도윤이가 혼자 남았다';
-          if(outside)hints('리안이 잡은 옆문으로 다시 들어가.','좌석 사이 통로를 따라 배식 카트로 돌아가.');
-          else hints(...inside);
-        },
-        away(){
-          if(pastCart){U('toast','차민서','지나쳤어! 도윤이는 카트 옆에 있어!',2.3);return true;}
-          if(Math.hypot(me.x-doyun.x,me.y-doyun.y)<1.6){
-            U('toast','차민서','도윤이 앞 통로로 돌아와. 손이 안 펴지나 봐.',2.3);return true;
-          }
-          if(Math.hypot(me.x-S.A.ladder.x,me.y-S.A.ladder.z)>3)return false;
-          U('toast','홍리안','겨울아! 민서랑 도윤이는? 5호차 안으로 돌아가!',2.3);return true;
-        }});
+    if(F.stayed){
+      if(!S.retrying)yield* say(13,'도윤아, 나도 안 가. 이쪽 바퀴는 내가 볼게.');
+    }else{
+      S.allowWalkAhead=true;
+      yield* focus(73.48,15.46,-.12);
+      const inside=['방금 지나온 통로로 돌아가.','5호차 안 배식 카트 옆에 도윤이가 있어.'];
+      let pastCart=false;
+      let outside=false;
+      yield* reach([67.45,15.34,.95],'카트 옆 도윤에게 돌아가기',
+        inside,{r:1.16,face:[doyun.x,doyun.y],place:'5호차 통로',reason:'도윤이가 혼자 남았다',
+          arrival:'도윤의 상태 살피기',atHint:'도윤이가 아직도 손잡이를 잡고 있어. 손을 살펴봐.',
+          tick(g){
+            steadyCart();flask.y=m(.35+waterDepth(S.flood.visibleLevel??S.flood.level))+.028;
+            const past=me.y<18.82&&me.x<66.24;
+            if(outside===(me.y>=18.82)&&past===pastCart)return;
+            pastCart=past;
+            outside=me.y>=18.82;
+            if(past){
+              g.reason='카트 옆 도윤을 지나쳤다';
+              hints('카트를 지나쳤어. 유리문 앞에서 옆문 쪽으로 돌아와.','도윤이가 배식 카트 손잡이를 놓지 못하고 있어.');
+              return;
+            }
+            g.reason=outside?'사다리로 가기 전에 도윤을 데려오자':'도윤이가 혼자 남았다';
+            if(outside)hints('리안이 잡은 옆문으로 다시 들어가.','좌석 사이 통로를 따라 배식 카트로 돌아가.');
+            else hints(...inside);
+          },
+          away(){
+            if(pastCart){U('toast','차민서','지나쳤어! 도윤이는 카트 옆에 있어!',2.3);return true;}
+            if(Math.hypot(me.x-doyun.x,me.y-doyun.y)<1.6){
+              U('toast','차민서','도윤이 앞 통로로 돌아와. 손이 안 펴지나 봐.',2.3);return true;
+            }
+            if(Math.hypot(me.x-S.A.ladder.x,me.y-S.A.ladder.z)>3)return false;
+            U('toast','홍리안','겨울아! 민서랑 도윤이는? 5호차 안으로 돌아가!',2.3);return true;
+          }});
+    }
     yield* showFlask(flask);
     yield* touchDoyun();
     S.framed=false;
@@ -1262,7 +1339,7 @@ export function fourScript(t){
     cue('radio');yield* animate(1.42,()=>{});snd('clunk');
     yield* say(0,'안테나가 부러졌어. …그래도 한 번 불러 보자.');
     result.escape={version:1,strap:!!F.strap,cafe:F.counterRoute||'',rejoined:!!F.rejoined,
-      signalDry:!!F.signalDry,ridge:wave?'wave':'light'};
+      signalDry:!!F.signalDry,ridge:wave?'wave':'light',...(F.stayed?{stayed:true}:{})};
     S.lock=true;api.result(result);
   }
   return {intro,signal,care,counter,door,run,last};

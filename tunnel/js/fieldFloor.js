@@ -1,4 +1,5 @@
 // 걸어 다니며 진행하는 현장. 원래 칸과 충돌 정보는 그대로 두고 현재 조작 위치만 이동한다.
+import {floorPost} from './floorPost.js';
 import {floorSpeaker} from './floorSpeaker.js';
 import {floorYoke} from './floorYoke.js';
 import {floorCart} from './floorCart.js';
@@ -41,13 +42,14 @@ import {floorParallax} from './floorParallax.js';
 import {floorPlayback} from './floorPlayback.js';
 const actions=[floorPlayback,floorTag,floorRoof,floorMooring,floorEaves,floorClaim,floorMarket,floorVent,floorEarbuds,floorWindow,floorSiphon,floorLanding,floorRunoff,floorRoll,floorPhoto,floorReel,floorBuoy,floorPhone,floorAwning,floorChock,floorBeacon,floorYoke,floorCart,floorPond,floorPier,floorPulse,floorLight,floorGlass,floorHeadset,floorCorner,floorAtlas,floorTeam,floorCrossing];
 
+actions.push(floorPost);
 actions.push(floorTracks);
 actions.push(floorNorth);
 actions.push(floorRailSong);
 actions.push(floorParallax);
 actions.push(floorSpeaker);
 actions.push(floorReceiver);
-export const floorFor=map=>map.oldSpeaker||map.oldNorth||map.oldReceiver?null:actions.find(a=>a.key===map.day+'-'+(map.site+1));
+export const floorFor=map=>map.oldPost||map.oldSpeaker||map.oldNorth||map.oldReceiver?null:actions.find(a=>a.key===map.day+'-'+(map.site+1));
 
 export function refreshFloor(map,s,active,prior){
   const cfg=floorFor(map);

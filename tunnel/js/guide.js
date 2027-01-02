@@ -20,6 +20,7 @@ export function makeGuide({tale,ui,root,onReach}){
   }
   el.addEventListener('click',()=>{
     el.blur();
+    if(eligible()&&tale.goal.rescue){cancel();onReach?.();tale.interact();return;}
     if(!near()){toggle();return;}
     cancel();
     if(tale.goal.pass||tale.goal.pickBar||tale.goal.rhythm?.rest)return;
@@ -267,13 +268,19 @@ export function makeGuide({tale,ui,root,onReach}){
         help=g.lightCue.help+(touch?' · 자동 이동 버튼':' · G 자동 이동');
       }
     }
+    if(four&&g.rescue){
+      action='도윤 곁에 남기';
+      help=touch?'아래 버튼으로 도윤 돕기':'E 도윤 돕기 · 계속 뛰면 옆문';
+    }
+    const inputKey=g.waitFlask?'':g.rescue?'E':k;
     const range=here?'도착':g.walkLeft||distance()||'경로 확인';
-    h.nav={id:g.id,title:arrival||g.label,reason:g.reason,place:place(g),range,help,near:here,key:k,walking,arrow,path:here?null:path};
+    h.nav={id:g.id,title:arrival||g.label,reason:g.reason,place:place(g),range,help,near:here,key:inputKey,walking,arrow,path:here?null:path};
     el.hidden=!!pass;
-    el.disabled=!!rest;
-    key.hidden=!k;
+    el.disabled=!!(rest||g.waitFlask);
+    key.hidden=!inputKey;
     if(rest)action=help;
-    if(key.textContent!==k)key.textContent=k;
+
+    if(key.textContent!==inputKey)key.textContent=inputKey;
     if(text.textContent!==action)text.textContent=action;
     el.classList.toggle('following',walking);el.classList.toggle('arrived',here);
   }

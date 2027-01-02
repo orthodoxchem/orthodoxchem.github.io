@@ -27,7 +27,7 @@ function free(q,p){
 function start(run={}){
   const staff=run.facts?.['1-6']?.fact==='phoneDoor';
   return {v:1,w:[11,7],m:[2,4],d:[...door],r:[9,8],phase:'watch',who:'',open:false,
-    front:false,safe:false,strap:run.escape?.strap??null,
+    front:false,safe:false,strap:run.escape?.strap??null,stayed:!!run.escape?.stayed,
     line:staff?'수첩에 표시해 둔 직원문 앞에서 도윤이 나를 불렀다. “겨울아, 바닥 좀 봐.”':
       '옷걸이에서 담요를 꺼내려는데 도윤이 불렀다. “겨울아, 문 밑 좀 봐.”'};
 }
@@ -178,7 +178,8 @@ function act(q,i){
   switch(q.phase){
     case 'watch':
       q.phase='choose';
-      return wait('문 밑에서 샌 물이 민서 자리까지 번진다. 도윤 “내가 여길 비웠다가 누가 우리 찾으러 오면?”');
+      return wait(q.stayed?'문 밑으로 샌 물이 민서 자리까지 번진다. 도윤 “아까 너, 내 옆에서 멈췄잖아. 나도 여기 잠깐만 더 있을게.”':
+        '문 밑으로 샌 물이 민서 자리까지 번진다. 도윤 “안에서 누가 두드리면… 이번엔 바로 대답하고 싶어.”');
     case 'clear':
       if(cart(q)){q.phase='roll';return wait('바퀴 잠금이 풀렸다. 도윤 “같이 밀자. 하나, 둘!”');}
       q.open=true;q.phase='reach';
@@ -199,6 +200,7 @@ function act(q,i){
       q.phase='done';
       if(cart(q)){q.d=[10,1];q.r=[...door];}else{q.d=[...door];q.r=[8,4];}
       q.line=cart(q)?'도윤이 리안 옆에 앉았다. “내가 깜빡 졸면 네가 깨워 줘.”':'리안이 내 옆에 앉아 민서의 담요를 같이 당겼다. 도윤이 문가에서 고개를 끄덕였다.';
+      q.line+=' 새벽녘, 잠긴 문 너머에서 똑, 똑. 도윤이 벌떡 일어섰다. “거기 누구 있어요?”';
       return {done:true,result:result(q)};
   }
 }
@@ -245,6 +247,7 @@ function scene(q){
   // 직원문, 아직 잠긴 안쪽 문과 대기실 난간. 바깥으로 나가는 길은 아니다.
   s+=box(341,16,38,29,'#735240',2,yellow)+box(355,22,10,10,'none',5,yellow)+
     box(353,26,14,10,yellow,1)+text(306,34,'직원문',yellow);
+  if(q.phase==='done')s+=line(334,22,325,16,yellow,2.3)+line(334,32,323,33,yellow,2.3)+text(284,54,'똑, 똑',yellow,13);
   const high=X(11),seat=Y(4),home=X(2);
   s+=box(high-14,seat-13,43,26,'#875d38',3,yellow)+line(high-10,seat+3,high+24,seat+3,'#e8bf80',3)+
     text(high+4,seat-23,'높은 벤치',yellow,13)+box(home-23,seat-12,41,24,wet?'#376d8b':'#6c6174',5,'#96b5c6')+

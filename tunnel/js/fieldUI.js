@@ -532,7 +532,10 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    }
    if(c==='>'&&c===s.focus)return finish();
    if(game.openTeam()){showHint=false;return teamView();}
-   if(game.openLab(false,api.mute)){showHint=false;return labView();}
+   if(game.openLab(false,api.mute)){
+     if(game.map.skid&&game.station==='B'&&!game.active.work.B?.length)sound('creak');
+     showHint=false;return labView();
+   }
    const shortcut=s.detour?s.returnShortcut:s.shortcut;
    const msg=game.inspect(c);
    if(!msg)return note('먼저 '+map.labels[s.focus]+' 표식까지 이동해.');
@@ -587,12 +590,12 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    const {lab,station}=game;
    const [title,why]=game.job(station);
    const top=$('.modal')?.scrollTop||0;
-   modal('lab',`<div class="kicker">${txt(game.site.name)}　 /　 ${txt(game.instrument)}</div>
+   modal('lab',`<div class="kicker">${txt(game.site.name)}　 /　 ${txt(lab.title==='산장 안테나'?'안테나 받침 · 옆면':game.instrument)}</div>
       <h2>${txt(title)}</h2>${lab.title==='드론 착륙대'?'':'<p>'+txt(why)+'</p>'}
       <p class="accent">${txt(lab.goal)}</p><div class="field-lab">${lab.view()}</div>
       <p class="lab-reply" role="status">${txt(lab.feedback||'')}</p>
       ${showHint?'<p class="clue">'+txt(lab.hint)+'</p>':''}
-      ${row(btn('hint',showHint?'힌트 접기':'힌트 보기'),btn('reset','처음 상태'),btn('back','현장으로'))}`,'lab');
+      ${row(btn('hint',showHint?'힌트 접기':(lab.mirrorKeys||lab.switchKeys||0)>=8?'힌트 보기 /':'힌트 보기 H'),btn('reset','처음 상태'),btn('back','현장으로'))}`,'lab');
    if(lastButton!==null) $('[data-lab="'+lastButton+'"]')?.focus({preventScroll:true});
    $('.modal').scrollTop=top;
  }
@@ -1065,15 +1068,23 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      if(id){e.preventDefault();if(!e.repeat)command(id);}
      return;
    }
+   if(page==='lab'&&(e.code==='Slash'||e.code==='KeyH'&&(game.lab?.mirrorKeys||game.lab?.switchKeys||0)<8)){
+     e.preventDefault();if(!e.repeat)command('hint');return;
+   }
+   if(page==='lab'&&['초소 손발전기','초소 통행 기록'].includes(game.lab?.title)){
+     const i=({KeyA:2,ArrowLeft:2,KeyD:0,ArrowRight:0,KeyW:3,ArrowUp:3,KeyS:1,ArrowDown:1,Backspace:4,KeyE:5,Enter:5})[e.code];
+     if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
+     if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
+   }
    if(page==='lab'&&game.lab?.title==='되돌아온 불빛'){
      const i=({KeyA:2,ArrowLeft:2,KeyD:0,ArrowRight:0,KeyW:3,ArrowUp:3,KeyS:1,ArrowDown:1,KeyL:4,KeyE:5,Enter:5})[e.code];
      if(i!==undefined){e.preventDefault();if(!e.repeat&&(i!==4||game.lab.lantern))manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
    }
-   if(page==='lab'&&game.lab?.mirrorKeys){
+   if(page==='lab'&&(game.lab?.mirrorKeys||game.lab?.switchKeys)){
      const lab=game.lab,i=e.code==='KeyL'&&lab.lantern?lab.mirrorKeys:
        /^Key[A-H]$/.test(e.code)?e.code.charCodeAt(3)-65:-1;
-     if(i>=0&&(i<lab.mirrorKeys||e.code==='KeyL')){
+     if(i>=0&&(i<(lab.mirrorKeys||lab.switchKeys)||e.code==='KeyL')){
        e.preventDefault();
        if(!e.repeat&&$('[data-lab="'+i+'"]:not(:disabled)'))manipulate(i);
        return;
@@ -1093,7 +1104,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
    }
-   if(page==='lab'&&['두 줄의 안내','식당의 손 그림자','빗물통 아래 시간표','내일의 두 문','송신실 미닫이문','사라진 두 줄','역 광장 물받이','지붕 위 수신기','온실 물받이','창 너머 우산','드론 착륙대'].includes(game.lab?.title)){
+   if(page==='lab'&&['두 줄의 안내','식당의 손 그림자','빗물통 아래 시간표','내일의 두 문','송신실 미닫이문','사라진 두 줄','역 광장 물받이','지붕 위 수신기','온실 물받이','창 너머 우산','드론 착륙대','산장 안테나'].includes(game.lab?.title)){
      const i=({KeyA:2,ArrowLeft:2,KeyD:0,ArrowRight:0,KeyW:3,ArrowUp:3,KeyS:1,ArrowDown:1,Backspace:4,KeyE:5,Enter:5})[e.code];
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
@@ -1112,8 +1123,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      const k=({KeyD:0,ArrowRight:0,Digit2:1,Numpad2:1,KeyA:2,ArrowLeft:2,Digit1:3,Numpad1:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
    }
-   if(page==='lab'&&['난간 점검 로봇','방송실 수색 로봇','세 지붕의 불빛','물에 잠긴 거울','대합실 탐사차','짐수레 수문','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇'].includes(game.lab?.title)&&e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
-   if(page==='lab'&&['난간 점검 로봇','끝방 수색 로봇','운반교 수색 로봇','방송실 수색 로봇','세 지붕의 불빛','물에 잠긴 거울','대합실 탐사차','짐수레 수문','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
+   if(page==='lab'&&['건널판 점검 로봇','난간 점검 로봇','방송실 수색 로봇','세 지붕의 불빛','물에 잠긴 거울','대합실 탐사차','짐수레 수문','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇'].includes(game.lab?.title)&&e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
+   if(page==='lab'&&['건널판 점검 로봇','난간 점검 로봇','끝방 수색 로봇','운반교 수색 로봇','방송실 수색 로봇','세 지붕의 불빛','물에 잠긴 거울','대합실 탐사차','짐수레 수문','시험 종','이어폰 걸쇠','하선 안내 로봇','안내판 탐사차','방수 셔터 탐사차','물속의 받침','분수대 점검 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
      if(game.lab.title==='연못 탐사정'&&(e.code==='KeyS'||e.code==='ArrowDown')){e.preventDefault();return;}
      const k=({KeyD:0,ArrowRight:0,KeyS:1,ArrowDown:1,KeyA:2,ArrowLeft:2,KeyW:3,ArrowUp:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}

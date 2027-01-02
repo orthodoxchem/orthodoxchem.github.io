@@ -49,7 +49,7 @@ export function createFieldWorld(engine,chars){
   let actionGrip=null;
   const walkAt=(x,z)=>{
     const job=actorState?.floor||actorState?.solvedFloor;
-    const height=job&&platform?.height?.(x,z,map,actorState,job.q);
+    const height=(job||map.skid)&&platform?.height?.(x,z,map,actorState,job?.q);
     if(Number.isFinite(height))return height;
     const how=repairs[x+','+z];
     return at(x,z)+(how?(how==='trace'?.023:how==='board'?.102:.076):0);
@@ -1055,6 +1055,14 @@ export function createFieldWorld(engine,chars){
         tube(x+s*.33,y+.52+.07*s,z,.028,.32,.028,white);
         tube(x+s*.33,y+.35+.07*s,z,.29,.081,.29,0xe29a43);
       }
+    }else if(day===1&&site===5&&c==='B'&&map.labels?.B==='안테나'){
+      // 정면을 열어 둔 비상 수조. 오른쪽 통 위 고정축과 왼쪽 통은 옆면 그림과 같은 위치다.
+      box(x,y+.054,z,.926,.096,.616,steel);
+      box(x,y+.197,z-.291,.925,.327,.046,0x277b9b);
+      for(const d of [-1,1])box(x+d*.449,y+.198,z,.045,.34,.609,steel);
+      box(x+.256,y+.346,z,.193,.149,.251,0x8ce4cd);
+      rod(x+.256,y+.391,z,x+.256,y+.475,z,.061,steel);
+      light(x,y+.33,z+.281,.858,.015,.016,0x68dffc);
     }else if(map.labels?.[c]==='수조'&&day===9&&site===3&&c==='A'){
       // 세 수조는 부표와 수면을 각각 움직이므로 별도 모델로 조립한다.
     }else if(map.labels?.[c]==='수조'){
@@ -1087,11 +1095,17 @@ export function createFieldWorld(engine,chars){
       light(x,y+.368,z+.123,.123,.05,.022,0x7cf6ff);
       rod(x-.105,y+.4,z-.071,x-.105,y+.574,z-.071,.024,black);
       light(x-.105,y+.583,z-.071,.049,.048,.05,amber);
-    }else if(map.labels?.[c]==='탐사차'){
+    }else if(map.labels?.[c]==='탐사차'||map.skid&&c==='B'){
       box(x,y+.198,z,.46,.23,.64,amber);
       for(const s of [-1,1])for(const d of [-1,1])tube(x+s*.28,y+.15,z+d*.245,.24,.139,.24,black,PI/2);
       tube(x,y+.414,z,.061,.38,.061,steel);box(x,y+.61,z,.264,.13,.18,white);
       light(x,y+.61,z+.095,.141,.072,.02,0x7cf6ff);
+      if(map.skid&&c==='B'){
+        // 노란 차체 뒤쪽에 접어 둔 롤러와 양쪽 지지대.
+        for(const d of [-1,1])rod(x+d*.162,y+.30,z-.19,x+d*.162,y+.496,z-.23,.058,steel);
+        rod(x-.204,y+.504,z-.23,x+.204,y+.504,z-.23,.13,black);
+        rod(x-.084,y+.504,z-.23,x+.084,y+.504,z-.23,.133,0x73f1d2,'lit');
+      }
     }else{
       const station=c==='A';
       box(x,y+.35,z,.655,.7,.476,station?0x4b687b:0xb57934);
@@ -1182,7 +1196,7 @@ export function createFieldWorld(engine,chars){
   }
   function board(rows){
     terrain?.dispose();
-    const f=actorState?.floor||actorState?.solvedFloor;
+    const f=actorState?.floor||actorState?.solvedFloor||(map.skid&&{q:platform.start(map,actorState)});
     const b=batch(),{box,part,rock,light,rod}=b;
     const pineWall=[1,2,5,11,12,13].includes(day),port=day===7||day===8;
     function blocksDrone(x,z){
@@ -1197,6 +1211,18 @@ export function createFieldWorld(engine,chars){
       const custom=f&&platform?.hide(x,z,map,actorState,f.q);
       if(!(custom&&platform.height))box(x,top*.5-.19,z,.996,top+.38,.996,shade(floor,.918+n*.14));
       if(custom)continue;
+      if(map.skid&&x===map.marks.B[0]&&z===map.marks.B[1]-1&&c==='#'){
+        // 점검구 너머가 서쪽 끝이다. 벽은 낮은 로봇만 지날 수 있다.
+        const y0=at(x,z+1);
+        box(x,y0+.02,z,.99,.056,.998,steel);
+        for(const d of [-1,1]){
+          box(x+d*.424,y0+.419,z,.146,.795,.934,stone);
+          light(x+d*.264,y0+.055,z,.05,.034,.988,0xffb746);
+        }
+        box(x,y0+.864,z,.994,.151,.952,steel);
+        for(let i=-1;i<=1;i++)light(x+i*.23,y0+.868,z+.486,.11,.041,.029,0xffbd60);
+        continue;
+      }
       if(map.wetRail&&x===map.marks.A[0]-1&&z===map.marks.A[1]&&c==='#'){
         // 1-3 서쪽 돌담. 주황 끈은 난간에 걸려 있고 물받이를 이으면 앞쪽 턱만 드러난다.
         const Y=at(x+1,z),tag=z-.24,X=x+.133;
@@ -1289,6 +1315,21 @@ export function createFieldWorld(engine,chars){
     for(const pin of markers){
       pin.model=new T.Group();scene.add(pin.model);
       const b=batch(pin.model);equipment(b,pin.c,0,0,0);keep(b.finish());
+      if(day===1&&site===5&&pin.c==='B'&&map.labels?.B==='안테나'){
+        pin.mast=new T.Group();pin.mast.name='산장 · 수신 안테나';
+        pin.mast.position.set(.256,.475,0);pin.model.add(pin.mast);
+        const m=batch(pin.mast);
+        m.box(-.256,0,0,.76,.048,.117,steel);
+        m.box(-.512,-.043,0,.185,.06,.205,black);
+        m.rod(-.256,0,0,-.256,.55,0,.04,white);
+        for(let i=0;i<2;i++)m.box(-.256,.32+.144*i,0,.246+.17*i,.027,.03,white);
+        m.light(-.256,.553,0,.069,.068,.066,amber);keep(m.finish());
+        pin.drum=new T.Group();pin.drum.name='산장 · 노란 부력통';pin.model.add(pin.drum);
+        const cup=batch(pin.drum);
+        cup.box(0,0,0,.197,.144,.258,amber);cup.box(-.102,0,0,.027,.059,.074,black);
+        for(const x of [-.061,.061])cup.box(x,0,0,.024,.15,.265,0xa66631);
+        keep(cup.finish());
+      }
       if(day===9&&site===3&&pin.c==='A')fountain=installFountain({T,pin,map,scene,batch,keep,at});
       if(day===4&&site===4&&pin.c==='B'){
         // 북쪽 통로에서 로봇 뒤로 보이는 꽃집 호출벨. 다가가기 전부터 꽃술이 깜박인다.
@@ -1560,6 +1601,13 @@ export function createFieldWorld(engine,chars){
         pitch=lerp(pitch,Math.atan2(p.y-first.position.y,D)*.63,blend);
       }
       first.rotation.set(pitch,yaw-PI,0,'YXZ');
+      if(map.skid&&stop==='B'&&!s.lookAway&&s.dir===s.entry&&!s.visited.includes('B')){
+        const t=clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1);
+        first.position.x=lerp(first.position.x,s.x+.4,t);first.position.z=lerp(first.position.z,s.z+.89,t);
+        const a=first.rotation.y;
+        first.rotation.y=a+Math.atan2(Math.sin(.34-a),Math.cos(.34-a))*t;
+        first.rotation.x=lerp(pitch,-.48,t);
+      }
       if(map.wetRail&&!s.lookAway&&stop==='A'&&s.entry===2&&s.dir===2&&!s.visited.includes('A')){
         // 북쪽 파편을 치우고 내려오면 난간이 오른쪽에 있다. 키를 돌려 볼 때는 풀어 준다.
         const t=clamp(1-Math.hypot(px-s.x,pz-s.z)*2,0,1);
@@ -1707,6 +1755,11 @@ export function createFieldWorld(engine,chars){
         m.model.position.set(x+dx,y,z+dz);m.model.visible=!done&&!task;
         if(drone?.card&&c==='B')m.model.visible=false;
         if(m.flower)m.flower.visible=elapsed%1.65<.71||elapsed%1.65>1.53;
+        if(m.mast){
+          m.model.visible=!task&&(!done||!here);
+          m.mast.rotation.z=s.mastRaised?0:.244;
+          m.drum.position.set(-.256,s.mastRaised?.33:.175,0);
+        }
         m.model.rotation.y=here&&fp?a-PI:0;
         m.model.scale.setScalar(pair?.56:here?.78:1);
         if(!fp&&c==='>')m.model.scale.y=.65;
@@ -1761,11 +1814,11 @@ export function createFieldWorld(engine,chars){
     const W=R.domElement?.clientWidth||size.x||1280,H=R.domElement?.clientHeight||size.y||720;
     actorState=s;
     const stage=s.floor||s.solvedFloor;
-    platform=stage?floorFor(map):null;
+    platform=stage||map.skid?floorFor(map):null;
     // 발판을 조작하다가 다른 단서를 먼저 보러 갈 수 있다. 구조물은 남기고 손과 카메라는 풀어 준다.
     const active=!!s.floor&&s.floor.focus===s.focus;
     actionGrip=active?platform?.grip?.(stage.q,map,s):null;
-    const rows=s.tiles||map.tiles,stamp=rows.join('')+(s.rescue?'*':'')+(map.wetRail&&s.visited.includes('B')?'턱':'')+
+    const rows=s.tiles||map.tiles,stamp=rows.join('')+(s.rescue?'*':'')+(map.skid&&s.skid?'분필':'')+(map.wetRail&&s.visited.includes('B')?'턱':'')+
       (stage?JSON.stringify(stage.q)+(stage.meter||'')+(stage.actors&&platform?.key!=='14-6'?s.x+','+s.z:''):'');
     if(layout!==stamp){layout=stamp;level=s.level||map.level||[];repairs=s.repairs||{};board(rows);}
     const step=Math.max(0,Math.min(.09,dt)),e=1-Math.exp(-18*step);

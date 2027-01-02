@@ -84,6 +84,22 @@ function draw(b,at,map,s,q){
       if(lit)for(const dir of [-1,1])light(x+dir*.329,y+.039,6.59,.046,.05,.4,0xffffff,rot);
     }
   }
+  if(map.skid){
+    // 3kg 쪽 끝의 고무 조각. 가장 기울었을 때도 바닥을 뚫지 않고 휘어져 닿는다.
+    const base=top(1)-.086,tip=Math.max(.152,base-.043);
+    box(1,.132,6.598,.65,.041,.263,steel);
+    box(1,base,6.615,.42,.028,.229,0xb06032);
+    for(const x of [.93,1.07]){
+      rod(x,base,6.66,x,tip,6.717,.034,0x9b422a);
+      light(x,.158,6.60,.044,.008,.25,0xe9744f);
+      light(x,.206,6.976,.037,.008,.405,0xe9744f);
+    }
+    // 핀을 내리기 전에는 같은 파도의 일부만 보인다.
+    if(q.stage<6&&s.skid)for(let i=5;i<13;i++){
+      const point=k=>[5.17-k*.035,.217,7.14+.119*Math.sin(k*.48)];
+      rod(...point(i),...point(i+1),.019,0x7de4ff,'lit');
+    }
+  }
   box(6,.196,6.622,.72,.4,.54,steel);
   for(const [x,colour,n] of [[left,gold,3],[right,blue,5]]){
     const y=top(x);

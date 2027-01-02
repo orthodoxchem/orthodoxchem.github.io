@@ -156,10 +156,11 @@ export function* windowBrake(t,q,{focus,reach,slide}){
     if(!b.drops)yield* say(22,'이쪽이야! 나 잡고 있을게. 고리 좀 봐 줘!');
     b.stage='pin';
     const ok=yield* reach([mark(1),20.56,1.36],'민서와 이동등 고정하기',
-      ['창으로 한 발 다가가서 노란 걸쇠에 이동등을 걸어. 그래야 네가 자리를 떠도 도윤이가 손잡이를 볼 수 있어.'],{
+      ['창틀에 바짝 붙어 노란 걸쇠에 이동등을 걸어. 그래야 네가 자리를 떠도 도윤이가 손잡이를 볼 수 있어.'],{
         // 자동 이동은 창틀의 걸쇠와 유리 너머 도윤의 손잡이를 함께 향한다.
-        r:.39,place:'노란 걸쇠',reason:'도윤이가 손잡이를 놓치지 않게 불빛을 고정하자',arrival:'노란 걸쇠에 이동등 걸기',face:[bars[1],20.97],
+        r:.39,place:'노란 걸쇠',reason:'창틀에 붙어야 걸쇠에 손이 닿는다',arrival:'노란 걸쇠에 이동등 걸기',face:[bars[1],20.97],
         atHint:'창틀의 노란 걸쇠야. 이동등을 여기 걸고 고리로 돌아가자.',
+        away(){U('toast','차민서',Math.abs(me.x-mark(1))>.39?'불이 옆으로 새! 두 줄 띠 쪽으로 와.':'조금만 더! 이대로 창틀에 바짝 붙어.',1.8);return true;},
         tick(g,dt){
           light(q.lamp+clamp(me.x+.46-q.lamp,-dt*3.8,dt*3.8),dt);
           return Math.abs(q.lamp-bars[1])<.97;
