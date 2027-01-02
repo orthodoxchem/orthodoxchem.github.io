@@ -209,6 +209,7 @@ export function makeGuide({tale,ui,root,onReach}){
     if(four&&!here&&!walking&&!direct&&path?.length>2&&point===path[0]&&canRoundCorner(path[1]))point=path[1];
     const corridor=four&&path&&!here&&!walking&&!direct?cafeTurn(g):null;
     if(corridor)point=corridor.p;
+    if(four&&g.untilRow&&!here&&!walking)point=[44.07,17.5];
     const ahead=corridor&&Math.abs(wrap(Math.atan2(point[1]-sim.me.y,point[0]-sim.me.x)-view.yaw))<Math.PI/8;
     let pathHint=here?'':direct?'직진':ahead&&corridor.turn?Math.max(1,Math.round(.75*corridor.turn))+'m 직진 후 오른쪽':direction(point,four);
     let arrow='';
@@ -307,6 +308,11 @@ export function makeGuide({tale,ui,root,onReach}){
     if(!target||target!==g||!eligible()){cancel();return;}
     const me=sim.me;
     function face(x,y,pitch){
+      // 가방을 붙든 채 옆으로 밀 때는 손잡이를 보며 옆걸음한다.
+      if(tale.S?.pushBag){
+        inp.ax=me.x+3*Math.cos(view.yaw);inp.ay=me.y+3*Math.sin(view.yaw);
+        return;
+      }
       const d=Math.hypot(x-me.x,y-me.y);
       if(d>.18)view.yaw+=wrap(Math.atan2(y-me.y,x-me.x)-view.yaw)*(1-Math.exp(-dt*8));
       view.pitch+=(pitch-view.pitch)*(1-Math.exp(-dt*6));

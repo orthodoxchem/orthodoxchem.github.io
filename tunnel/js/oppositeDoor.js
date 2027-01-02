@@ -223,10 +223,16 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
     art.dispose();prior?.dispose();S.windowRail=null;
   }};
   if(!replay){
+    const aisle=['통로 끝 오른쪽, 리안이 잡은 옆문을 넘어 열차 밖으로 나가.','정비로까지 한 발 더 나가야 해.'];
+    const end=['끝문은 막혔어. 한 걸음 돌아와서 리안이 있는 옆문으로 나가.'];
     yield* cross([74.23,19.55,1.2],'사다리 쪽 옆문으로 함께 나오기',{
-      '5호차':['통로 끝 오른쪽, 리안이 잡은 옆문을 넘어 열차 밖으로 나가.','정비로까지 한 발 더 나가야 해.'],
-      outside:['열차 옆 노란 이동등 앞으로 가.']
-    },{r:.73,pass:true,reason:'리안이 문을 버티는 동안 셋이 함께 나가자'});
+      get '5호차'(){return me.x>=75?end:aisle;},
+      outside:['리안이 잡은 문을 지나 정비로까지 한 걸음 더 나가.']
+    },{r:.73,pass:true,reason:'리안이 문을 버티는 동안 셋이 함께 나가자',
+      tick(g){
+        // 옆문은 두 칸 너비다. 왼쪽 문설주에 붙어 걸어도 같은 턱을 넘는다.
+        if(me.x>73&&me.x<75&&me.y>=18.82){g.x=me.x;g.y=me.y;}
+      }});
     stop();catchUp=true;
     const lock=S.lock;
     yield* closeExit(t,q,partners,()=>arrived,seal);

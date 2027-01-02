@@ -1,7 +1,14 @@
 // 탐색 중에만 보이는 고정 방향 지도. 전투에서는 다른 참가자 정보를 조회하지 않는다.
 import {G,clamp,store} from './const.js';
 const {T,W,H}=G, AQUA='#75f7db', SUN='#ffce71', SKY='#99c8ff', ROSE='#ff98b1', WHITE='#fff9e9', INK='#0b1925';
-const tau=Math.PI*2;
+const tau=Math.PI*2,LOCKED='#ff735e';
+// 3호차 앞쪽 옆문은 손전등을 찾는 동안만 닫힌다. 통행 판정과 같은 두 칸을 읽는다.
+function sideTiles(ctx){
+ const {sim,story}=ctx,car=sim.cars[2];
+ if(!story?.four||!sim.story||sim.multiplayer||!car)return 0;
+ const i=car.y0*W+car.x0+9;
+ return (sim.t[i]===T.HULL?1:0)|(sim.t[i+1]===T.HULL?2:0);
+}
 // 새 본편에서 구조 신호를 보낸 세 사람만 지도에 남긴다.
 const companions=new Set([1,13,22]);
 const css=`
@@ -47,7 +54,7 @@ body:has(#ui:not([data-mode=play]),#ui[hidden],#ui.is-vn,#ui.is-paused,#ui .moda
 }
 `;
 
-function atlas(sim){
+function atlas(sim,side){
  const tile=10,c=document.createElement('canvas');c.width=W*tile;c.height=H*tile;
  const p=c.getContext('2d');p.scale(tile,tile);
  const box=(x,y,w,h,col)=>{p.fillStyle=col;p.fillRect(x,y,w,h);};
@@ -70,6 +77,14 @@ function atlas(sim){
   }
   if(!room)for(const x of [a.x0,a.x1])for(let y=a.y0;y<=a.y1;y++){
    if(sim.t[y*W+x]===T.CAR)box(x+.31,y,.38,1,AQUA);
+  }
+ }
+ if(side){
+  const car=sim.cars[2];
+  for(let k=0;k<2;k++)if(side&(1<<k)){
+   const x=car.x0+9+k;
+   box(x,car.y0+.1,1,.8,INK);
+   box(x,car.y0+.24,1,.52,LOCKED);
   }
  }
  return c;
@@ -98,12 +113,13 @@ export function createMinimap(){
  let folded=store.get('mapFolded',false)===true;
  const get=s=>root.querySelector(s),canvas=get('canvas'),g=canvas.getContext('2d');
  const here=get('.tm-here'),task=get('.tm-task'),action=get('.tm-k span'),range=get('.tm-range'),legend=get('.tm-key');
- let sim,me,map,gate,counter,goal,path,ctx,battle,full=false,vertical=false,dirty=true,key='',frame=0,reroute=0,relayout=0,screen='';
+ let sim,me,map,gate,counter,side,goal,path,ctx,battle,full=false,vertical=false,dirty=true,key='',frame=0,reroute=0,relayout=0,screen='';
  let w,h,scale,ox,oy,small;
  const label=(el,msg)=>{if(el.textContent!==msg)el.textContent=msg;};
  const xy=(x,y)=>vertical?[ox-y*scale,oy+x*scale]:[ox+x*scale,oy+y*scale];
  function keyItems(){
   const items=[[WHITE,'나'],[AQUA,'문','gate'],['#a0e4ff','차창','gate']];
+  if(side)items.push([LOCKED,'잠긴 문','gate']);
   if(battle)items.push(['#eb6e76','위험 구역','diamond'],['#85e3af','안전 경계','gate'],['#76cafa','다음 경계','gate']);
   else items.push([SKY,'친구'],[ROSE,'리안'],[SUN,'목표','diamond'],[SUN,'경로','gate']);
   legend.innerHTML=items.map(([color,name,cls=''])=>'<span><i class="'+cls+'" style="--dot:'+color+'"></i>'+name+'</span>').join('');
@@ -211,7 +227,7 @@ export function createMinimap(){
    label(task,gap>0?'안전 구역까지':'안전 구역 폭');
    label(range,Math.ceil(.75*(gap>0?gap:sim.zone.R-sim.zone.L))+' m');
   }else{label(task,'주변 탐색');label(range,'');}
-  root.setAttribute('aria-label',here.textContent+' · '+task.textContent+' '+range.textContent+' · '+action.textContent);
+  root.setAttribute('aria-label',here.textContent+' · '+task.textContent+' '+range.textContent+(side?' · 3호차 옆문 잠김':'')+' · '+action.textContent);
   if(!h)return;
   const pad=full?10:0;
   scale=full?Math.min((w-pad*2)/(vertical?H:W),(h-pad*2)/(vertical?W:H)):w/(small?18:24);
@@ -335,10 +351,12 @@ export function createMinimap(){
  function update(context,enabled,target){
   if(!enabled||!context?.sim||context.paused||context.quiz||context.story?.talk){hide();return;}
   ctx=context;
-  if(sim!==ctx.sim||gate!==ctx.sim.fourGate||counter!==ctx.sim.counterGate){
+  const changed=sim!==ctx.sim||gate!==ctx.sim.fourGate||counter!==ctx.sim.counterGate;
+  const nextSide=sideTiles(ctx);
+  if(changed||side!==nextSide){
    counter=ctx.sim.counterGate;
-   sim=ctx.sim;gate=sim.fourGate;map=atlas(sim);battle=!!sim.multiplayer||!sim.story;
-   key='';dirty=true;full=false;keyItems();
+   sim=ctx.sim;gate=sim.fourGate;side=nextSide;map=atlas(sim,side);battle=!!sim.multiplayer||!sim.story;
+   key='';dirty=true;if(changed)full=false;keyItems();
   }
   me=sim.me;
   const hidden=ctx.story?.four&&target?.ent&&(!companions.has(target.ent.id)||target.ent.inactive||!target.ent.alive);

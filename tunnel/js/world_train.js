@@ -256,12 +256,34 @@ export async function buildTrain(engine, sim, env) {
   }
   mats.weave=tex.mat('fabric',{vertexColors:true,map:null,roughness:.96,normalScale:V2(.62)});
 
+  // 세계는 한 번만 만들고 본편, 재시작, 대전마다 다른 Sim을 사용한다.
+  // 문틀과 표시는 미리 만들되 통행을 판정한 타일 쪽만 그린다.
+  let active=sim;
+  const gates=[];
+  const current=(x,z)=>active.t[(z|0)*W+(x|0)];
   for (let ci = 0; ci < sim.cars.length; ci++) {
     const c = sim.cars[ci], cafe = c.name === '카페칸', cargo = c.name === '화물칸', b = new Builder(TILES);
+    const g=new THREE.Group(),opt={name:'car'+(ci+1),cast:['paint','weave','wood','soft']};
+    g.name=opt.name;
+    function gate(col,row,draw){
+      const parts=[false,true].map(closed=>{
+        const part=new Builder(TILES),group=new THREE.Group();
+        draw(part,closed);
+        group.name=g.name+'_'+col+'_'+row+(closed?'_closed':'_open');
+        for(const mesh of part.meshes(mats,opt))group.add(mesh);
+        g.add(group);
+        return group;
+      });
+      const sync=()=>{
+        const open=current(col,row)===T.CAR;
+        parts[0].visible=open;parts[1].visible=!open;
+      };
+      sync();gates.push(sync);
+    }
     const xa = c.x0 + .5, xb = c.x1 + .5, za = c.y0 + .5, zb = c.y1 + .5, eav = FH + m(2.36), crown = FH + m(2.78), bot = m(.22), y = v => FH + v;
     const body = cargo ? [.42, .47, .5] : [.93, .91, .86], band = [.62, .13, .12], inC = cargo ? 'metal' : 'panel';
     // ── 긴 벽: 칸마다 벽 / 창 / 문 ──
-    const wallRun = (z, s, row) => {        // s: 바깥쪽 방향 (-1: 북, +1: 남)
+    const wallRun = (b, z, s, row, tAt) => {        // s: 바깥쪽 방향 (-1: 북, +1: 남)
       const zo = z + s * WT / 2, zi = z - s * WT / 2, fo = s < 0 ? 'z' : 'Z', fi = s < 0 ? 'Z' : 'z';
       const slab = (x0, x1, y0, y1, edge = '') => { // 겉(도장)과 안(패널)
         b.tint(...body); b.box('paint', x0, y0, Math.min(zo, z), x1, y1, Math.max(zo, z), fo + edge, 1); b.tint(cargo ? .9 : 1); if (y1 > FH) b.box(inC, x0, Math.max(FH, y0), Math.min(zi, z), x1, y1, Math.max(zi, z), fi + edge, 1); };
@@ -286,18 +308,45 @@ export async function buildTrain(engine, sim, env) {
           b.hex(0xd2d4cb);b.cbox('soft',x-.074,y(DOORH*.5),zi-s*.025,.16,DOORH,.04);
           b.hex(0xffd23c);b.cbox('soft',x+(tAt(x+1,row)===T.CAR?1:.5),FH+.012,z,tAt(x+1,row)===T.CAR?2:1,.02,.12,'Y');
           b.tint(1);
-          if(!cargo)b.decal('guide',cards.exit,x+(tAt(x+1,row)===T.CAR?1:.5),y(DOORH)+.145,zi-s*.115,0,-s,.89,.205);
+          if(!cargo){
+            const pair=tAt(x+1,row)===T.CAR;
+            const sign=(part,closed)=>{
+              part.tint(1);
+              part.decal('guide',closed?cards.shut:cards.exit,x+(pair?1:.5),y(DOORH)+.145,zi-s*.115,0,-s,.89,.205);
+              if(pair)part.box(closed?'red':'green',x+.7,y(DOORH)+.06,zi-s*.05-.02,x+1.3,y(DOORH)+.24,zi-s*.05+.02,'zZ');
+            };
+            // 가방이 낀 3호차 문짝은 sideLatch가 그린다. 표지만 통행 여부를 따른다.
+            if(ci===2&&s<0&&x===c.x0+9)gate(x,row,sign);
+            else sign(b,false);
+          }
         }
         // 디딤판
         b.tint(.55); b.box('metal', x, 0, s < 0 ? c.y0 - .15 : zo, x + 1, FH * .52, s < 0 ? zo : c.y1 + 1.15, 'xXYzZ');
-        if (first && !cargo && tAt(x + 1, row) === T.CAR) { b.tint(1); b.box('green', x + .7, y(DOORH) + .06, zi - s * .05 - .02, x + 1.3, y(DOORH) + .24, zi - s * .05 + .02, 'zZ'); }
       }
       const dn = D['car' + (ci + 1)]; if (dn) { b.tint(1); b.decal('decal', dn.uv, c.x0 + 1.45, y(m(1.45)), zo + s * .02, 0, s, m(.42), m(.21)); }
     };
-    wallRun(za, -1, c.y0); wallRun(zb, 1, c.y1);
+    if(ci===4){
+      // 북쪽은 낙석으로 두 출입구가 함께 막힌다. 남쪽 옆문과 서쪽의 유리문은 그대로 둔다.
+      gate(c.x0+2,c.y0,(part,closed)=>{
+        const north=(x,z)=>closed&&tAt(x,z)===T.CAR?T.HULL:tAt(x,z);
+        wallRun(part,za,-1,c.y0,north);
+        if(!closed)return;
+        const z=za+WT/2;
+        for(const x of [c.x0+3,c.x0+10]){
+          if(tAt(x,c.y0)!==T.CAR)continue;
+          part.hex(0x304152);part.cbox('soft',x,y(DOORH*.5),z+.025,1.998,DOORH,.049);
+          for(const s of [-1,1]){
+            part.hex(0xa9b9bc);part.cbox('soft',x+.484*s,y(DOORH*.5),z+.067,.926,DOORH*.96,.041);
+            part.tint(1);part.cbox('red',x+.484*s,y(m(1.95)),z+.11,.48,.055,.03);
+          }
+          part.decal('guide',cards.shut,x,y(m(1.44)),z+.115,0,1,1.28,.297);
+        }
+      });
+    }else wallRun(b,za,-1,c.y0,tAt);
+    wallRun(b,zb,1,c.y1,tAt);
     // ── 끝벽 (가운데 통로문) ──
-    for (const [x, s, col] of [[xa, -1, c.x0], [xb, 1, c.x1]]) {
-      const open = tAt(col, c.y0 + 3) === T.CAR, zd0 = c.y0 + 3, zd1 = c.y0 + 4, xo = x + s * WT / 2, xi = x - s * WT / 2, f = s < 0 ? 'x' : 'X', g = s < 0 ? 'X' : 'x';
+    function endWall(b,x,s,open){
+      const zd0 = c.y0 + 3, zd1 = c.y0 + 4, xo = x + s * WT / 2, xi = x - s * WT / 2, f = s < 0 ? 'x' : 'X', g = s < 0 ? 'X' : 'x';
       const slab = (z0, z1, y0, y1, e = '') => { b.tint(...body); b.box('paint', Math.min(x, xo), y0, z0, Math.max(x, xo), y1, z1, f + e, 1); b.tint(cargo ? .9 : 1); if (y1 > FH) b.box(inC, Math.min(x, xi), Math.max(FH, y0), z0, Math.max(x, xi), y1, z1, g + e, 1); };
       if (open) { slab(za, zd0, bot, eav, 'Z'); slab(zd1, zb, bot, eav, 'z'); slab(zd0, zd1, y(DOORH), eav, 'y'); b.tint(.35); for (const z of [zd0 - .05, zd1 - .05]) b.box('metal', Math.min(xo, xi) - .02, FH, z, Math.max(xo, xi) + .02, y(DOORH), z + .1, 'xXzZ'); b.tint(.5); b.box('metal', s < 0 ? c.x0 - .15 : xo, 0, zd0, s < 0 ? xo : c.x1 + 1.15, FH * .52, zd1, 'xXYzZ'); // 디딤판
         b.tint(.5); for (let k = 0; k < 4; k++) { const q = xo + s * (.07 + k * .13); b.box('dark', q - .03, FH - .06, zd0 - .2, q + .03, y(DOORH) + .15, zd0 - .06, 'xXzZ'); b.box('dark', q - .03, FH - .06, zd1 + .06, q + .03, y(DOORH) + .15, zd1 + .2, 'xXzZ'); b.box('dark', q - .03, y(DOORH) + .02, zd0 - .2, q + .03, y(DOORH) + .15, zd1 + .2, 'xXzZyY'); } }
@@ -325,6 +374,9 @@ export async function buildTrain(engine, sim, env) {
       }
       b.tint(1);
     }
+    endWall(b,xa,-1,tAt(c.x0,c.y0+3)===T.CAR);
+    if(ci===4)gate(c.x1,c.y0+3,(part,closed)=>endWall(part,xb,1,!closed));
+    else endWall(b,xb,1,tAt(c.x1,c.y0+3)===T.CAR);
     // ── 지붕과 천장 ──
     { const n = 10, roof = b.bk('paint'), base = roof.p.length / 3, nx = 12; b.tint(body[0] * .7, body[1] * .7, body[2] * .72);
       for (let j = 0; j <= n; j++) for (let i = 0; i <= nx; i++) { const a = j / n * Math.PI, z = (za + zb) / 2 - Math.cos(a) * ((zb - za) / 2 + WT / 2), yy = eav + Math.sin(a) * (crown - eav), x = xa + (xb - xa) * i / nx, ny = Math.sin(a) * 1.6, nz = -Math.cos(a), l = Math.hypot(ny, nz); roof.p.push(x, yy, z); roof.n.push(0, ny / l, nz / l); roof.u.push(x / m(2), z / m(2)); roof.c.push(...b.c); }
@@ -475,22 +527,25 @@ export async function buildTrain(engine, sim, env) {
     }
     if (c.name === '5호차') { const f = A.fan5, fy = y(CEIL); b.tint(.35); b.box('metal', f.x - .75, fy - .12, f.z - .75, f.x + .75, fy - .02, f.z + .75, 'xXzZ'); b.tint(.08); b.box('dark', f.x - .7, fy - .03, f.z - .7, f.x + .7, fy - .025, f.z + .7, 'y'); b.tint(.75); for (let q = 0; q < 11; q++) b.box('steel', f.x - .7, fy - .12, f.z - .68 + q * .133, f.x + .7, fy - .1, f.z - .64 + q * .133, 'yzZ'); b.hex(0xffd23c); for (const s of [-1, 1]) b.box('soft', f.x + s * .8 - .03, fy - .125, f.z - .8, f.x + s * .8 + .03, fy - .02, f.z + .8, 'y'); }
 
-    const g = new THREE.Group(); g.name = 'car' + (ci + 1); for (const me of b.meshes(mats, { name: 'car' + (ci + 1), cast: ['paint','weave','wood','soft'] })) g.add(me);
+    for(const mesh of b.meshes(mats,opt))g.add(mesh);
     // 탈선으로 살짝 기운 차체
     const roll = (hash(ci, 77) - .5) * .022, cx = (xa + xb) / 2, cz = (za + zb) / 2; g.position.set(cx, FH, cz); g.rotation.x = roll; for (const me of g.children) me.position.set(-cx, -FH, -cz); g.updateMatrixWorld(true); out.push(g);
   }
 
   function heightAt(x, z) {
-    const step=sim.stepHeight?.(x,z);
+    const step=active.stepHeight?.(x,z);
     if(step!=null)return step;
     for (let k = 0; k < sim.cars.length; k++) {
       const c = sim.cars[k]; if (x < c.x0 - .6 || x > c.x1 + 1.6 || z < c.y0 - .6 || z > c.y1 + 1.6) continue;
       if (x >= c.x0 + .5 && x <= c.x1 + .5 && z >= c.y0 + .5 && z <= c.y1 + .5) return FH;
       const row = z < c.y0 + .5 ? c.y0 : z > c.y1 + .5 ? c.y1 : -1, col = x < c.x0 + .5 ? c.x0 : x > c.x1 + .5 ? c.x1 : -1;
-      if (row >= 0 && col < 0 && tAt(x, row) === T.CAR) return FH * smooth(-.55, .45, row === c.y0 ? z - c.y0 : c.y1 + 1 - z);
-      if (col >= 0 && row < 0 && tAt(col, z) === T.CAR) return FH * smooth(-.55, .45, col === c.x0 ? x - c.x0 : c.x1 + 1 - x);
+      if (row >= 0 && col < 0 && current(x,row) === T.CAR) return FH * smooth(-.55, .45, row === c.y0 ? z - c.y0 : c.y1 + 1 - z);
+      if (col >= 0 && row < 0 && current(col,z) === T.CAR) return FH * smooth(-.55, .45, col === c.x0 ? x - c.x0 : c.x1 + 1 - x);
     }
     return null;
   }
-  return { meshes: out, lamps, heightAt, update(dt, ctx) { const far = engine.quality === 'low' ? 38 : engine.quality === 'mid' ? 62 : 90; for (let k = 0; k < out.length; k++) { const c = sim.cars[k], d = Math.max(c.x0 - ctx.view.x, ctx.view.x - c.x1 - 1, 0); out[k].visible = d < far; } } };
+  return { meshes: out, lamps, heightAt, update(dt, ctx) {
+    active=ctx.sim||sim;
+    for(const sync of gates)sync();
+    const far = engine.quality === 'low' ? 38 : engine.quality === 'mid' ? 62 : 90; for (let k = 0; k < out.length; k++) { const c = sim.cars[k], d = Math.max(c.x0 - ctx.view.x, ctx.view.x - c.x1 - 1, 0); out[k].visible = d < far; } } };
 }

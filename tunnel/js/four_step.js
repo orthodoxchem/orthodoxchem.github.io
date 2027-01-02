@@ -2,6 +2,7 @@
 import { clamp, smooth, m } from './const.js';
 import { waterDepth } from './flood.js';
 import { cafeSignal } from './cafeSignal.js';
+import { releaseBag } from './sideLatch.js';
 import { pivot, pin, hold, span, deckY, localStep, stepHeight, stepTip, createStepArt, cafeDoors } from './stepArt.js';
 
 const near=[44.48,13.23,.54],brace=[45.47,13.39],far=[...pin,.63];
@@ -80,11 +81,12 @@ export function* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm}){
     shift(me,near[0],near[1],-.27);put(1,...brace,null,-.84);
     view.yaw=-.27;view.pitch=-.4;q.angle=.352;q.drop=.135;
   }else{
-    flood(.015,.28,53,warning);follow();
+    flood(.015,.28,F.caught?61:53,warning);follow();
+    if(F.caught)yield* releaseBag(t,{focus,reach});
     let section='';
     yield* reach(near,'3호차 왼쪽 옆문으로 나가기',
       ['통로를 따라 마지막 좌석을 지나 왼쪽으로 돌아.','바닥에 이어지는 물빛 고리가 옆문까지 가.'],
-      {r:.64,pass:true,place:'3호차 옆문',reason:'옆 칸에서 누가 두 번 두드렸다',
+      {r:.64,pass:true,place:'3호차 옆문',reason:'열린 옆문을 지나 매점 쪽 소리를 따라가자',
         tick(g){
           const zone=me.x<43.28?'aisle':me.y>15.75?'turn':Math.abs(me.x-44.5)>.62?'edge':'exit';
           if(zone!==section){
@@ -171,11 +173,22 @@ export function* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm}){
     const start=Math.max(.001,q.angle),from=me.y;
     const target=pin[1]-.24;
     const ok=yield* reach(far,'고리를 매점 문 아래 노란 턱에 걸기',
-      ['손을 뻗은 채로 매점 쪽을 향해 걸어.','닫힌 문 바로 아래 노란 받침에 발판을 걸자.'],
-      {r:.37,pass:true,place:'매점 문 아래',reason:'발판을 걸어야 리안이 건널 수 있다',
-        away(){U('toast','홍리안','주황 고리를 든 채로 노란 턱까지 걸어와! 내가 이쪽을 잡고 있을게.',2.1);return true;},
+      ['고리는 잡고 있어. 노란 받침까지 발판을 끌고 가자.','문 아래 노란 받침 앞까지 걸으면 고리가 걸려.'],
+      {r:.42,pass:true,place:'매점 문 아래',reason:'발판을 걸어야 리안이 건널 수 있다',
+        away(){U('toast','홍리안','고리 잡았지? 노란 받침까지 한 걸음만 더!',2.1);return true;},
         tick(g,dt){
           const k=clamp((me.y-from)/Math.max(.32,target-from),0,1);
+          const dx=pin[0]-me.x,dz=pin[1]-me.y;
+          // 고리를 든 동안에는 시선이 돌아가도 현재 방향에서 밟을 키를 가리킨다.
+          const i=(Math.round(4*(Math.atan2(dz,dx)-view.yaw)/Math.PI)%8+8)%8;
+          const foot=['앞으로','오른쪽 앞으로','오른쪽으로','오른쪽 뒤로','뒤로','왼쪽 뒤로','왼쪽으로','왼쪽 앞으로'][i];
+          const key=['W','W+D','D','S+D','S','S+A','A','W+A'][i];
+          g.lightCue={arrow:'↑↗→↘↓↙←↖'[i],help:(api.touch?'':key+' · ')+foot+' 한 걸음'};
+          g.reason='고리를 잡았다. 노란 받침까지 걸어가자';
+          g.walkLeft=k<.27?'발판이 돌아온다':k<.85?'조금 더 당겨':'받침 앞으로';
+          g.atHint=g.lightCue.help;
+          // 발판이 이미 맞닿은 경우에는 받침 양쪽 가장자리에서도 팔이 닿는다.
+          g.r=k>.98&&Math.abs(dz)<.215 ? (dx<0 ? .74 : .58) : .42;
           // 문 쪽으로 걸으면 즉시 돌아오고 뒤로 물러나면 물살을 따라 다시 흘러간다.
           // 가장자리에서 뛰어내릴 때는 고리를 놓는다. 벌점 없이 같은 자리에서 다시 잡는다.
           const a=start*(1-k);

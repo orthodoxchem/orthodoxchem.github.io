@@ -286,7 +286,7 @@ function frame(now) {
   ctx.shelfHeight=cafe?1.607+.95*(cafe.shelf+1-cafe.fall):undefined;
   // 근접 작업과 사다리 직전의 좁은 길에서는 선택한 시점을 바꾸지 않고 잠시 눈높이로 본다.
   const closeWork=!!(mode==='story'&&free&&tale.S.four&&tale.goal&&
-    (tale.S.windowRail?.toLadder||(tale.S.framed||tale.goal.rhythm||ctx.glassesOffer)&&tale.nearGoal(tale.goal)));
+    (tale.S.pushBag||tale.S.windowRail?.toLadder||(tale.S.framed||tale.goal.rhythm||ctx.glassesOffer)&&tale.nearGoal(tale.goal)));
   moves.ready(canMove,mode==='battle',closeWork);
   minimap?.update(ctx,canMove,mode==='story'?tale.goal:null);
   canvas.classList.toggle('lost-focus',!!(playing&&mode==='story'&&tale.S.blur&&!calm.matches));

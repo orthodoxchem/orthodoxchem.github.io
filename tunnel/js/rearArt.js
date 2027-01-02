@@ -56,6 +56,19 @@ export function createRearArt(engine,taken=false){
     for(let i=0;i<4;i++){const s=i%2?1:-1;sole(35.38+i*.69,17.564+s*.073,0,1.19,s);}
   });
   const steps=part(new T.PlaneGeometry(),prints,35+24/7,.056,17.5,48/7,1.5,1);
+  const relief=decal(1536,336,c=>{
+    c.lineWidth=3;
+    for(let i=0;i<4;i++){
+      const side=i%2?1:-1;
+      c.save();c.translate((.38+i*.69)*224,(.814+side*.073)*224);
+      c.rotate(side*.105);c.strokeStyle='#ffd980';
+      c.beginPath();c.ellipse(17,0,25,15,0,0,2*Math.PI);c.stroke();
+      c.strokeRect(-42,-12,24,24);c.restore();
+    }
+  });
+  const edges=part(new T.PlaneGeometry(),relief,35+24/7,.059,17.5,48/7,1.5,1);
+  edges.rotation.x=-Math.PI/2;edges.visible=false;
+  edges.name='손전등에 드러난 구두 뒤축';
   steps.name='2호차로 향한 신발 자국';steps.rotation.x=-Math.PI/2;
   // 인솔 교사의 끊어진 목걸이와, 손전등을 받치는 찌그러진 모서리.
   const ribbon=material(0xa53924,{emissive:0x290702});
@@ -90,6 +103,7 @@ export function createRearArt(engine,taken=false){
   const pos=new T.Vector3(),rot=new T.Quaternion();
   let blink=1;
   return {
+    rake(k){edges.visible=k>0;relief.opacity=.90*k;},
     pulse(time){
       const k=Math.pow(.5+.5*Math.cos(time*5.1),4);
       red.color.setRGB(.58+.42*k,.024+.23*k,.01+.09*k);

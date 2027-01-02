@@ -62,11 +62,15 @@ export function* takeShoulder(t,resume){
   return {
     step(dt,finish){
       let wanted=me.x;
-      if(me.x>73.32&&me.y>15.54)wanted=73.8+Math.max(0,me.y-15.5);
+      if(me.x>73&&me.y>15.54)wanted=73.8+Math.max(0,me.y-15.5);
       // 도윤이 반걸음 뒤에 있어 민서가 다 나온 뒤에도 문턱을 한 걸음 더 비운다.
       const dest=finish?end+.79:Math.min(end,wanted-.81);
       front+=Math.min(dt*3.52,Math.max(0,dest-front));
       frame(dt,1);
+      // 한 사람 폭 좌석 통로에서 뒤로 걷다가 부축 중인 둘 사이로 끼지 않는다.
+      // 꺾이는 곳부터는 두 칸 중 어느 쪽으로든 움직일 수 있다.
+      const limit=Math.min(73,front+.6);
+      if(!finish&&me.x<limit)sim.shift(me,limit-me.x,0);
       return finish&&front>=dest-.0001;
     },
     release(w){dy.onShoulder=min.leading=1-w;},

@@ -18,7 +18,7 @@ import { crossCafe,keepCafe,prepareCafe } from './four_counter.js';
 
 export const fourChapters={
   intro: ['터널에 들어가기 전',39.52,17.5,0],
-  signal:['옆 칸에서 들린 소리',39.52,17.5,0],
+  signal:['매점으로 가는 길',39.52,17.5,0],
   care:  ['민서의 다친 팔',51.63,16.31,Math.PI],
   counter:['가방 고리를 잡아',51.42,17.38,0],
   door:  ['닫힌 문',51.42,17.38,0],
@@ -49,6 +49,8 @@ export function fourStage({S,F,sim,put,follow},id){
     const n=car.y0*G.W+x;
     if(sim.t[n]===G.T.CAR)sim.t[n]=G.T.HULL;
   }
+  // 화물칸 쪽 끝문으로 정비로에 먼저 나오지 않는다. 네 사람 모두 옆문으로 탈출한다.
+  sim.t[(car.y0+3)*G.W+car.x1]=G.T.HULL;
   setGate(sim,S,!['run','last'].includes(id));
   for(const e of sim.ents){
     e.grip=null;e.gripLift=0;e.frostBack=0;e.counterHand=null;e.bagHand=null;e.inactive=!cast.includes(e.id); e.alive=!e.inactive;
@@ -135,7 +137,7 @@ export function fourScript(t){
       hud.knock={source,beat:++beat};
       tap?.();
       if(distant){
-        // 열린 3호차 옆문 쪽에서 들려온다. 카페칸 안의 난간은 아직 보이지 않는다.
+        // 닫힌 3호차 옆문 틈으로 들려온다. 카페칸 안의 난간은 아직 보이지 않는다.
         const car=sim.cars[2];
         safe(mods().audio,'play','knock',car.x0+10,car.y0+.5);
       }else snd('knock');
@@ -159,9 +161,10 @@ export function fourScript(t){
   function* cross(where,label,byPlace,opts){
     const current=()=>byPlace[trainLocation(sim,me.x,me.y)]||byPlace.outside;
     let tips=current();
-    yield* reach(where,label,tips,{...opts,tick(){
+    yield* reach(where,label,tips,{...opts,tick(g,dt){
       const next=current();
       if(tips!==next){tips=next;hints(...tips);}
+      return opts.tick?.(g,dt);
     }});
   }
   function* answer(where,label,source,reason,r,tap){
@@ -238,7 +241,7 @@ export function fourScript(t){
     yield* animate(.86,v=>{S.eye=-.79*(1-v);S.power=.152+.33*v;});
     flood(.015,.015,0,'');snd('drip');
     yield* checkRear(t,{focus,reach,knock});
-    yield* say(0,'잠깐. 두 번… 민서야? 매점에 혼자 보냈는데. 리안아, 옆문 열려 있어!');
+    yield* say(0,'잠깐, 저 소리… 민서 혼자 매점 갔잖아. 리안아, 옆문 좀 잡아 줘!');
   }
 
   function* findMin(){
@@ -339,6 +342,7 @@ export function fourScript(t){
   }
   function* signal(){
     mountRear(t);
+    if(F.caught&&!S.safePoint&&!F.stepResume)S.rearScene.seal();
     prepareCafe(t);
     if(resumeAt('lift',.28,'짐 밑까지 물이 차기 전에')){
       delete F.stepResume;keepStep(t);
@@ -801,13 +805,28 @@ export function fourScript(t){
     art.gate?.({open:1,aside:1,jammed:true,strap:F.strap,tilt:cartStop});
     doyun.gripLift=cartTilt(cartStop).dy/.15;
   }
+  // 문 쪽으로 뛰어갈 때도 도윤을 데리러 돌아올 때도 손잡이는 같은 자리에 있다.
+  // 통로에서 부딪혔을 때 시뮬레이터가 반씩 나눈 밀림을 걷는 쪽에만 돌려준다.
+  const handleX=67.38+cartTilt(cartStop).dx,handleZ=14.68;
+  function steadyCart(){
+    shift(doyun,handleX,handleZ,Math.PI);
+    for(const person of [me,min,pal]){
+      const dx=person.x-handleX,dz=person.y-handleZ;
+      if(dx*dx+dz*dz>=.36)continue;
+      const a=Math.atan2(dz,dx),px=handleX+.6*Math.cos(a),pz=handleZ+.6*Math.sin(a);
+      // 바로 옆 좌석에 닿으면 옆으로 밀지 않고 통로 방향으로 비킨다.
+      if(sim.block(px,pz)){
+        sim.shift(person,0,(dz<0?-1:1)*Math.sqrt(.36-dx*dx)-dz);
+      }else{person.x=px;person.y=pz;}
+    }
+  }
   function* run(){
     keepStep(t);
     keepCafe(t);
     openDoor();pipe(1);
     pair();S.power=.52;
     if(F.sawMin){put(13,65.64,15.40,null,0);min.lookId=22;}
-    put(22,67.38+cartTilt(cartStop).dx,14.68,'crouch',Math.PI);doyun.mood='fear';doyun.grip='cart';
+    put(22,handleX,handleZ,'crouch',Math.PI);doyun.mood='fear';doyun.grip='cart';
     flood(Math.max(.46,F.level||0),.78,36,'5호차 옆문이 잠기기까지');
     if(!S.retrying)yield* say(1,'또 흔들려! 얼음 깨진다! 저기 끝에 옆문으로 뛰어!');
     // 민서가 왼쪽 창으로 비켜서 카트를 돌아본다. 달려오는 두 사람이 지날 틈을 둔다.
@@ -816,12 +835,24 @@ export function fourScript(t){
     yield* focus(74.4,15.5,-.06);
     snd('rumble');api.shake?.(.41);S.freeze=0;snd('hiss');
     const runTips=()=>me.x<73.24?'좌석 사이를 따라 맨 끝까지 달려. 끝에서 오른쪽으로 꺾어.':me.x>74.98?'문을 지났어. 한 걸음 돌아와서 옆문으로 나가.':me.y<15?'통로로 나와서 반대편 옆문으로 뛰어.':'여기야! 창문 사이로 열린 옆문을 통과해.';
-    let runTip=runTips();
+    let runTip=runTips(),called=false;
     yield* reach([74.37,17.36,1],'5호차 끝 · 옆문으로 뛰기',
-      [runTip],{tick(){const next=runTips();if(next!==runTip)hints(runTip=next);},r:1.17,pass:true,face:[74.34,19.36],reason:'얼음이 깨졌다. 물이 밀려온다'});
+      [runTip],{r:1.17,pass:true,face:[74.34,19.36],reason:'얼음이 깨졌다. 물이 밀려온다',
+        tick(){
+          steadyCart();
+          const next=runTips();if(next!==runTip)hints(runTip=next);
+        },
+        away(){
+          if(Math.abs(me.x-74.37)<1.4&&me.y>15.35){
+            U('toast','홍리안','옆문이 보여! 문턱까지 한 걸음 더 가!',1.6);return true;
+          }
+          if(Math.hypot(me.x-doyun.x,me.y-doyun.y)>1.44)return false;
+          U('toast','권도윤',called?'겨울아, 저 끝 옆문부터 열어 줘!':'…나도 갈게. 너희 먼저 문 열어!',2.2);
+          called=true;return true;
+        }});
     F.exitLeft=S.flood.remaining;
     stop();snd('dark');S.power=.12;
-    yield* say(13,'겨울아! 잠깐, 도윤이 안 왔어!');
+    yield* say(13,called?'도윤아, 너도 온다며! …겨울아, 도윤이가 안 와!':'겨울아! 잠깐, 도윤이 안 왔어!');
     yield* focus(66.84,15.46,-.11);
   }
 
@@ -1086,11 +1117,23 @@ export function fourScript(t){
     art.gate?.({flask});
     S.allowWalkAhead=true;
     yield* focus(73.48,15.46,-.12);
+    const inside=['방금 지나온 통로로 돌아가.','도윤이가 5호차 입구에서 움직이지 못하고 있어.'];
+    let outside=false;
     yield* reach([67.45,15.34,.95],'카트 옆 도윤에게 돌아가기',
-      ['방금 지나온 통로로 돌아가.','도윤이가 5호차 입구에서 움직이지 못하고 있어.'],{r:1.16,face:[doyun.x,doyun.y],place:'5호차 통로',reason:'도윤이가 혼자 남았다',
+      inside,{r:1.16,face:[doyun.x,doyun.y],place:'5호차 통로',reason:'도윤이가 혼자 남았다',
         arrival:'도윤의 상태 살피기',atHint:'도윤이가 아직도 손잡이를 잡고 있어. 손을 살펴봐.',
-        tick(){flask.y=m(.35+waterDepth(S.flood.visibleLevel??S.flood.level))+.028;},
+        tick(g){
+          steadyCart();flask.y=m(.35+waterDepth(S.flood.visibleLevel??S.flood.level))+.028;
+          if(outside===(me.y>=18.82))return;
+          outside=!outside;
+          g.reason=outside?'사다리로 가기 전에 도윤을 데려오자':'도윤이가 혼자 남았다';
+          if(outside)hints('리안이 잡은 옆문으로 다시 들어가.','좌석 사이 통로를 따라 배식 카트로 돌아가.');
+          else hints(...inside);
+        },
         away(){
+          if(Math.hypot(me.x-doyun.x,me.y-doyun.y)<1.6){
+            U('toast','차민서','도윤이 앞 통로로 돌아와. 손이 안 펴지나 봐.',2.3);return true;
+          }
           if(Math.hypot(me.x-S.A.ladder.x,me.y-S.A.ladder.z)>3)return false;
           U('toast','홍리안','겨울아! 민서랑 도윤이는? 5호차 안으로 돌아가!',2.3);return true;
         }});
