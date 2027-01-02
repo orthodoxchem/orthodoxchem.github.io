@@ -232,7 +232,7 @@ export function followLead(map,s,lead){
     if(door){
       const {x,z}=door;
       replace(s,x,z,'.');s.repairs[x+','+z]='trace';s.cut={x,z};
-      effect='샛문을 열었다. 지도에 ◇ 표시를 해 뒀다.';
+      effect='지도에서 ◇ 표시를 찾으면 샛문으로 갈 수 있다.';
     }
   }else if(lead.route==='bridge'){
     s.bridge++;effect='구조판을 한 개 더 챙겼다.';
@@ -249,6 +249,12 @@ export function replace(s,x,z,c){
 }
 function crossingCost(s,x,z,c,water){
   return (c==='.'||c==='=')&&!s.repairs?.[x+','+z]&&s.level[z*s.tiles[0].length+x]<water?2:1;
+}
+// 연못에서 리안의 떨리는 손을 감싸 준 뒤에는 화단 옆 널판을 겨울이 띄운다.
+// 같은 능력 한 번을 쓰므로 열린 지름길과 이미 소비한 물자는 그대로 남는다.
+export function floatPlank(map,s,c){
+  return c==='~'&&map.day===5&&(map.site>=2||map.site===1&&
+    (s.visited.includes('A')||s.floor?.q?.stage>=4));
 }
 export function toolsFor(map,s,c){
   const tools=[];
@@ -309,8 +315,11 @@ export function move(map,s,d,tool=''){
     if(!tool)return block[c][0]+' 때문에 막혔다.';
     if(tool==='board'&&s.bridge&&c!=='X')s.bridge--;
     else if(tool==='power'&&s.cell)s.cell--;
+    else if(tool==='board'&&c==='X')return s.cell?'여긴 벽이라 판을 놓을 수 없다. 겨울이 파편을 띄울 수 있다.':'벽을 치울 힘이 없다. 지도에서 우회로를 확인하자.';
+    else if(tool==='power'&&s.bridge&&c!=='X')return '능력을 다 썼다. 구조판을 놓거나 돌아가자.';
+    else if(tool==='board'&&s.cell)return '구조판을 다 썼다. 능력을 쓰거나 돌아가자.';
     else return '쓸 수 있는 힘이나 구조판이 없다. 다른 길로 가자.';
-    (s.repairs??={})[x+','+z]=tool;
+    (s.repairs??={})[x+','+z]=floatPlank(map,s,c)?'board':tool;
     replace(s,x,z,'.');
   }
   const cost=crossingCost(s,x,z,c,s.water),wet=cost===2;
@@ -324,7 +333,7 @@ export function move(map,s,d,tool=''){
   if(arrived){s.detour=false;return '마지막 걸음으로 출구에 닿았다. 지금 나가자!';}
   if(s.lost)return '물이 출구를 덮었다.';
   if(s.cut?.x===x&&s.cut?.z===z)return '기록에서 찾은 샛문을 통과했다.';
-  if(block[c])return tool==='board'?'구조판을 걸쳤다.':block[c][1]+'.';
+  if(block[c])return tool==='board'?'구조판을 걸쳤다.':floatPlank(map,s,c)?'겨울이 화단 옆 널판을 띄워 걸쳤다.':block[c][1]+'.';
   return wet?'발목이 잠겼다. 이 길은 한 칸에 두 걸음이 든다.':'';
 }
 // 이동은 플레이어가 결정한다. 출구, 장치 조작 도중, 경유 중에는 다른 길을 권하지 않는다.
@@ -365,7 +374,7 @@ export function take(map,s,c){
     s.ally=true;
     if(map.pair[3])s.tiles=s.tiles.map((row,z)=>[...row].map((v,x)=>{
       if(v!==map.pair[3])return v;
-      (s.repairs??={})[x+','+z]='power';return '.';
+      (s.repairs??={})[x+','+z]=floatPlank(map,s,v)?'board':'power';return '.';
     }).join(''));
     else {
       s.limit+=14;

@@ -1,4 +1,6 @@
 // 수학여행 열차. 좌표와 카메라는 미터 기준, 창밖 이동 방향은 +Z다.
+import {makeSatchel} from './story_art.js';
+import {M} from './const.js';
 import {createRailView} from './railview.js';
 
 // 안쪽 유리면 3mm 앞. 한 번만 그린 자국이 터널의 어둠 속에서 서서히 드러난다.
@@ -286,8 +288,8 @@ export function createCoach(engine,chars) {
   // 출발 사진. 카메라는 비어 있는 8C의 주인 겨울. 한 자리에는 한 명만.
   const riders=[
     [1,1.225,0,'rian'],[2,-.675,0,'chat',-.96],[14,-1.225,0,'look',.99],
-    [11,.675,1,'peek',.52],[12,1.225,1,'look',.63],[5,-.675,1,'phone'],[17,-1.225,1,'chat',-.92],
-    [10,.675,2,'sleep',-.64],[15,1.225,2,'look',.57],[3,-.675,2,'peek',-.6],[13,-1.225,2,'chat',-.56],
+    [13,.675,1,'peek',.52],[12,1.225,1,'look',.63],[5,-.675,1,'phone'],[17,-1.225,1,'chat',-.92],
+    [10,.675,2,'sleep',-.64],[15,1.225,2,'look',.57],[3,-.675,2,'peek',-.6],[11,-1.225,2,'chat',-.56],
     [4,.675,3,'chat',-.93],[21,1.225,3,'chat',1.02],[9,-.675,3,'look',-.74],[22,-1.225,3,'phone'],
     [19,.675,4,'peek',.84],[27,1.225,4,'look',.9],[8,-.675,4,'chat',.74],[25,-1.225,4,'chat',-.68],
     [18,.675,5,'chat',-.72],[29,1.225,5,'look',1],[26,-.675,5,'peek',-.98],[28,-1.225,5,'phone'],
@@ -297,19 +299,32 @@ export function createCoach(engine,chars) {
   ];
   if(new Set(riders.map(r=>r[0])).size!==29)throw Error('3호차 출발 명단을 확인하세요');
   for(const [id,x,z,pose,turn=0,home] of riders)seats.push({id,x,z,pose,turn,home});
+  // 구출 때의 가방을 그대로 쓴다. 손에 들면 좁은 면이 통로를 향한다.
+  const bag=makeSatchel(T,(parent,g,color,x,y,z,bright)=>{
+    const mat=bright?light(color):solid(color);
+    const obj=new T.Mesh(keep(g),mat);
+    obj.position.set(x,y,z);parent.add(obj);return obj;
+  });
+  bag.root.scale.setScalar(1/M);
+  bag.body.rotation.z=Math.PI/2;bag.body.position.y=-.421;bag.loop.rotation.y=.24;
+  bag.root.visible=false;scene.add(bag.root);
+  let leftSeat=false,tapTime=0;
   const pv=new T.Vector3(),pt=new T.Vector3(),aim=new T.Vector3();
   let board=null,clock=0,beat=null,since=0,tunnel=0,surge=-1;
   const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
   function exit(){
     if(engine.alt?.scene===scene)engine.alt=null;
     board?.dispose();board=null;clock=0;beat=null;since=0;tunnel=0;surge=-1;
-    handprint.visible=false;
+    handprint.visible=bag.root.visible=leftSeat=false;
   }
   function update(dt,shot,rian){
     if(!board){board=chars.board(scene,seats);engine.alt={scene,camera};}
     const first=beat==null;
+    if(shot===beat)tapTime+=dt;else tapTime=0;
     if(shot!==beat){
       beat=shot;since=0;
+      if(beat==='satchel')leftSeat=true;
+      else if(beat==='ride'||beat==='title'||beat==='classPic')leftSeat=false;
       if(beat==='torrent')surge=0;
       else if(beat!=='impact')surge=-1;
     }
@@ -330,7 +345,14 @@ export function createCoach(engine,chars) {
     scene.environmentIntensity=.29-.19*tunnel;
     const ar=engine.camera.aspect, narrow=ar<.93, portrait=ar<.66;
     const portraitShot=beat==='classPic',aisle=beat==='ride'||portraitShot,title=beat==='title';
-    if(aisle){
+    const behind=beat.startsWith('backrest'),pass=beat==='satchel';
+    if(behind){
+      pv.set(.058+drift,1.182+pulse,.245);
+      pt.set(.545,1.06,.592);
+    }else if(pass){
+      pv.set(.314+drift,1.245+pulse,-.11);
+      pt.set(.032,1.055,-.986-since*1.04);
+    }else if(aisle){
       // 통로로 들어서서 반 전체를 보는 첫 장면
       const push=sw*(1-Math.exp(-.36*since));
       if(portraitShot){
@@ -349,16 +371,27 @@ export function createCoach(engine,chars) {
       if(beat==='palm'){pt.x+=.1;pt.y+=.09;}
       if(wet){pt.x+=.145;pt.z-=portrait?.195:.24;}
     }
-    const fov=aisle?(narrow?74:portraitShot?48:ar>1.87?53:57):title?(narrow?66:55):portrait?69:narrow?64:51;
+    const fov=behind?(portrait?79:63):pass?(portrait?75:66):aisle?(narrow?74:portraitShot?48:ar>1.87?53:57):title?(narrow?66:55):portrait?69:narrow?64:51;
     camera.fov=fov;camera.aspect=ar;camera.updateProjectionMatrix();
-    const cue={title,beat:title?'ride':beat==='torrent'?'palm':beat,talk:!title&&rian?.talk>0,mood:rian?.mood,look:pv.toArray()};
+    const cue={title,leftSeat,since,tapTime,beat:title?'ride':beat==='torrent'?'palm':beat,talk:!title&&rian?.talk>0,mood:rian?.mood,look:pv.toArray()};
     board.update(dt,clock,cue);
+    bag.root.visible=pass;
+    if(pass){
+      const palm=board.joint(13,'rightHand'),knuckle=board.joint(13,'rightMiddleProximal');
+      if(palm){
+        bag.root.position.copy(palm);
+        if(knuckle)bag.root.position.lerp(knuckle,.84);
+        // 고리의 윗둘레가 쥔 손의 끝마디에 닿는다.
+        bag.root.position.x+=.016;bag.root.position.y-=.101;bag.root.position.z+=.004;
+        bag.root.rotation.x=.07*Math.sin(6*since);
+      }else bag.root.visible=false;
+    }
     const eye=board.eyePos?.(1);
-    if(eye&&!aisle){
+    if(eye&&!aisle&&!behind&&!pass){
       pt.y=eye.y-(title&&!narrow?.075:portrait?.21:.168)-(beat==='voice'?.055:0)+(beat==='palm'||wet?.10:0);
       if(title&&narrow)pt.y=eye.y-.41;
     }
-    if(first||aisle||title||since<=dt&&beat==='ear')aim.copy(pt);
+    if(first||aisle||title||behind||pass||since<=dt&&(beat==='ear'||leftSeat&&beat==='torrent'))aim.copy(pt);
     else aim.lerp(pt,1-Math.exp(-dt*5.8));
     camera.position.copy(pv);camera.lookAt(aim);
     camera.rotateZ(sw*(sin(clock*1.54)*.0038+jolt*(.17+sin(clock*45)*.039)));

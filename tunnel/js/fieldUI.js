@@ -2,7 +2,7 @@ import {cases} from './relayCases.js';
 import {createFieldWorld} from './fieldWorld.js';
 import {floorFor,onPoint} from './fieldFloor.js';
 import {expedition,pockets} from './fieldGame.js';
-import {vec,dirs,block,effects,crossings,items,makeMap,move,toolsFor,routeOffer} from './fieldRoute.js';
+import {vec,dirs,block,effects,crossings,items,makeMap,move,toolsFor,routeOffer,floatPlank} from './fieldRoute.js';
 
 const txt=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const pad=n=>String(n).padStart(2,'0');
@@ -78,8 +78,6 @@ function chart(map,s,aim,plan){
  return `<div class="mini">${svg}</svg><div class="legend"><b class="amber">◎ ${txt(marker(map,s,aim))}</b><span>• ${plan.gate?'지름길':'일반 경로'}</span>${closed.size?'<span class="amber">× 통행 불가</span>':''}${s.trail||s.cut?'<span class="accent">◇ 열린 샛문</span>':''}${Object.entries(map.labels).filter(([c])=>c!==aim&&!s.visited.includes(c)).map(([c,t])=>`<span>${txt(c)} ${txt(t)}</span>`).join('')}</div></div>`;
 }
 const memories=f=>Object.values(f||{}).map(v=>'<p class="clue">'+txt(v.memory)+'</p>').join('');
-const powerName=c=>c==='X'?'겨울의 부양':c==='~'?'리안의 결빙':'도윤의 진동 억제';
-const viaGate=g=>block[g.c][0]+' · '+g.tools.map(t=>t==='board'?'구조판 1개':powerName(g.c)+' 1회').join(' 또는 ');
 const inventory=s=>'능력 '+s.cell+'회 · 구조판 '+s.bridge+'개';
 const pocket=day=>`<p class="clue"><b>가방 속 이야기　·　${txt(pockets[day-1][0])}</b><br>${txt(pockets[day-1][1])}</p>`;
 const target=s=>s.detour&&!s.visited.includes('P')?'P':s.focus;
@@ -106,6 +104,8 @@ function throughPack(map,s,steps){
  return (copy.spent-s.spent+after.cost)+'걸음'+(changed?' · '+copy.floor.marker+' 복귀':'')+(after.loses?' · 침수 위험':'');
 }
 export function createFields({root,store,engine,api,chars,onTitle,ending}){
+ const powerName=c=>floatPlank(game.map,game.s,c)?'겨울의 널판 부양':c==='X'?'겨울의 부양':c==='~'?'리안의 결빙':'도윤의 진동 억제';
+ const viaGate=g=>block[g.c][0]+' · '+g.tools.map(t=>t==='board'?'구조판 1개':powerName(g.c)+' 1회').join(' 또는 ');
  const $=sel=>root.querySelector(sel);
  let game,world,live=false,page='',day=1,raf=0,last=0,dirty=true,under='',showHint=false,hold=null,nextMove=0,notice='',noticeAt=0,turn=0;
  // 출구 안내는 이 화면에만 남는다. 각 칸의 비용과 진행 상황은 직접 걸을 때처럼 저장한다.
@@ -387,7 +387,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(cost&&!how){
      turn=d;
      const rest=day===6&&c==='~',tools=toolsFor(game.map,s,c);
-     modal('block',`<div class="kicker">${dirs[d]} 지름길</div><h2>${cost[0]}</h2><p>${rest?'리안이 손목을 쉬고 있어. 오늘 급류는 구조판으로만 건널 수 있다.':cost[1]+'. 힘을 아끼려면 지도에서 돌아갈 길을 확인하자.'}</p>
+     const help=floatPlank(game.map,s,c)?'리안은 손을 쉬게 하자. 겨울이 화단 옆 널판을 띄워 걸칠 수 있다':cost[1];
+     modal('block',`<div class="kicker">${dirs[d]} 지름길</div><h2>${cost[0]}</h2><p>${rest?'리안이 손목을 쉬고 있어. 오늘 급류는 구조판으로만 건널 수 있다.':help+'. 힘을 아끼려면 지도에서 돌아갈 길을 확인하자.'}</p>
       ${row(tools.includes('power')?btn('power',powerName(c)+' · '+s.cell+'회 남음','primary'):'',tools.includes('board')?btn('board','구조판 놓기 · '+s.bridge+'개 남음'):'',btn('play','돌아가기'))}`);return;
    }
    const before=s.step,spent=s.spent,msg=game.walk(d,how);
@@ -514,7 +515,11 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      sound('solve');
      const text=k==='A'?game.site.clue+(game.s.focus==='>'?'\n'+game.site.after:''):game.job(k)[2];
      found(k,text);
-   }else{if(game.instrument!==items.echo)sound('tick');labView(i);}
+   }else{
+     if(game.lab?.cue)sound(game.lab.cue,true);
+     else if(game.instrument!==items.echo)sound('tick');
+     labView(i);
+   }
  }
  function finish(){
    const last=game.site.after,early=game.map.order==='CAFB>',r=game.next();
@@ -794,7 +799,12 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(e.detail&&page==='watch'&&/^watchstep-[0-3]$/.test(el.dataset.go)&&game.watch.at(day)?.repeat!==false)return;
    command(el.dataset.go);
  }
+ let rubbingStroke=null;
  function down(e){
+   if(page==='lab'&&game.lab?.rubbing==='paper'&&e.target.closest('[data-graphite]')&&!(e.button>0)){
+     rubbingStroke={x:e.clientX,y:e.clientY,id:e.pointerId,lab:game.lab};
+     e.preventDefault();return;
+   }
    const id=e.target.closest('button')?.dataset.go;
    if(page==='watch'&&/^watchstep-[0-3]$/.test(id)&&game.watch.at(day)?.repeat!==false){
      if(e.target.closest('button').disabled||e.button>0)return;
@@ -810,7 +820,13 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    e.preventDefault();const d=Number(id.slice(-1));
    hold={d,id:e.pointerId};nextMove=performance.now()+360;step(d);
  }
- function release(){hold=null;}
+ function release(e){
+   const p=rubbingStroke;rubbingStroke=null;hold=null;
+   if(!p||e?.type!=='pointerup'||e.pointerId!==p.id||page!=='lab'||game?.lab!==p.lab)return;
+   const x=e.clientX-p.x,y=e.clientY-p.y;
+   if(Math.max(Math.abs(x),Math.abs(y))<22)return;
+   manipulate(Math.abs(x)>Math.abs(y)?x<0?3:1:y<0?0:2);
+ }
  function key(e){
    if(!live||e.ctrlKey||e.altKey||e.metaKey)return;
    if(e.code==='KeyR'&&['brief','found'].includes(page)&&$('[data-go="suggest"]')){
@@ -848,6 +864,11 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    if(page==='album'&&['Space','KeyE','Enter'].includes(e.code)){
      e.preventDefault();if(!e.repeat)command(albumPhase==='door'?'group':albumPhase==='class'?'aboard':'answer');return;
    }
+   if(page==='lab'&&game.lab?.rubbing){
+     const i=({KeyW:0,ArrowUp:0,KeyD:1,ArrowRight:1,KeyS:2,ArrowDown:2,KeyA:3,ArrowLeft:3,KeyE:4,Enter:4})[e.code];
+     if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
+     if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
+   }
    if(page==='lab'&&game.lab?.port){
      const i=/^(Digit|Numpad)[123]$/.test(e.code)?Number(e.code.at(-1))-1:
        ({KeyA:0,ArrowLeft:0,KeyD:1,ArrowRight:1,KeyE:2})[e.code];
@@ -868,8 +889,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      const k=({KeyD:0,ArrowRight:0,Digit2:1,Numpad2:1,KeyA:2,ArrowLeft:2,Digit1:3,Numpad1:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}
    }
-   if(page==='lab'&&game.lab?.title==='난간 점검 로봇'&&e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
-   if(page==='lab'&&['난간 점검 로봇','끝방 수색 로봇','운반교 수색 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
+   if(page==='lab'&&['난간 점검 로봇','방송실 수색 로봇'].includes(game.lab?.title)&&e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
+   if(page==='lab'&&['난간 점검 로봇','끝방 수색 로봇','운반교 수색 로봇','방송실 수색 로봇','연못 탐사정','관찰창 탐사차'].includes(game.lab?.title)){
      if(game.lab.title==='연못 탐사정'&&(e.code==='KeyS'||e.code==='ArrowDown')){e.preventDefault();return;}
      const k=({KeyD:0,ArrowRight:0,KeyS:1,ArrowDown:1,KeyA:2,ArrowLeft:2,KeyW:3,ArrowUp:3,Backspace:4,KeyE:5})[e.code];
      if(k!==undefined){e.preventDefault();if(!e.repeat)manipulate(k);return;}

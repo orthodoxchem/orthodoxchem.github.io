@@ -151,6 +151,23 @@ export function buildKit(ac, opt = {}) {
     nz(B.white,'bandpass',1450,470,1.1,t,.051,.24,d,.001);
     nz(B.brown,'lowpass',640,230,.5,t+.032,.14,.3,d,.003);return .25;
   });
+  // 복도 출발 벨이 녹음실까지 들린다. 같은 두 음에 울림과 음량만 다르다.
+  for(const hall of [false,true])def(hall?'deskHall':'deskBell',{pri:3,gap:.09,send:hall?.09:.18},(t,d)=>{
+    for(const [i,f] of [659.25,493.88].entries()){
+      const at=t+i*.215;
+      tone('sine',f,f,at,.28,hall?.107:.171,d,.009);
+      tone('sine',f*2,f*2,at,.146,hall?.018:.047,d,.01);
+    }
+    return .52;
+  });
+  def('deskAuto',{pri:3,gap:.09,send:.08},(t,d)=>{
+    tone('sine',776,776,t,.36,.145,d,.014);return .38;
+  });
+  def('deskButton',{pri:3,gap:.09,send:.06},(t,d)=>{
+    nz(B.white,'bandpass',1950,630,1.1,t,.044,.27,d,.001);
+    tone('triangle',263,134,t,.065,.162,d,.001);
+    tone('sine',988,988,t+.135,.103,.139,d,.006);return .26;
+  });
   // 2호 승선구. 식당 소리가 철제 난간 너머로 새어 나온다. 종이띠와 같은 순간에 한 음씩 난다.
   [164.81,246.94,220,196].forEach((hz,i)=>def('railNote'+i,{pri:3,gap:.12,send:.18},(t,d)=>{
     tone('sine',hz,hz,t,.255,.215,d,.019);

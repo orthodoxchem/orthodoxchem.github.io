@@ -12,6 +12,29 @@ export function cartTilt(v=0){
   return {sin,cos,angle:Math.asin(sin),dx:1.015*sin,dy:1.015*(cos-1)};
 }
 
+// 고리 중심을 손좌표에 맞춘다. 끈을 뺀 뒤에도 두 줄의 남색 띠로 같은 가방을 알아볼 수 있다.
+function bagTrim(T,mesh,body){
+  for(const side of [-1,1]){
+    mesh(body,new T.BoxGeometry(.563,.232,.048),0x23394a,0,0,side*.226);
+    mesh(body,new T.BoxGeometry(.025,.067,.088),0xe4d4ab,-.281,.027,side*.226);
+  }
+  mesh(body,new T.BoxGeometry(.459,.006,.028),0x904323,0,.115,0);
+}
+export function makeSatchel(T,mesh){
+  const root=new T.Group();root.name='민서의 주황 가방';
+  const body=mesh(root,new T.BoxGeometry(.56,.23,.8),0xde853b,0,-.306,0);
+  bagTrim(T,mesh,body);
+  for(const side of [-1,1]){
+    const handle=mesh(root,new T.BoxGeometry(.046,.26,.036),0x343c44,0,-.119,side*.122);
+    handle.rotation.x=-side*.85;
+  }
+  mesh(root,new T.BoxGeometry(.068,.045,.106),0x243346,0,-.054,0);
+  const loop=mesh(root,new T.TorusGeometry(.092,.021,8,28),0xffc43c,0,0,0,true);
+  loop.name='가방끈 노란 고리';loop.rotation.y=Math.PI/2;
+  mesh(loop,new T.BoxGeometry(.036,.064,.031),0xfff2bc,.091,0,0,true);
+  return {root,body,loop};
+}
+
 export function createFieldArt(engine,sim,view) {
   const T=engine.THREE;
   const nil=()=>{};
@@ -42,29 +65,10 @@ export function createFieldArt(engine,sim,view) {
     parent.clear();
   }
   let gateState=null,released=0,seat=null,levitation=0,ping=null,bag=null;
-  // 고리 중심을 손좌표에 맞춘다. 끈을 뺀 뒤에도 두 줄의 남색 띠로 같은 가방을 알아볼 수 있다.
-  function bagTrim(body){
-    for(const side of [-1,1]){
-      mesh(body,new T.BoxGeometry(.563,.232,.048),0x23394a,0,0,side*.226);
-      mesh(body,new T.BoxGeometry(.025,.067,.088),0xe4d4ab,-.281,.027,side*.226);
-    }
-    mesh(body,new T.BoxGeometry(.459,.006,.028),0x904323,0,.115,0);
-  }
   function satchel(pose){
     if(!pose){if(bag){bag.pose=null;bag.root.visible=false;}return;}
     if(!bag){
-      const root=new T.Group();props.add(root);root.name='민서의 주황 가방';
-      const body=mesh(root,new T.BoxGeometry(.56,.23,.8),0xde853b,0,-.306,0);
-      bagTrim(body);
-      for(const side of [-1,1]){
-        const handle=mesh(root,new T.BoxGeometry(.046,.26,.036),0x343c44,0,-.119,side*.122);
-        handle.rotation.x=-side*.85;
-      }
-      mesh(root,new T.BoxGeometry(.068,.045,.106),0x243346,0,-.054,0);
-      const loop=mesh(root,new T.TorusGeometry(.092,.021,8,28),0xffc43c,0,0,0,true);
-      loop.name='가방끈 노란 고리';loop.rotation.y=Math.PI/2;
-      mesh(loop,new T.BoxGeometry(.036,.064,.031),0xfff2bc,.091,0,0,true);
-      bag={root,loop};
+      bag=makeSatchel(T,mesh);props.add(bag.root);
     }
     bag.pose=pose;
   }
@@ -349,7 +353,7 @@ export function createFieldArt(engine,sim,view) {
       const trolley=props.children.map(o=>[o,o.position.x,o.position.z,o.position.y]);
       const state=gateState={slot:0,open:0,tag:0,aside:0,roll:0};
       const pack=box(.56,.23,.8,0xde853b,1.058,.119,-.82);
-      if(sim.fourGate!==undefined)bagTrim(pack);
+      if(sim.fourGate!==undefined)bagTrim(T,mesh,pack);
       // 가방끈을 빌린 경우에만 만든다. 기둥은 5호차 북쪽 옆문의 고정 벽 쪽
       // (65.84,12.81)에 붙이고, 두 손이 닿는 자리보다 바깥쪽에 고리를 건다.
       function tieStrap(){

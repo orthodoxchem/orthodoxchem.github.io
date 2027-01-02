@@ -213,10 +213,17 @@ export function fourScript(t){
     S.ride='classPic';
     yield* say(1,'한겨울, 뒤에 서면 또 안 나와. 이리 와.');
     snd('tick');U('fade',.42,.06);yield* animate(.13,()=>{});U('fade',0,.31);
-    S.ride='ear';
-    yield* knock('내 등받이');
+    let hit=0;
+    yield* knock('내 등받이',()=>{S.ride='backrest'+(++hit);});
     yield* say(null,'뒷자리 민서가 내 등받이를 쳤다. 두 번, 쉬고 한 번. 매점에 같이 가자는 신호다.');
+    S.ride='ear';
     yield* say(0,'민서야, 오늘은 혼자 갔다 와. 나 좀 자자…');
+    // 졸기 전 마지막으로 본 노란 고리. 이때만 통로로 내보내고 사고 컷에 다시 앉히지 않는다.
+    S.ride='satchel';
+    yield* animate(2.6,()=>{});
+    U('fade',1,.28);
+    yield* animate(.48,()=>{});
+    U('fade',0,.45);
     S.ride='torrent';pal.mood='surprised';snd('hiss');
     yield* say(1,'겨울아, 창문 봐. 터널 안인데 왜 물이…','fear');
     yield* crash(t);
@@ -378,9 +385,9 @@ export function fourScript(t){
       v=>v<.66?'오른쪽으로 조금 더.':'조금만 왼쪽으로.',{guide:'A·D로 거즈 이동 · 피가 나는 곳에서 E로 압박',reason:'피를 멈춰야 한다'});
     art.read(null);snd('cloth');F.aidStage=2;step(0);
     yield* lines('거즈를 들추지 않고 계속 눌렀다. 한참 뒤에야 피가 멎었다. 리안이 붕대를 감아 줬다.',
-      [13,'아까 문에 붙은 대피도 봤어. 5호차 끝에 사다리 있대. 근데… 난 그쪽으론 못 가.'],
-      [13,'도윤이가 나랑 눈이 딱 마주쳤는데 문을 잠갔어. 내가 뒤로 뛰다가 짐에 깔린 거야.','sorrow'],
-      [1,'밖은 돌더미야. 그 문을 지나야 돼. 민서야, 팔 안 짚고 갈 길부터 찾자.']);
+      [13,'5호차 끝에 사다리가 있대. 매점 대피도에서 봤어. 근데… 나 거기 못 가.'],
+      [13,'도윤이가 3호차에서 물이 찬다고 뛰어왔어. 같이 뛰었는데… 나만 남겨 두고 문을 잠갔어.','sorrow'],
+      [1,'뒤는 돌로 막혔어. 그 문을 지나야 돼. 민서야, 내가 먼저 길 보고 올게.']);
     S.treat=null;F.aidStage=3;S.eye=0;
     yield* focus(51.14,18.23,-.97,.31);
     snd('cloth');

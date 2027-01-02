@@ -61,6 +61,20 @@ export function expedition(store){
   }
   const key=()=>a.day+'-'+(a.site+1);
   function supportName(){
+    if(key()==='10-6'){
+      for(const k of ['A','B']){
+        if(!Array.isArray(a.work[k])||a.layout?.slot===a.site+k&&a.layout.port)
+          map.labels[k]=k==='A'?'접수 시계':'접수표';
+      }
+      return;
+    }
+    if(key()==='9-3'){
+      for(const k of ['A','B']){
+        if(!Array.isArray(a.work[k])||a.layout?.slot===a.site+k&&a.layout.rubbing)
+          map.labels[k]=k==='A'?'탁본':'노선표';
+      }
+      return;
+    }
     if(key()==='7-5'||key()==='8-1'){
       for(const k of ['A','B']){
         const current=!Array.isArray(a.work[k])||a.layout?.slot===a.site+k&&a.layout.port;
@@ -129,6 +143,14 @@ export function expedition(store){
   function begin(day,pick){
     if(a||day<1||day>Math.min(14,record.days.length+1)||!cases[day-1]?.options[pick])return false;
     a={day,pick,site:0,carry:0,pack:0,spent:0,fails:0,work:{},field:null,log:[],seconds:0};
+    if(day===11){
+      const receipt=(record.latest?.[10]||record.days[9])?.facts?.['10-6']?.fact;
+      const reply=replyFor(a,record);
+      if(receipt==='deskTime')a.reply='도윤 “어제 그 2분 있잖아. 친구들 다 가고 혼자 있으면 길었겠다.” '+reply;
+      if(receipt==='deskLetter')a.reply=pick===1?
+        '민서 “어제 글씨 보고 나니까 목소리도 생각나. 이름 한 번만 들으면 돼. 그다음엔 같이 찾아볼게.”':
+        '민서 “어제 글씨 보고 나니까 목소리도 생각나. 들으면 바로 알 것 같아.” '+reply;
+    }
     // 6일과 8일에도 이번 지상 여정의 첫날 기억을 쓴다. 터널만 따로 다시 플레이해도 바뀌지 않는다.
     if(day===1||day===6||day===8){
       const first=record.latest?.[1]||record.days[0];
@@ -178,7 +200,31 @@ export function expedition(store){
     save();return true;
   }
   function job(k=s.focus){
+    if(key()==='8-4'){
+      // 예전 관측점 퍼즐로 시작한 저장은 마이크를 조사하지 않았다.
+      if(k==='B'&&!a.layout?.boothScan&&(Array.isArray(a.work.B)||s.visited.includes('B')))
+        return ['로봇으로 방송실 둘러보기','의자 밑과 책상 아래를 빠짐없이 살피자.','의자 밑에도, 책상 밑에도 아무도 없다. 민서 “아까 그 불은 뭐였지?”'];
+      if(k==='C')return ['선곡기 옆의 불 확인하기','25번이 끝나면 꺼지는지 보자.',brief.pre];
+      if(k==='A'&&!a.layout?.boothScan)return [brief.job,'쪽지에 적힌 26번으로 바꿔 보자.',brief.after];
+    }
+    if(key()==='10-6'&&k==='B'&&map.labels.B!=='접수표')
+      return ['접수대 물받이 연결하기','접수표가 나오는 곳에 물이 샌다. 물길을 돌리자.','물줄기가 멎었다. 복도와 녹음실에서 출력된 표가 두 장 보인다.'];
+    if(key()==='10-6'&&k==='A')
+      return map.labels.A==='접수 시계'?[brief.job,'복도와 녹음실에서 같은 출발 벨이 울렸다. 두 시각을 비교하자.',brief.after]:
+        ['보관함 확인음 답하기','확인음을 마지막 음부터 거꾸로 눌러 응답하자.',brief.after];
     if(s.floor?.focus===k)return [s.floor.title,s.floor.hint,s.floor.meter];
+    if(key()==='9-3'&&k==='B'&&map.labels.B!=='노선표')
+      return ['노선도 비상 표지 밝히기','보라색 테두리가 반사경 빛을 되돌려 준다.','기둥 아랫부분에 볼록한 선이 만져진다.'];
+    if(key()==='9-3'&&k==='A')
+      return map.labels.A==='탁본'?[brief.job,'상층 보행 통로로 가야 한다. 두 줄의 높낮이를 비교하자.',brief.after]:
+        ['안내음 거꾸로 누르기','안내음을 마지막 음부터 눌러 보행 통로를 찾자.',brief.after];
+    if(key()==='6-1'){
+      if(k==='F')return ['도윤과 발판 고정하기','리안이 젖은 가방을 내려놓으려다 발판이 흔들렸다.',
+        '도윤이 발판을 고정했다. “리안아, 관찰창까지 가면 나한테 가방 줘. 오늘은 내가 멜게.”',map.pair[3]];
+      if(k==='B'&&map.labels.B==='관찰창'&&!s.solvedFloor)return ['리안과 물 새는 지붕 찾기','유리창 너머로 본관과 모형이 겹쳐 보인다.',''];
+      if(k==='C'&&s.solvedFloor?.focus==='B')return ['현황판에서 모형 수로 찾기','유리창에서 본 모형과 같은 관이 그려져 있다.',
+        '리안 “내가 본 갈라진 관은 이거야. 표시등을 켜면 모형 수로 쪽으로 불이 들어오겠지?”'];
+    }
     if(key()==='13-4'&&k==='F')return ['도윤과 운반대 살피기','운반대가 계속 흔들려서 걸쇠가 맞물리지 않는다. 도윤한테 가자.',allyLines[12][3]+'\n도윤이 흔들리는 발판을 붙잡았다.'];
     if(s.solvedFloor?.focus===k)return [s.solvedFloor.title,'',s.solvedFloor.msg];
     if(key()==='8-1'&&k==='C')return ['배식구 너머 파란 테이프 확인하기',
@@ -237,7 +283,7 @@ export function expedition(store){
       const clue=s.trail&&key()==='8-2'?'발자국을 따라 창가로 난 샛문을 찾았다. 남은 걸음이 14 늘었다.':s.trail?'발자국이 끊긴 곳에 샛문이 있었다. 지도에 표시했다. 14걸음 더 갈 수 있다.':done;
       if(team){
         const title=['리안에게 상자 건네기','도윤과 내선 잡음 줄이기','도윤과 운반교 발판 걸기','도윤과 수거대 진동 잡기','리안 쪽 물살 줄이기','민서와 물 위 표식 따라가기','도윤과 승선 발판 잇기','민서와 발자국 찾기','리안과 물길 나누기','민서와 밑창 무늬 따라가기','도윤과 수신대 진동 잡기','리안과 지도 수레 멈추기','민서와 젖은 발자국 비추기','도윤과 짐칸 받침 고정하기'][a.day-1];
-        const line=team.view(team.start()).line;
+        const line=team.view(team.start(a.facts)).line;
         const opened=obstacle?'':clue;
         return [title,line,[allyLines[a.day-1][a.site],opened].filter(Boolean).join('\n'),obstacle];
       }
@@ -320,6 +366,14 @@ export function expedition(store){
     lab.act(i);
     a.work[station].push(i);
     if(lab.solved){
+      if(lab.rubbing==='paper'){
+        s.evidence=lab.trace;
+        a.facts[key()]={...s.evidence};
+      }
+      if(lab.port==='intake'){
+        s.evidence=lab.receipt;
+        a.facts[key()]={...s.evidence};
+      }
       const k=station;delete a.work[k];closeLab();return collect(k);
     }
     save();return false;
@@ -343,7 +397,7 @@ export function expedition(store){
     }
     if(!collect(k))throw new Error('현장 목표를 저장하지 못했습니다. '+key());
     const text=k==='C'?'':k==='A'?[out.evidence?'':brief.clue,brief.after].filter(Boolean).join('\n'):
-      k==='B'?brief.extra[2]:allyLines[a.day-1][a.site];
+      k==='B'?(key()==='6-1'?'리안 “관이 갈라진 자리가 보였어! 현황판에서 저 모형을 찾아보자.”':brief.extra[2]):allyLines[a.day-1][a.site];
     return {...out,msg:[out.msg,text].filter(Boolean).join('\n')};
   }
   function next(){
@@ -368,7 +422,7 @@ export function expedition(store){
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
-    get instrument(){return lab?.port?map.labels[station]:station==='B'&&map.labels.B==='도르래'?'도르래':lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
+    get instrument(){return lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&map.labels.B==='도르래'?'도르래':lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];

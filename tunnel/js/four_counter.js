@@ -246,7 +246,7 @@ export function* crossCafe(t,{flood,markSafe,resumeAt,stop,focus,reach,palm}){
   if(phase==='back'){
     yield* reach(13,'민서에게 다시 돌아가기',
       [through?'리안이 든 선반 밑으로 되돌아가.':'짐을 치운 앞 통로로 바로 돌아가.','민서는 아까 앉았던 발판에 있어.'],
-      {r:1.12,place:'매점 발판',reason:'민서가 오른손으로 내 가방을 잡게 하자',arrival:'민서에게 가방 고리 내밀기'});
+      {r:1.12,place:'매점 발판',reason:'등에 멘 가방의 노란 고리를 민서의 오른손에 대 주자',arrival:'민서에게 가방 고리 내밀기'});
     save('walk','매점 발판');
   }
   function* standUp(){

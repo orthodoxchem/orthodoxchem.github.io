@@ -1200,7 +1200,7 @@ export async function createChars(engine, sim, opts = {}) {
       }
       g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();
       const m=keep(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1}));
-      const mesh=new THREE.Mesh(g,m);mesh.position.x=a.x;scene.add(mesh);propRoots.push(mesh);
+      const mesh=new THREE.Mesh(g,m);mesh.position.x=a.x;scene.add(mesh);propRoots.push(mesh);a.cover=mesh;
     }
     // 서 있는 학생의 소품은 배치 좌표가 실제 미터인 그룹에 붙인다. 착석 컷에서 함께 숨긴다.
     function tripProp(a){
@@ -1342,9 +1342,32 @@ export async function createChars(engine, sim, opts = {}) {
       inst.setExpression('surprised',0);inst.setExpression('sorrow',0);inst.setExpression('angry',0);
       inst.applyPose(lap);inst.commit();inst.flushExpressions();
     }
+    // 3호차에서 매점으로 가는 민서. 평소와 같은 다리 길이와 보행 계산을 독립된 탑승 자세에 쓴다.
+    const walking=createMotion(lap,jointPos,ikArm,handQuat,curl);
+    function leaveSeat(a,seconds,dt){
+      const {inst,model:md,scale}=a;
+      const step=a.depart??={model:md,mscale:scale,wMove:1,wSit:0,wRun:0,crawl:0,
+        stride:clamp((md.boneLen[BI.leftUpperLeg]+md.boneLen[BI.leftLowerLeg])*scale,.72,.855)*1.8};
+      const distance=seconds*1.16;
+      step.phase=(.19+distance/step.stride)%1;
+      inst.root.position.set(-.052,0,-1.06-distance);
+      inst.root.rotation.set(0,Math.PI,0);
+      sampleClip(clips.idle,seconds,lap);
+      walking.gait(step,dt);
+      const q=lap.q,glance=1-smooth(.12,.84,seconds);
+      rotY(q,BI.chest,-.24*glance);rotY(q,BI.neck,-.36*glance);rotY(q,BI.head,-.6*glance);
+      const stride=Math.cos(TAU*step.phase);
+      ikArm(lap,md,'right',-.304/scale,(md.eyeHeight*scale-.709)/scale,(.09+.053*stride)/scale,-.43,-.73,-.56,1);
+      handQuat(palms,true,0,-.94,.28,1,0,0);
+      setWorldRot(q,BI.rightHand,palms.x,palms.y,palms.z,palms.w);
+      curl(q,'right',1,.92,.72,.68);
+      inst.setExpression('aa',0);inst.setExpression('joy',.08);inst.setExpression('blink',0);
+      inst.applyPose(lap);inst.commit();inst.flushExpressions();
+    }
     function posePassenger(a,t,cue){
       const {id,model:md,scale,inst,rian,phone,sleep,chat,turn}=a;
       const beat=cue.beat||'ride',phase=a.clock;
+      const tap=id===13&&beat.startsWith('backrest');
       const aisle=(beat==='ride'||beat==='classPic')&&!cue.title,peek=aisle&&a.pose==='peek',sideToAisle=Math.sign(a.x)||1;
       if(a.standing){
         const standing=aisle||!a.home;
@@ -1366,15 +1389,15 @@ export async function createChars(engine, sim, opts = {}) {
       }
       const look=cue.look||[.39,1.14,-.49];
       const face=clamp(Math.atan2(a.x-look[0],a.z+.012-look[2]),-.3,1.29);
-      const yaw=rian?lerp(.21,face,focus)+.032*nod-.10*smile:peek?Math.atan2(a.x-look[0],a.z-look[2]):clamp(a.standing?0:turn,-1.15,1.15)+.038*nod;
-      const lean=rian?.027+.053*reach+.22*jolt:(phone?.10:sleep?.14:.018+.06*speaking)+.19*startle;
+      const yaw=tap?-.32:rian?lerp(.21,face,focus)+.032*nod-.10*smile:peek?Math.atan2(a.x-look[0],a.z-look[2]):clamp(a.standing?0:turn,-1.15,1.15)+.038*nod;
+      const lean=tap?.52:rian?.027+.053*reach+.22*jolt:(phone?.10:sleep?.14:.018+.06*speaking)+.19*startle;
       const pitch=rian?clamp(Math.atan2((a.seat+(md.eyeHeight-md.hipsHeight)*scale)-look[1],.86),-.20,.23)+.11*(1-focus)+.04*smile:
         phone?.64-.40*startle:sleep?.49-.31*startle:.044+.042*nod;
       rotY(q,BI.spine,yaw*.19);rotY(q,BI.chest,yaw*.20);
       rotX(q,BI.spine,lean*.57+.009*nod);
       rotX(q,BI.chest,lean*.43+.007*nod);
       rotZ(q,BI.chest,.013*sway+(sleep?.11*Math.sign(turn||1):0)-.058*brace);
-      rotY(q,BI.neck,yaw*.27);rotY(q,BI.head,yaw*.34);
+      rotY(q,BI.neck,tap?.225:yaw*.27);rotY(q,BI.head,tap?.48:yaw*.34);
       rotX(q,BI.neck,pitch*.42);
       rotX(q,BI.head,pitch*.58-lean*.62+speaking*.036*Math.sin(t*6.4)-.055*brace);
       rotZ(q,BI.head,(rian?.03+.11*smile:sleep?.16*Math.sign(turn||1):.015*nod)-.046*brace);
@@ -1387,7 +1410,16 @@ export async function createChars(engine, sim, opts = {}) {
         const left=side==='left',sign=left?1:-1;
         let x=sign*.116,y=a.lap+.045,z=.215+.023*nod,roll=.16;
         palms.copy(atRest[side]);
-        if(peek&&sign===sideToAisle){
+        if(tap&&left){
+          // 등받이 윗부분에 손등이 닿는 시각은 노크 효과음과 같다.
+          const tick=cue.tapTime,leave=beat==='backrest3'?smooth(.12,.62,tick):0;
+          const next=beat==='backrest1'?.19:beat==='backrest2'?.52:Infinity;
+          const gap=Math.min(tick,Math.max(0,next-tick));
+          x=lerp(.193,x,leave);y=lerp(1.039,y,leave);
+          z=lerp(.534-.119*smooth(.014,.092,gap),z,leave);
+          handQuat(palms,false,.13,-.21,1,0,-1,0);
+          palms.slerp(atRest.left,leave);roll=.74-.58*leave;
+        }else if(peek&&sign===sideToAisle){
           const wave=Math.sin(t*6.5+phase);
           x=sign*(.409+.043*wave);y=1.119+.024*nod;z=.14;
           handQuat(palms,!left,sign*.46*wave,1,.08,0,0,1);roll=.073;
@@ -1422,6 +1454,13 @@ export async function createChars(engine, sim, opts = {}) {
       smile=mix(smile,cue.mood==='joy'&&beat==='ear'?1:0,6);
       voiced=mix(voiced,cue.talk?1:0,14);
       for(const a of people.values()){
+        if(a.id===13){
+          const out=cue.leftSeat&&beat!=='satchel';
+          if(a.cover)a.cover.visible=!cue.leftSeat;
+          a.inst.root.visible=!out;
+          if(out)continue;
+          if(beat==='satchel'){leaveSeat(a,cue.since,dt);continue;}
+        }
         a.elapsed+=dt;
         if(beat!=='impact'&&beat!=='palm'&&!a.rian&&!a.standing&&a.pose!=='peek'&&!first&&a.elapsed<(Math.abs(a.z)>3?.10:.055))continue;
         a.elapsed=0;

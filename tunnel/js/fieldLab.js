@@ -1,11 +1,14 @@
 import {portTask} from './portTask.js';
+import {intakeTask} from './intakeTask.js';
 import {tagScout} from './tagScout.js';
 import {roomScout} from './roomScout.js';
+import {boothScout} from './boothScout.js';
 import {bridgeScout} from './bridgeScout.js';
 import {freightLatch} from './freightLatch.js';
 import {caseCamera} from './caseCamera.js';
 import {pondScan} from './pondScan.js';
 import {flowerScout,bloom} from './flowerScout.js';
+import {stationRubbing} from './stationRubbing.js';
 // 현장 장비 8종. 상태는 세션 안에만 두고, 빛·물·신호는 같은 상태에서 계산해 그린다.
 // solution()은 검사용 초기 해법의 복사본이다. 조작 화면은 플레이어의 입력만 반영한다.
 const MINT='#86e7cd', INK='#101f2c', PALE='#edf6f3', AMBER='#ffbf77', DIM='#91abb9', EDGE='#426075';
@@ -69,8 +72,9 @@ const offsetBySite={
 export function labPreset(day,site,station){
   const key=day+'-'+(site+1)+station;
   // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
-  const port=({'7-5B':'gutter','8-1B':'galley','8-1A':'serving'})[key];
-  return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',bridgeScan:key==='3-6B',pondScan:key==='5-2B',flowerScan:key==='4-5B',flowerCall:key==='4-5A',
+  const port=({'7-5B':'gutter','8-1B':'galley','8-1A':'serving','10-6B':'forms','10-6A':'intake'})[key];
+  return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',boothScan:key==='8-4B',bridgeScan:key==='3-6B',pondScan:key==='5-2B',flowerScan:key==='4-5B',flowerCall:key==='4-5A',
+    ...(key==='9-3A'||key==='9-3B'?{rubbing:key==='9-3A'?'paper':'cover'}:{}),
     nightGuide:key==='7-6A',innerPier:key==='7-4A',westSignal:key==='3-4B',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
 }
 export function createLab(kind,seed=0,day=1,options={}){
@@ -78,11 +82,13 @@ export function createLab(kind,seed=0,day=1,options={}){
   if(typeof factory!=='function')throw new RangeError('알 수 없는 현장 장비');
   const level=day<4?0:day<8?1:day<12?2:3;
   const rng=random(seed+(options.offset??0),day,kind);
-  const scout=options.tagScan?tagScout:options.caseCamera?caseCamera:options.pondScan?pondScan:options.flowerScan?flowerScout:options.bridgeScan?bridgeScout:options.roomScan?roomScout:null;
+  const scout=options.boothScan?boothScout:options.tagScan?tagScout:options.caseCamera?caseCamera:options.pondScan?pondScan:options.flowerScan?flowerScout:options.bridgeScan?bridgeScout:options.roomScan?roomScout:null;
   // B의 카메라와 A의 호출기는 같은 벨을 본다. fieldGame에서 B에 더한 3967을 되돌려 같은 음을 표시한다.
   const lead=scout===flowerScout?echoNotes(random((seed+6033)%10000+(offsetBySite['4-5A']??0),day,'echo'),level)
     .slice(0,2).map(n=>tonesText[n]).join(' · '):'';
-  const lab=options.port?portTask({svg,box,line,txt,dot,grid,btn},options):
+  const lab=options.rubbing?stationRubbing({svg,box,line,txt,dot,grid,btn},options.rubbing):
+    options.port==='forms'||options.port==='intake'?intakeTask({svg,box,line,txt,dot,grid,btn},options.port):
+    options.port?portTask({svg,box,line,txt,dot,grid,btn},options):
     kind==='echo'&&options.freightLatch?freightLatch({svg,line,txt,box,dot,note,grid,btn}):
     kind==='rove'&&scout?scout({svg,line,txt,box,dot,note,grid,btn,dx,dy},scout===pondScan?!!options.rimClear:lead):factory(rng,level,options);
   let closed=false;
@@ -93,6 +99,8 @@ export function createLab(kind,seed=0,day=1,options={}){
       if(closed||lab.done||!Number.isInteger(index)||index<0||index>=lab.size)return false;
       return lab.act(index)!==false;
     },
+    rubbing:options.rubbing,get trace(){return lab.trace;},
+    get cue(){return lab.cue;},get receipt(){return lab.receipt;},
     get solved(){return !!lab.done;},
     get feedback(){return lab.feedback||'';},
     solution:()=>lab.path.slice(),
