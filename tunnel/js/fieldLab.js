@@ -1,5 +1,6 @@
 import {roomScout} from './roomScout.js';
 import {bridgeScout} from './bridgeScout.js';
+import {caseCamera} from './caseCamera.js';
 import {pondScan} from './pondScan.js';
 import {flowerScout,bloom} from './flowerScout.js';
 // 현장 장비 8종. 상태는 세션 안에만 두고, 빛·물·신호는 같은 상태에서 계산해 그린다.
@@ -31,19 +32,19 @@ const style=`<style>
 .field-lab .fl-work svg{width:100%;display:block;height:auto;font-family:inherit;overflow:visible}
 .field-lab .fl-work .fl-panel{border:1px solid #385668;border-radius:12px;background:#091824;padding:5px 5px 3px;margin-bottom:8px}
 .field-lab .fl-work .fl-controls{display:grid;gap:6px;margin:6px 0;align-items:stretch}
-.field-lab .fl-work button[data-lab]{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px;min-width:0;min-height:42px;margin:0;padding:6px 4px;border:1px solid #557488;background:#1a3445;color:#edf6f3;border-radius:9px;font:inherit;line-height:1.25;box-shadow:none;cursor:pointer;touch-action:manipulation}
-.field-lab .fl-work button[data-lab] small{display:block;width:100%;font-size:12px;font-weight:550;color:#c7d9e1}
-.field-lab .fl-work button[data-lab].fl-on{border-color:#86e7cd;background:#153c3e;color:#a5ffe5}
-.field-lab .fl-work button[data-lab].fl-warn{border-color:#ffbf77;background:#412d20;color:#ffd9a8}
-.field-lab .fl-work button[data-lab]:hover{border-color:#9deedb}
-.field-lab .fl-work button[data-lab]:active{background:#325566}
-.field-lab .fl-work button[data-lab]:focus-visible{outline:3px solid #ffbf77;outline-offset:1px;z-index:1}
+#field .field-lab .fl-work button[data-lab]{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px;min-width:0;min-height:42px;margin:0;padding:6px 4px;border:1px solid #557488;background:#1a3445;color:#edf6f3;border-radius:9px;font:inherit;line-height:1.25;box-shadow:none;cursor:pointer;touch-action:manipulation}
+#field .field-lab .fl-work button[data-lab] small{display:block;width:100%;font-size:12px;font-weight:550;color:#c7d9e1}
+#field .field-lab .fl-work button[data-lab].fl-on{border-color:#86e7cd;background:#153c3e;color:#a5ffe5}
+#field .field-lab .fl-work button[data-lab].fl-warn{border-color:#ffbf77;background:#412d20;color:#ffd9a8}
+#field .field-lab .fl-work button[data-lab]:hover{border-color:#9deedb}
+#field .field-lab .fl-work button[data-lab]:active{background:#325566}
+#field .field-lab .fl-work button[data-lab]:focus-visible{outline:3px solid #ffbf77;outline-offset:1px;z-index:1}
 .field-lab .fl-work .fl-note{display:flex;gap:5px 12px;flex-wrap:wrap;align-items:center;justify-content:space-between;color:#c5d9e2;font-size:13px;margin:4px 0 6px}
 .field-lab .fl-work .fl-note strong{color:#86e7cd;font-weight:750}
-.field-lab .fl-work .fl-tile[data-lab]{position:relative;display:block;padding:0;height:clamp(46px,8vh,66px)}
+#field .field-lab .fl-work .fl-tile[data-lab]{position:relative;display:block;padding:0;height:clamp(46px,8vh,66px)}
 .field-lab .fl-work .fl-tile svg{height:100%;width:100%;overflow:hidden}
 .field-lab .fl-work .fl-tilerow{gap:2px;background:#0a1720;border-radius:10px}
-@media(max-width:380px){.field-lab .fl-work button[data-lab]{font-size:13px}.field-lab .fl-work .fl-controls{gap:4px}.field-lab .fl-work .fl-tilerow{gap:2px}}
+@media(max-width:380px){#field .field-lab .fl-work button[data-lab]{font-size:13px}#field .field-lab .fl-work .fl-controls{gap:4px}#field .field-lab .fl-work .fl-tilerow{gap:2px}}
 </style>`;
 const svg=(h,content,aria)=>`<div class="fl-panel"><svg role="img" aria-label="${aria}" viewBox="0 0 420 ${h}" xmlns="http://www.w3.org/2000/svg">${content}</svg></div>`;
 const line=(x,y,a,b,c=EDGE,w=2,extra='')=>`<path d="M${x} ${y}L${a} ${b}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" ${extra}/>`;
@@ -65,7 +66,7 @@ const offsetBySite={
 export function labPreset(day,site,station){
   const key=day+'-'+(site+1)+station;
   // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
-  return {roomScan:key==='2-2A',bridgeScan:key==='3-6B',pondScan:key==='5-2B',flowerScan:key==='4-5B',flowerCall:key==='4-5A',
+  return {caseCamera:key==='6-3A',roomScan:key==='2-2A',bridgeScan:key==='3-6B',pondScan:key==='5-2B',flowerScan:key==='4-5B',flowerCall:key==='4-5A',
     westSignal:key==='3-4B',offset:offsetBySite[key]??0,aligned:key==='11-2B'};
 }
 export function createLab(kind,seed=0,day=1,options={}){
@@ -73,7 +74,7 @@ export function createLab(kind,seed=0,day=1,options={}){
   if(typeof factory!=='function')throw new RangeError('알 수 없는 현장 장비');
   const level=day<4?0:day<8?1:day<12?2:3;
   const rng=random(seed+(options.offset??0),day,kind);
-  const scout=options.pondScan?pondScan:options.flowerScan?flowerScout:options.bridgeScan?bridgeScout:options.roomScan?roomScout:null;
+  const scout=options.caseCamera?caseCamera:options.pondScan?pondScan:options.flowerScan?flowerScout:options.bridgeScan?bridgeScout:options.roomScan?roomScout:null;
   // B의 카메라와 A의 호출기는 같은 벨을 본다. fieldGame에서 B에 더한 3967을 되돌려 같은 음을 표시한다.
   const lead=scout===flowerScout?echoNotes(random((seed+6033)%10000+(offsetBySite['4-5A']??0),day,'echo'),level)
     .slice(0,2).map(n=>tonesText[n]).join(' · '):'';

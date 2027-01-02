@@ -92,6 +92,22 @@ body:has(#field:not([hidden])){touch-action:pan-y}
 #field .legend{display:flex;gap:5px 15px;flex-wrap:wrap;font-size:13px}
 #field .route-choices{display:flex;gap:6px}
 #field .route-choices button{flex:1;line-height:1.38;padding:7px}
+#field .panel button.route-offer{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-weight:700;line-height:1.35;padding:7px 11px;border:1px solid #5a9897;background:#142f38;color:#acf3e3;text-align:left}
+#field .panel .route-offer small{color:#d1e5ec;font-size:12px;font-weight:500;margin:0 0 0 auto}
+#field .panel .route-offer kbd{border:1px solid #71c1bd77;border-radius:4px;padding:1px 5px;font:600 12px system-ui}
+@media(pointer:coarse){#field .panel .route-offer kbd{display:none}}
+#field .beat-copy,#field .beat-actions{display:contents}
+@media(min-width:560px) and (max-height:505px){
+ #field .panel.route-beat{width:min(100%,820px);grid-template-columns:minmax(0,1.48fr) minmax(220px,1fr);align-items:center;gap:14px;padding:12px;font-size:14px;line-height:1.4}
+ #field .beat-copy,#field .beat-actions{display:grid;align-content:center;min-width:0;gap:8px}
+ #field .route-beat h2{font-size:18px}
+ #field .route-beat .rule,#field .route-beat .clue{padding:7px 10px}
+ #field .route-beat .flex{gap:6px}
+ #field .route-beat button{min-height:38px;padding:6px 9px;font-size:13px;line-height:1.28}
+ #field .route-beat small{font-size:12px;line-height:1.35}
+ #field .route-beat button.route-offer{padding:6px 8px;gap:2px 6px}
+ #field .route-beat .route-offer small{width:100%;text-align:left}
+}
 #field .route-choices small{font-size:12px;display:block}
 #field .route-choices button.chosen{background:#153c3e;color:var(--mint);border-color:var(--mint)}
 @media(min-width:560px) and (max-height:620px){

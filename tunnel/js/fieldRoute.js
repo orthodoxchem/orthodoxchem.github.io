@@ -327,6 +327,35 @@ export function move(map,s,d,tool=''){
   if(block[c])return tool==='board'?'구조판을 걸쳤다.':block[c][1]+'.';
   return wet?'발목이 잠겼다. 이 길은 한 칸에 두 걸음이 든다.':'';
 }
+// 이동은 플레이어가 결정한다. 출구, 장치 조작 도중, 경유 중에는 다른 길을 권하지 않는다.
+export function routeOffer(map,s){
+  if(!s||s.done||s.lost||!s.focus||s.detour||s.shortcut||s.focus==='>'||s.focus==='P'||
+     map.day===1&&!map.site||s.floor&&s.step>0)return null;
+  const {direct,fast}=crossings(map,s);
+  if(!direct?.steps.length)return null;
+  const shortcut=fast?.gate&&!fast.loses&&(direct.loses||direct.cost-fast.cost>=4)
+    ?{id:'fast',steps:fast.cost,saved:direct.cost-fast.cost,gate:fast.gate}:null;
+  if(direct.loses||shortcut&&shortcut.saved>=8)return shortcut;
+  if(!s.visited.includes('P')&&s.visited.length<2&&(!s.step||s.cell<2||s.bridge<1)){
+    const pack=crossings(map,s,'P').direct;
+    if(pack?.steps.length&&!pack.loses&&pack.cost<=direct.cost+4){
+      // 물이 차오른 뒤의 복귀 경로를 다시 구한다. 미리보기는 실제 저장에 영향을 주지 않는다.
+      const copy=structuredClone(s);
+      for(const d of pack.steps){
+        const before=copy.step;
+        move(map,copy,d);
+        if(copy.lost||before===copy.step)return shortcut;
+      }
+      const after=crossings(map,copy).direct;
+      if(after&&!after.loses){
+        const total=copy.spent-s.spent+after.cost,extra=total-direct.cost;
+        if(extra>=0&&extra<=4&&copy.spent+after.cost+6<s.limit&&(!shortcut||!extra))
+          return {id:'pack',steps:total,extra};
+      }
+    }
+  }
+  return shortcut;
+}
 export function take(map,s,c){
   const worked=s.solvedFloor?.focus===c&&s.solvedFloor.point[0]===s.x&&s.solvedFloor.point[1]===s.z;
   if(s.done||s.lost||s.visited.includes(c)||s.floor?.focus===c||(!worked&&c!==s.tiles[s.z][s.x])||(c!==s.focus&&c!=='P'))return false;

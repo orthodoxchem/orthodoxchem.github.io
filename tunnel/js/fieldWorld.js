@@ -1337,7 +1337,7 @@ export function createFieldWorld(engine,chars){
     const sh=pxSize*len/H;
     active.scale.set(sh*active.userData.aspect,sh,1);
   }
-  function render(s,dt=1/60,playing=true){
+  function render(s,dt=1/60,playing=true,guide){
     if(!scene||!s)return;
     R.getSize?.(size);
     const W=R.domElement?.clientWidth||size.x||1280,H=R.domElement?.clientHeight||size.y||720;
@@ -1394,15 +1394,24 @@ export function createFieldWorld(engine,chars){
     const custom=companions(s,e,cue?.actors||(active?s.floor?.actors:null));
     if(F&&!custom){
       if(ally.positioned){previous.ax=ally.node.position.x;previous.az=ally.node.position.z;ally.positioned=false;}
-      const x=s.ally?previous.prevX:F.x,z=s.ally?previous.prevZ:F.z;
+      // 출구로 함께 걸을 때는 동료가 한 칸 앞에서 길을 안내한다.
+      const x=guide?.x??(s.ally?previous.prevX:F.x),z=guide?.z??(s.ally?previous.prevZ:F.z);
       const a=PI-(s.entry??s.dir)*PI/2,face=here==='F'&&!s.ally&&s.mode==='first';
       const reading=s.ally&&s.floor?.balance&&['8-2','9-5'].includes(platform.key);
       const tx=reading?map.marks.A[0]+(s.x<map.marks.A[0]?.87:-.87):x+(s.ally?0:face?.27*Math.sin(a)-.193*Math.cos(a):.25);
       const tz=reading?map.marks.A[1]+.21:z+(s.ally?0:face?.27*Math.cos(a)+.193*Math.sin(a):-.135);
-      const walking=Math.hypot(tx-previous.ax,tz-previous.az);
-      previous.ax=lerp(previous.ax,tx,e);previous.az=lerp(previous.az,tz,e);
+      let aimX=tx,aimZ=tz;
+      if(!!previous.guiding!==!!guide){
+        // 앞뒤를 바꿀 때 서로를 관통하지 않도록 한쪽 어깨를 비킨다.
+        previous.guiding=!!guide;
+        const dx=tx-px,dz=tz-pz,r=Math.hypot(dx,dz)||1;
+        previous.pass={x:px-.44*dz/r,z:pz+.44*dx/r,until:elapsed+.16};
+      }
+      if(previous.pass?.until>elapsed){aimX=previous.pass.x;aimZ=previous.pass.z;}
+      const walking=Math.hypot(aimX-previous.ax,aimZ-previous.az);
+      previous.ax=lerp(previous.ax,aimX,e);previous.az=lerp(previous.az,aimZ,e);
       const d=Math.hypot(px-previous.ax,pz-previous.az);
-      const facing=face?a-PI:Math.atan2(px-.28*lean-previous.ax,pz+.06*lean-previous.az);
+      const facing=guide?PI-guide.d*PI/2:face?a-PI:Math.atan2(px-.28*lean-previous.ax,pz+.06*lean-previous.az);
       pose(ally,previous.ax,walkAt(x,z),previous.az,facing,!s.ally||d>.42,Math.min(1,walking*5));
     }else if(custom)ally.positioned=true;
     const pos=flakes.geometry.attributes.position;
