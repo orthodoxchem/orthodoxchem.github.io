@@ -13,6 +13,7 @@ import {floorAtlas} from './floorAtlas.js';
 import {floorNorth} from './northRelay.js';
 import {floorCrossing} from './floorCrossing.js';
 import {floorBeacon} from './floorBeacon.js';
+import {floorReceiver} from './floorReceiver.js';
 import {floorPond} from './floorPond.js';
 
 import {floorChock} from './floorChock.js';
@@ -45,7 +46,8 @@ actions.push(floorNorth);
 actions.push(floorRailSong);
 actions.push(floorParallax);
 actions.push(floorSpeaker);
-export const floorFor=map=>map.oldSpeaker||map.oldNorth?null:actions.find(a=>a.key===map.day+'-'+(map.site+1));
+actions.push(floorReceiver);
+export const floorFor=map=>map.oldSpeaker||map.oldNorth||map.oldReceiver?null:actions.find(a=>a.key===map.day+'-'+(map.site+1));
 
 export function refreshFloor(map,s,active,prior){
   const cfg=floorFor(map);

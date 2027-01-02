@@ -1,40 +1,58 @@
 // 1-1. C의 작은 거울은 드론의 시선을 잡는다. 착륙 신호는 A의 큰 반사경으로 보낸다.
 // X축을 따라 난 손잡이를 서쪽으로 밀면 거울이 위를 향한다.
 const rail=(x,z,m)=>z===m.marks.C[1]&&x<=m.marks.C[0]&&x>=m.marks.C[0]-2;
-const start=(m,s)=>s.visited?.includes('C')?{stage:3,done:true}:{stage:0,done:false};
+function start(m,s,history,escape){
+  if(s.visited?.includes('C'))return {stage:3,done:true};
+  const q={stage:0,done:false};
+  if(escape?.ridge==='wave'||escape?.ridge==='light')q.ridge=escape.ridge;
+  return q;
+}
 function bearing(q,map,s){
   const [x,z]=map.marks.C,inside=rail(s.x,s.z,map);
-  const position=q.stage>=2?1:q.stage===1&&inside?x-s.x:0;
-  const point=[x-(q.stage===1?1:0),z];
+  // 1부 선택이 없는 저장과 예전 조작 도중의 저장은 동쪽 끝에서 시작한 그대로 둔다.
+  const end=q.ridge==='wave'?2:0;
+  const position=q.stage>=2?1:q.stage===1?Math.max(0,Math.min(2,x-s.x)):end;
+  const point=[x-(q.stage===1?1:q.stage===0?end:0),z];
   return {inside,position,point,ready:point[0]===s.x&&point[1]===s.z};
 }
 function view(q,map,s){
   const {point,inside,position,ready}=bearing(q,map,s);
-  if(!q.stage)return {point,title:'드론이 멈춘 비탈 살피기',meter:'비탈 거울',prompt:'손잡이 잡기',
-    hint:ready?'민서 “길가에 거울이 있어. 이 손잡이가 옆으로 밀려.”':
-      '민서 “내가 손을 흔들 때 저 비탈이 번쩍였어. 그때 드론이 멈췄어!”'};
+  if(!q.stage){
+    const wave=q.ridge==='wave';
+    const approach=wave?'민서 “우리가 손을 흔들 때 저 빛이 드론 위로 스쳤어. 이쪽 끝에서 봐!”':
+      q.ridge==='light'?'도윤 “우리가 비춘 쪽이야. 드론 밑에 초록색 마름모 보여?”':
+      '민서 “저 비탈이 번쩍일 때 드론이 멈췄어. 길가에 거울이 있어!”';
+    return {point,title:'드론이 멈춘 비탈 살피기',meter:'비탈 거울',prompt:'손잡이 잡기',
+      hint:ready?(wave?'민서 “거울이 위로 기울었어. 여기서 밀면 내려갈까?”':
+        '민서 “여기 손잡이가 있어. 옆으로 밀면 거울이 들릴 것 같아.”'):approach};
+  }
   if(q.stage===1){
-    const hint=!inside?'거울 옆 줄무늬까지 돌아와 손잡이를 잡자.':
-      position===0?(s.mode==='first'?'민서 “빛이 너무 낮아. 드론 쪽을 보고 한 발만 물러서 봐.”':
-        '민서 “빛이 기체 아래로 지나가. 줄무늬를 따라 옆으로 한 발 움직여 봐.”'):
+    const hint=!inside?'손잡이는 그대로야. 줄무늬 가운데로 돌아오면 바로 고정할 수 있어.':
       position===1?'민서 “멈췄어! 우리 쪽으로 내려온다. 그 각도로 고정해 줘!”':
-      '민서 “빛이 기체 위로 갔어. 방금 지나온 쪽으로 한 발!”';
-    return {point,balance:inside,beacon:position===1,title:'걸어서 반사광 높이 바꾸기',
-      meter:['빛이 낮다','빛이 드론에 닿았다','빛이 높다'][position],prompt:'거울 고정하기',hint};
+      s.mode==='first'&&s.dir!==1?'민서 “동쪽으로 돌아봐. 거울이랑 드론이 같이 보여.”':
+      position===0?(s.mode==='first'?'민서 “빛이 너무 낮아. 드론을 보면서 한 발만 물러서 봐.”':
+        '민서 “빛이 기체 아래로 지나가. 줄무늬를 따라 왼쪽으로 한 발!”'):
+        (s.mode==='first'?'민서 “빛이 너무 높아. 드론 쪽으로 한 발만 더!”':
+          '민서 “빛이 기체 위로 갔어. 줄무늬를 따라 오른쪽으로 한 발!”');
+    return {point,balance:inside,beacon:ready,title:'걸어서 반사광 높이 바꾸기',
+      meter:inside?['빛이 낮다','빛이 드론에 닿았다','빛이 높다'][position]:'줄무늬 밖',prompt:'거울 고정하기',hint};
   }
   if(q.done)return {point,title:'드론 아래 수광판 확인',meter:'마름모 수광판',prompt:'관찰 완료',
     hint:'정차대 반사경으로 빛을 보내 드론을 착륙시키자.'};
   return {point,beacon:true,title:'드론 밑의 불빛 확인하기',meter:'기체가 낮아졌다',prompt:'기체 아래 살피기',
-    hint:ready?'리안 “저 밑에 초록색으로 빛나는 게 보여?”':'리안 “내가 손잡이 잡을게. 처음 거울이 있던 자리로 와 봐.”'};
+    hint:ready?'리안 “저 밑에 초록색으로 빛나는 게 보여?”':'리안 “내가 손잡이 잡을게. 드론 밑으로 한 걸음만 더 가 봐.”'};
 }
 function act(q,map,s){
   if(q.done||s.done||s.lost||s.focus!=='C')return {done:false,msg:'지금은 거울을 움직일 수 없어.'};
   if(!bearing(q,map,s).ready)return {done:false,msg:view(q,map,s).hint};
+  const first=s.mode==='first',wave=q.ridge==='wave';
   const msg=[
-    s.mode==='first'?'손잡이를 잡았다. 드론 쪽(동쪽)을 보고 한 발 물러서자. ↓ 뒤로':
-      '손잡이를 잡았다. 옆으로 한 발 걸어 거울판을 기울이자.',
-    '빛이 닿자 드론이 내려왔다. 처음 자리에서 기체 밑을 보자.',
-    '기체 밑의 마름모 수광판이 햇빛에 반응했다.\n리안 “아직 글씨가 안 보여. 정차대 반사경으로 저 판을 계속 비춰서 착륙시키자!”'
+    wave?(first?'손잡이를 잡았다. 기체 쪽으로 한 발만 가 보자. ↑ 앞으로':
+      '손잡이를 잡았다. 오른쪽으로 한 발 밀어서 빛을 낮춰 보자.'):
+      (first?'손잡이를 잡았다. 드론 쪽을 보고 한 발 물러서자. ↓ 뒤로':
+        '손잡이를 잡았다. 왼쪽으로 한 발 밀어서 빛을 올려 보자.'),
+    '빛이 닿자 드론이 내려왔다. 기체 밑으로 한 걸음 더 가 보자.',
+    '기체 밑에서 빛난 마름모 수광판 옆에 표지가 있다.\n리안 “신고가 됐는지 알아야 기다리지. 정차대 반사경으로 착륙시켜서 저 글씨를 읽어 보자.”'
   ][q.stage];
   q.stage++;
   q.done=q.stage===3;
@@ -68,7 +86,7 @@ function draw(b,at,map,s,q){
   plate(-.039,.809,.081,.554,metal);
   plate(.006,.746,.022,.491,silver,true);
   plate(.023,.246,.017,.259,green,true);
-  if(!q.stage)return;
+  if(!q.stage&&!q.ridge)return;
   const ray=(a,l,r,c)=>b.rod(X,Y+.052,Z,X+Math.cos(a)*l,Y+.052+Math.sin(a)*l,Z,r,c,'lit');
   ray(incoming+Math.PI,1.34,.037,0xffefa7);
   // 명중한 광선의 끝점은 fly에서 실제 수광판 위치까지 이어진다.
@@ -104,9 +122,10 @@ function fly(drone,s,dt){
 }
 // 손잡이 옆에서 동쪽(드론 쪽)을 향할 때만 시야를 들어 비탈과 기체를 함께 보여 준다.
 function frame(first,map,s,ratio){
-  if(!s.floor||s.dir!==1||!rail(s.x,s.z,map)||(s.floor.q.stage===0&&s.x!==map.marks.C[0]))return;
+  if(!s.floor||s.dir!==1||!rail(s.x,s.z,map)||(s.floor.q.stage===0&&s.x!==s.floor.point[0]))return;
   const [x,z]=map.marks.C;
-  first.position.set(x-.94,1.52,z+(ratio<.8?2.4:1.35));
-  first.lookAt(x+.18,1.17,z-.36);
+  // 서쪽 끝에서도 손잡이와 기체를 한 화면에 둔다.
+  first.position.set(x-1.14,1.75,z+Math.max(1.94,2.04/ratio)-.34);
+  first.lookAt(x-.74,1.16,z-.34);
 }
 export const floorBeacon={key:'1-1',focus:'C',label:'비탈 거울',extra:6,start,view,act,hide:rail,draw,fly,frame};

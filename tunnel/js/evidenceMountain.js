@@ -29,7 +29,7 @@ const lodge={
        label(240,138,'호출 대기',sun);
      return {scene:frame('산장에서 중계소로 구조 요청 전송 대기',body),line:lodgeVoice,
        goal:'리안 “우리 여기까지 왔다고… 선생님한테 좀 전해 달라고 해 줘.”',
-       buttons:['구조대 호출 · 산장에 학생 4명'],hint:'정상에서는 안테나가 부러져 있었어. 이제 산장 무전함으로 연락해 보자.'};
+       buttons:['산장 무전함으로 구조대 호출 · 학생 4명'],hint:'벽의 호출 버튼을 누르면 지붕 안테나로 우리 위치를 보낼 수 있어.'};
    }
    const aligned=s.cycles===3&&s.shift===0;
    const wave=(n,k,c,d)=>path(times(145,i=>(i?'L':'M')+(34+i*2.85).toFixed(1)+' '+(101-31*Math.sin((i/144*n-k/8)*Math.PI*2)).toFixed(1)),c,3,d);

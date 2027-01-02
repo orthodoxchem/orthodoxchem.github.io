@@ -128,9 +128,15 @@ function rescueDeck(engine){
   const cable=pole(0,0,0,.0046,1,ink,flight),up=new T.Vector3(0,1,0),hook=new T.Vector3(),winch=new T.Vector3();
   // 방수 고무 모서리, 주황 띠, 작은 수신 표시와 대각선으로 꺾인 안테나.
   box(0,0,0,.139,.229,.074,ink,radio);box(0,.009,.037,.119,.167,.014,amber,radio);
-  box(0,.042,.048,.102,.067,.012,dark,radio);box(0,.044,.055,.085,.042,.007,mint,radio);
+  box(0,.042,.048,.102,.067,.012,dark,radio);
+  // 켜진 화면과 통신 성공을 구분한다. 송신을 누르면 대기 점 대신 끊김 표시가 남는다.
+  const waiting=new T.Group(),offline=new T.Group();
+  radio.add(waiting,offline);offline.name='lost-link';offline.visible=false;
+  box(0,.044,.055,.085,.042,.007,mint,waiting);
+  for(const d of [-1,0,1])box(d*.019,.044,.06,.007,.007,.003,ink,waiting);
+  box(0,.044,.055,.085,.042,.007,red,offline);
+  for(const d of [-1,1])strut([-.015,.044+d*.015,.061],[.015,.044-d*.015,.061],.0036,ink,offline);
   for(let i=0;i<4;i++){
-    box(-.029+i*.012,.032+i*.003,.06,.006,.008+i*.006,.003,ink,radio);
     box(0,-.012-i*.015,.047,.088,.007,.008,ink,radio);
   }
   box(.042,.086,.047,.017,.011,.008,red,radio);
@@ -144,7 +150,7 @@ function rescueDeck(engine){
   let leaving=false,flightTime=0;
   let searching=false,turning=false,ack=-1,approachX=null,arm=false,away=0;
   function drone(beat){
-    if(beat==='called'){leaving=true;return;}
+    if(beat==='called'){leaving=true;waiting.visible=false;offline.visible=true;return;}
     flying=true;flight.visible=true;
     if(beat==='search'){searching=true;return;}
     if(beat==='wave'){arm=true;return;}
@@ -154,7 +160,7 @@ function rescueDeck(engine){
     if(beat==='radio'||beat==='ridge')unroll=true;
     if(beat==='ridge'){
       // 2부 첫 입력은 1부에서 무전기가 내려온 바로 그 높이에서 시작한다.
-      leaving=false;flightTime=0;cable.visible=true;
+      leaving=false;flightTime=0;cable.visible=true;airtime=1.25;
       progress=drop=1;ctx.answered=true;ctx.wave=0;ctx.signalTime=4;
     }
   }
@@ -193,7 +199,8 @@ function rescueDeck(engine){
       flightTime+=dt;
       const a=ease(clamp(flightTime/.63,0,1)),b=ease(clamp((flightTime-1.08)/2.74,0,1));
       cable.visible=false;
-      radio.position.y-=.51*a;radio.position.z+=a*.48;
+      const lower=ease(clamp((flightTime-.55)/.63,0,1));
+      radio.position.y-=.51*lower;radio.position.z+=lower*.48;
       airframe.position.x-=a*.46+b*2.8;
       airframe.position.z-=a*.91+b*6.4;
       airframe.position.y+=a*.36+b*1.56;
@@ -209,6 +216,7 @@ function rescueDeck(engine){
   const ctx={four:true,aftermath:true,firstAid:true};
   function enter(c,flags){
     leaving=false;flightTime=0;cable.visible=true;
+    waiting.visible=true;offline.visible=false;
     flying=unroll=flight.visible=false;airtime=progress=drop=0;
     arm=searching=turning=false;ack=-1;away=0;approachX=null;ctx.flash='';
     ctx.aidStage=flags?.aidStage||0;

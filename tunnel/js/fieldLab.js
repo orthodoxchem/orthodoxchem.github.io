@@ -1,5 +1,8 @@
+import {atticPhoto} from './atticPhoto.js';
+import {roofRadio} from './roofRadio.js';
 import {gateDawn} from './gateDawn.js';
 import {lampBeam,roofLight} from './glassYard.js';
+import {stormTray,stormGlass} from './glassStorm.js';
 import {boothDoor} from './boothDoor.js';
 import {railSpout} from './railSpout.js';
 import {rainMic} from './stationBell.js';
@@ -15,6 +18,7 @@ import {freightLatch} from './freightLatch.js';
 import {caseCamera} from './caseCamera.js';
 import {readingPool} from './readingPool.js';
 import {earLead} from './earLead.js';
+import {waterDial} from './waterDial.js';
 import {diningHands} from './diningHands.js';
 import {relayTape} from './northRelay.js';
 import {deckScout} from './deckScout.js';
@@ -89,13 +93,17 @@ export function labPreset(day,site,station){
   // 8~11일에는 거울 6개 중 5개를 꺾는 조합이 여섯 가지뿐이라 마지막 판은 4개를 바꾼다.
   const port=({'7-5B':'gutter','8-1B':'galley','8-1A':'serving','10-6B':'forms','10-6A':'intake'})[key];
   return {...(port?{port}:{}),tagScan:key==='1-3A',freightLatch:key==='6-6B',caseCamera:key==='6-3A',roomScan:key==='2-2A',boothScan:key==='8-4B',bridgeScan:key==='3-6B',pondScan:key==='5-2B',...(key==='8-6A'?{deckScan:true}:{}),...(key==='13-2A'?{foldScan:true}:{}),flowerScan:key==='4-5B',flowerCall:key==='4-5A',
+    ...(key==='2-3A'||key==='2-3B'?{atticPhoto:station}:{}),
+    ...(key==='14-1A'?{roofRadio:true}:{}),
     ...(key==='14-2B'?{cartScan:true}:key==='14-2A'?{trackLock:true}:{}),
     ...(key==='14-4B'?{rainMic:true}:{}),
     ...(key==='14-5A'?{boothDoor:true}:{}),
     ...(key==='4-6B'||key==='4-6A'?{yard:true}:{}),
+    ...(key==='5-1B'||key==='5-1A'?{storm:true}:{}),
     ...(key==='11-1B'?{shutterScan:true}:{}),
     ...(key==='9-4B'?{fountainScan:true}:key==='9-4A'?{fountain:true}:{}),
     ...(key==='10-5B'?{earLead:true}:{}),
+    ...(key==='10-2B'||key==='10-2A'?{waterDial:station}:{}),
     ...(key==='13-1B'?{handScreen:true}:{}),
     ...(key==='13-6B'||key==='13-6A'?{dawn:true}:{}),
     ...(key==='12-6B'?{northTape:true}:{}),
@@ -112,14 +120,19 @@ export function createLab(kind,seed=0,day=1,options={}){
   // B의 카메라와 A의 호출기는 같은 벨을 본다. fieldGame에서 B에 더한 3967을 되돌려 같은 음을 표시한다.
   const lead=scout===flowerScout?echoNotes(random((seed+6033)%10000+(offsetBySite['4-5A']??0),day,'echo'),level)
     .slice(0,2).map(n=>tonesText[n]).join(' · '):'';
-  const lab=options.dawn&&kind==='echo'?gateDawn({svg,line,box,dot,txt,grid,btn},options.pair):
+  const lab=options.roofRadio?roofRadio({svg,line,box,dot,txt,grid,btn},options.westTower):
+    options.atticPhoto?atticPhoto({svg,line,box,dot,txt,grid,btn,note},options.atticPhoto==='B',options.photoClip):
+    options.dawn&&kind==='echo'?gateDawn({svg,line,box,dot,txt,grid,btn},options.pair):
     options.dawn&&kind==='pipe'?railSpout({svg,line,box,dot,txt,grid,btn}):
     options.rubbing?stationRubbing({svg,box,line,txt,dot,grid,btn},options.rubbing):
+    options.waterDial?waterDial({svg,box,line,txt,dot,grid,btn},options):
     options.port==='forms'||options.port==='intake'?intakeTask({svg,box,line,txt,dot,grid,btn},options.port):
     options.port?portTask({svg,box,line,txt,dot,grid,btn},options):
     kind==='pipe'&&options.rainMic?rainMic({svg,line,box,dot,txt,grid,btn},options.trail):
     kind==='tide'&&options.yard?lampBeam({svg,line,box,dot,txt,grid,btn},options.flowerMap):
     kind==='mirror'&&options.yard?roofLight({svg,line,box,dot,txt,grid,btn},options.flowerMap):
+    kind==='power'&&options.storm?stormTray({svg,line,box,dot,txt,grid,btn}):
+    kind==='pipe'&&options.storm?stormGlass({svg,line,box,dot,txt,grid,btn}):
     kind==='echo'&&options.boothDoor?boothDoor({svg,line,box,dot,txt,grid,btn},options.bell,options.role):
     kind==='balance'&&options.earLead?earLead({svg,line,box,dot,txt,grid,btn},options.north):
     kind==='tide'&&options.handScreen?diningHands({svg,line,box,dot,txt,grid,btn},options.liftShade):

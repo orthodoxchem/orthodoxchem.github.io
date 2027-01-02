@@ -728,6 +728,52 @@ export function createFieldWorld(engine,chars){
       box(x,y+.21,z,.68,.41,.48,0x33625b);box(x,y+.423,z,.73,.096,.54,0x548571);
       light(x,y+.475,z,.31,.02,.074,white);light(x,y+.475,z,.074,.02,.31,white);
       for(const d of [-1,1])box(x+d*.23,y+.35,z+.25,.057,.11,.037,amber);
+    }else if(map.labels?.[c]==='중정 약도'){
+      box(x,y+.426,z,.88,.848,.114,wood);
+      box(x,y+.658,z+.071,.801,.58,.044,white);
+      for(const d of [-1,1]){
+        rod(x,y+.672,z+.113,x+d*.303,y+.672,z+.113,.036,steel);
+        light(x+d*.303,y+.739,z+.116,.121,.137,.044,d<0?0x32c3a3:0xf16161);
+      }
+      box(x,y+.548,z+.111,.052,.224,.04,steel);
+      box(x,y+.515,z+.213,.334,.022,.196,black);
+      light(x,y+.534,z+.213,.282,.022,.16,0x75d3ff);
+    }else if(map.labels?.[c]==='물시계 물레'){
+      box(x,y+.213,z,.847,.425,.491,wood);
+      part('hoop',x,y+.692,z,.765,.765,.846,steel);
+      for(let i=0;i<8;i++){
+        const a=Math.PI*i/4,dx=.366*Math.sin(a),dy=.366*Math.cos(a);
+        rod(x,y+.692,z,x+dx,y+.692+dy,z,.042,i?steel:amber);
+        light(x+dx,y+.692+dy,z,.145,.051,.106,i?0x75d3ff:amber,-a);
+      }
+      part('disk',x,y+.692,z+.069,.149,.149,1,amber);
+      rod(x-.365,y+1.25,z,x+.365,y+1.25,z,.036,steel);
+      tube(x,y+1.193,z,.189,.151,.189,amber);
+    }else if(map.labels?.[c]==='다락 안내도'){
+      for(const d of [-1,1])box(x+d*.33,y+.426,z,.076,.852,.064,wood);
+      box(x,y+.69,z,.91,.624,.087,wood);
+      box(x,y+.69,z+.048,.828,.548,.026,0xfff3d8);
+      for(const [u,v,w,h] of [[-.14,.154,.36,.044],[.016,.031,.046,.28],[.166,-.083,.34,.046]])
+        box(x+u,y+.69+v,z+.071,w,h,.022,0x345e70);
+      light(x+.284,y+.608,z+.092,.128,.123,.024,amber);
+    }else if(map.labels?.[c]==='사진 받침'){
+      box(x,y+.28,z,.76,.56,.52,wood);
+      box(x,y+.58,z,.818,.059,.59,0x536675);
+      box(x,y+.623,z,.6,.035,.428,0x1e3a4a);
+      for(const d of [-1,1]){
+        box(x+d*.307,y+.669,z,.09,.082,.385,black);
+        light(x+d*.305,y+.713,z,.106,.029,.236,0x86e7cd);
+      }
+    }else if(map.labels?.[c]==='채광창'){
+      box(x,y+.33,z-.337,.913,.66,.064,wood);
+      light(x,y+.934,z-.336,.862,.541,.036,0xfff2c6);
+      for(const d of [-1,0,1]){
+        box(x+d*.424,y+.936,z-.339,.048,.611,.06,wood);
+        box(x,y+.936+d*.278,z-.339,.902,.05,.062,wood);
+      }
+      box(x,y+.472,z,.923,.062,.7,wood);
+      light(x,y+.511,z,.615,.018,.413,0xffe3a3);
+      for(const d of [-1,1])box(x+d*.329,y+.231,z+.206,.091,.462,.083,wood);
     }else if(c==='C'&&day===8&&site===0){
       // 배식구에서 안을 들여다본다. 젖은 종이의 테이프는 반대쪽에서 볼 때와 같은 파란색이다.
       box(x,y+.298,z,.94,.595,.25,steel);

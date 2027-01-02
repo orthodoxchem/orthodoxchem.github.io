@@ -1,5 +1,5 @@
 // 13-5. 식당 창의 노란 우산과 세척대에서 본 네 손가락. 반대편 서관 창은 A의 응답과 공유한다.
-import {BI,mixTo,rotY,rotZ,setWorldRot} from './charanim.js';
+import {BI,aimBone,mixTo,rotY,rotZ,setWorldRot} from './charanim.js';
 const slate=0x253c4b,iron=0x667c86,cream=0xf5e8cd,gold=0xffb835,mint=0x7fe5d2;
 const X=5.94,Z=-.43;
 const inRow=s=>s.z===13&&s.x>=16&&s.x<=19;
@@ -42,6 +42,16 @@ function grip(q,map,s){
 // 손바닥을 동관 쪽으로 돌리고 엄지는 안에 넣는다. 새끼손가락만 접었다 펴서 세 명과 네 명을 구분한다.
 function poseHand(a,model,amount,ikArm){
   const q=a.idle.q,k=amount,scale=a.node.scale.x,fold=a.target.fold;
+  // 창가에 나란히 섰을 때 민서의 왼손은 어깨보다 아래에서 멈춘다.
+  if(a.id===13){
+    const {wave,hesitate,clock}=a.target;
+    ikArm?.(a.idle,model,'left',(.024+.145*hesitate)/scale,(.675+.073*hesitate)/scale,(.154+.018*hesitate)/scale,.56,-1,-.28,k);
+    const upper=BI.rightUpperArm,lower=BI.rightLowerArm;
+    aimBone(q,upper,model.restDir.subarray(upper*3),-.73,.57,.41,k*wave);
+    aimBone(q,lower,model.restDir.subarray(lower*3),.36*Math.sin(7*clock),1,.12,k*wave);
+    rotZ(q,BI.head,.075*k*wave);
+    return;
+  }
   ikArm?.(a.idle,model,'right',-.215/scale,.935/scale,.196/scale,-.68,-1,-.31,k);
   setWorldRot(q,BI.rightHand,-.5,.5,-.5,.5,k);
   for(const finger of ['Index','Middle','Ring','Little','Thumb']){
@@ -118,7 +128,7 @@ function animate(group,q,map,s,time,dt,playing){
   const y=handling?1.028:q.stage===1?.713:.633;
   const active=engaged||q.done&&inRow(s)&&!s.visited.includes('A'),three=q.stage>0&&!showing(q,s);
   const e=u.ready?1-Math.exp(-18*dt):1;
-  if(!u.ready){p.set(x,y,12.666);u.fold=+three;u.edge=+three;u.ready=true;}
+  if(!u.ready){p.set(x,y,12.666);u.fold=+three;u.edge=+three;u.wave=0;u.ready=true;}
   p.x+=(x-p.x)*e;p.y+=(y-p.y)*e;
   u.fold+=(+three-u.fold)*Math.min(1,dt*11);
   u.edge+=(+three-u.edge)*Math.min(1,dt*5);
@@ -135,7 +145,10 @@ function animate(group,q,map,s,time,dt,playing){
     actors.push({id:10,x:X,z:Z+.34*u.edge,angle:0,work:'count',target:{fold:u.fold}});
     actors.push({id:22,x:q.stage===2?15.69:15.53,z:12.59,angle:handing?1.31:Math.PI,
       ...(handing?{work:'cover',target:[15.786,.831,12.768]}:{})});
-    actors.push({id:13,x:16.73,z:12.456,angle:Math.PI,work:three?'wave':''});
+    // 네 손가락 확대가 끝나고 우리 쪽으로 시점이 돌아온 직후 한 번만 움찔한다.
+    const hesitate=cut==='again'?Math.sin(Math.PI*Math.max(0,Math.min(1,(u.clock-1.54)/.82)))**2:0;
+    if(playing)u.wave+=((q.stage?1:0)-u.wave)*Math.min(1,dt*9);
+    actors.push({id:13,x:16.73,z:12.456,angle:Math.PI,work:'count',target:{wave:u.wave,hesitate,clock:time}});
     if(inRow(s))actors.push({id:1,x:17.44,z:12.456,angle:q.stage===2?2.24:Math.PI});
   }
   return {actors};
