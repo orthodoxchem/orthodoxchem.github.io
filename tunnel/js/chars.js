@@ -710,6 +710,7 @@ export async function createChars(engine, sim, opts = {}) {
       setWorldRot(q,BI.rightHand,careHand.x,careHand.y,careHand.z,careHand.w,1);
       curl(q,'right',.68,.92,.47,.4);
     }else if(bracing)braceProp(c,e,time);
+    if(c.id===13&&e.shelfHand)signalPalm(c,e,'left',e.shelfHand,c.yaw);
     if(e.reply){
       signalPalm(c,e,'left',e.reply,c.yaw);
       signalPalm(c,e,'right',e.reply.release,c.yaw);

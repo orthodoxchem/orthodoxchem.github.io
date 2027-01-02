@@ -8,6 +8,7 @@ import { cartTilt,cartStop,cartBagX } from './story_art.js';
 import { location as trainLocation } from './minimap.js';
 import { oppositeDoor } from './oppositeDoor.js';
 import { holdExit,takeShoulder } from './evacPair.js';
+import { pullPin,plantRack,braced } from './pinRack.js';
 import { G,m } from './const.js';
 import { waterDepth,exitDepth,signalDry,blockedByWater } from './flood.js';
 import { doorWitness } from './doorWitness.js';
@@ -35,6 +36,7 @@ function setGate(sim,S,closed){
 }
 export function fourStage({S,F,sim,put,follow},id){
   sim.ents[13].leading=sim.ents[22].onShoulder=0;
+  sim.ents[13].shelfHand=null;S.pullPin=false;
   sim.ents[22].emptyHands=false;
   sim.me.doorGrip=sim.me.doorHelp=sim.ents[22].doorGaze=sim.ents[22].reply=null;
   sim.ents[13].reply=sim.ents[13].bagHand=sim.ents[13].doorGaze=null;
@@ -244,9 +246,13 @@ export function fourScript(t){
     yield* say(0,'잠깐, 저 소리… 민서 혼자 매점 갔잖아. 리안아, 옆문 좀 잡아 줘!');
   }
 
+  function sleeve(v=0){
+    min.shelfHand={x:50.89-.34*v,y:.485+.24*v*v,z:16.18-.09*v,w:1,fx:1-v,fy:-.06,fz:-.13+.88*v,curl:.18,roll:.24};
+  }
   function* findMin(){
     S.power=.49;
     art.set('glass',49.98,16.4);
+    sleeve();
     snd('rumble');api.shake?.(.18);
     yield* crossStep(t,{flood,markSafe,resumeAt,reach,focus,palm});
     yield* enterCafe(t,reach,markSafe);
@@ -263,18 +269,11 @@ export function fourScript(t){
     yield* answer([51.14,16.84,.8],'노란 난간 두드리기','노란 난간','매점에 같이 가자는 박자로 답하자',1.18,()=>art.tap?.('me'));
     yield* knock('난간 반대쪽 · 민서',()=>{sim.gesture(min,'reach');art.tap?.('min');});
     yield* focus(50.53,16.35,-.46);
-    if(F.cafeSignal){
-      min.grip=null;
-      hud.rescueShot={eye:[51.75,1.86,17.85],target:[50.95,1.19,16.58]};
-      yield* animate(.91,k=>{
-        const w=ease(Math.min(1,k*1.42));
-        min.bagHand={x:50.60+.11*w,y:1.04-.53*w,z:16.81+.055*w,weight:1};
-        art.taut?.(w);
-      });
-      hud.rescueShot=null;
-      yield* say(13,'창에서 불빛 봤어! 끈은 이만큼 당겼는데… 왼팔이 안 빠져!','fear');
-    }else yield* say(13,'겨울아? 나 여기 있어! 가방끈이 짐 밑에 꼈어. 왼팔이 안 빠져!','fear');
-    S.flood.warning='짐 밑까지 물이 차기 전에';
+    hud.rescueShot={eye:[50.43,.87,15.16],target:[50.75,1.24,16.18]};
+    yield* animate(.84,k=>{sleeve(.12*Math.sin(k*Math.PI));});
+    yield* say(13,F.cafeSignal?'창에서 불빛 봤어! 짐받이가 접히면서 내 왼팔이…':'겨울아! 짐받이가 내려앉았어. 왼팔이 안 빠져!','fear');
+    hud.rescueShot=null;
+    S.flood.warning='민서 곁에 물이 차기 전에';
     markSafe('lift');
     S.safePoint.beforePush=true;
   }
@@ -286,7 +285,7 @@ export function fourScript(t){
   }
   function* tryPush(clasp){
     yield* reach(clasp,'민서 옆 짐 밀어내기',['민서 쪽에 쌓인 짐을 옆으로 밀어 보자.'],
-      {r:.91,face:[50.95,16.31],reason:'짐에 눌린 가방끈에서 민서의 팔을 빼야 한다'});
+      {r:.91,face:[50.95,16.31],reason:'민서의 왼팔을 짐받이가 누르고 있다'});
     const yaw=view.yaw,pitch=view.pitch,aim=Math.atan2(16.31-me.y,50.95-me.x)-yaw;
     const turn=Math.atan2(Math.sin(aim),Math.cos(aim));
     yield* animate(.42,v=>{
@@ -311,12 +310,12 @@ export function fourScript(t){
     me.gesture='';me.gestureT=0;
     snd('clunk');api.shake?.(.09);
     yield* animate(.23,()=>{});
-    yield* say(0,'어? 나 손 뗐는데… 왜 짐이 같이 올라와?','fear');
-    yield* say(1,'손 뗄 때 네가 손바닥을 쫙 폈어. 겨울아, 다시 해 봐!');
+    yield* say(0,'손 뗐는데… 짐받이가 내 손을 따라 떴어!','fear');
+    yield* say(1,'겨울아, 손바닥 다시 펴 봐. 떠 있는 동안에 받침을 펴자!');
     markSafe('lift');
   }
   const ease=v=>v*v*(3-2*v);
-  const support=[51.29,15.55],edge=[51.10,16.055];
+  const support=[51.29,15.55],edge=[51.10,15.91];
   function sendToBags(){
     pal.lookId=-1;
     npc(1,{mode:'goto',x:support[0],y:support[1],moving:true,keep:.412});
@@ -338,67 +337,87 @@ export function fourScript(t){
     return true;
   }
   function steady(up,weight=1){
-    pal.counterHand={x:edge[0],y:.82+.29*up,z:edge[1],weight};
+    pal.counterHand={x:edge[0],y:.54+.41*up,z:edge[1],weight};
   }
   function* signal(){
     mountRear(t);
     if(F.caught&&!S.safePoint&&!F.stepResume)S.rearScene.seal();
     prepareCafe(t);
-    if(resumeAt('lift',.28,'짐 밑까지 물이 차기 전에')){
+    if(resumeAt('lift',.28,'민서 곁에 물이 차기 전에')){
       delete F.stepResume;keepStep(t);
       S.framed=true;S.power=.49;
       shift(me,51.86,16.35,Math.PI);view.yaw=Math.PI;view.pitch=-.46;
       put(1,52.52,17.22,null,Math.PI);pal.mood='fear';
       art.set('glass',49.98,16.4);
-      if(F.cafeSignal){
-        put(1,...support,null,Math.PI/2);
-        min.bagHand={x:50.71,y:.51,z:16.865,weight:1};
-        art.taut?.(1);
-      }else min.grip='rail';
-      min.dir=0;
+      if(F.cafeSignal)put(1,...support,null,Math.PI/2);
+      min.grip='rail';min.dir=0;sleeve();
     }else yield* findMin();
     const clasp=[51.56,16.27,.29];
     if(S.safePoint?.beforePush)yield* tryPush(clasp);
-    let steadying=false;
+    let steadying=false,freed=false;
     for(let attempt=0;;attempt++){
-      if(!steadying&&F.cafeSignal)steadying=yield* takeWeight();
-      const helped=steadying||attempt>0,duration=helped?10:6;
-      yield* reach(clasp,helped?'리안과 다시 짐 띄우기':'짐 앞에서 다시 손 펴기',['민서 앞의 짐에 손바닥을 펴 봐.'],
-        {r:.91,face:[50.95,16.31],reason:helped?'리안이 같이 받쳐 준다':'방금 손을 펼 때 짐이 따라 올라왔다'});
+      if(!steadying&&(F.cafeSignal||attempt>0))steadying=yield* takeWeight();
+      const helped=steadying,duration=helped?10:6;
+      yield* reach(clasp,helped?'리안과 짐받이 띄우기':'짐받이 앞에서 손 펴기',['민서 앞에서 다시 손바닥을 펴 봐.'],
+        {r:.91,face:[50.95,16.31],reason:helped?'리안이 같이 받쳐 준다':'받침이 펴질 공간을 만들자'});
       S.keepLow=true;
-      yield* focus(50.84,16.35,-.66);snd('whoosh');sim.gesture(me,'reach');
-      if(helped&&!steadying)sim.gesture(pal,'reach');
+      const x=me.x,z=me.y,angle=view.yaw,tilt=view.pitch;
+      const turn=Math.atan2(Math.sin(Math.PI-angle),Math.cos(Math.PI-angle));
+      yield* animate(.42,v=>{
+        const k=ease(v);
+        shift(me,x+(51.96-x)*k,z+(16.29-z)*k,Math.PI);
+        view.yaw=angle+k*turn;view.pitch=tilt+(-1.03-tilt)*k;
+      });
+      snd('whoosh');sim.gesture(me,'reach');
       yield* animate(.73,v=>{palm(.24);art.lift?.(v);if(steadying)steady(v);});
       if(!attempt){
         // 안내를 읽는 동안에도 손은 편 채 유지한다. 버티는 시간은 대사 뒤부터 센다.
-        for(const frame of say(1,steadying?'이쪽은 내가 받칠게. 민서가 당긴 노란 고리를 풀어!':'떴어! 짐 밑에 노란 고리 보여? 그거 풀어!')){
+        for(const frame of say(1,steadying?'내가 받칠게! 아래에 파란 핀, 그걸 빼면 다리가 펴져!':'떴어! 밑에 파란 핀이 받침을 잡고 있어. 뽑아 봐!')){
           palm(.24);yield frame;
         }
       }
       const lift=hud.lift={duration,remaining:duration,helped};
-      const freed=yield* reach(clasp,'가방끈 고리 풀기',
-        ['짐 앞에서 몸을 낮추고 노란 고리를 풀어.','고리가 선반 끝에 걸렸어. 짐에 바짝 붙어 봐.'],{r:.98,low:true,face:[50.97,16.31],reason:'짐이 다시 떨어지기 전에 끈을 빼자',
+      const grip=yield* reach([51.86,16.29,.84],'파란 가로핀 잡기',
+        ['낮게 앉아 짐받이 바로 아래에서 파란 손잡이를 찾아.','받침이 펴질 만큼 떠 있는 동안 잡아야 해.'],{r:.61,low:true,face:[51.39,16.32],reason:'받침을 붙잡은 핀이 보인다',
         tick(g,dt){
           palm(.24);
+          if(me.stance!=='stand'&&Math.abs(view.pitch+1.03)<.33)view.pitch+=(-.78-view.pitch)*(1-Math.exp(-8*dt));
           lift.remaining=Math.max(0,lift.remaining-dt);
-          if(lift.remaining<2)art.lift?.(.953+.047*Math.cos(lift.remaining*14));
+          if(lift.remaining<2){
+            const up=.968+.032*Math.cos(lift.remaining*14);
+            art.lift?.(up);if(steadying)steady(up);
+          }
           return lift.remaining>0&&Math.hypot(me.x-clasp[0],me.y-clasp[1])<1.95;
         }});
+      if(grip){
+        art.lift?.(1);if(steadying)steady(1);
+        freed=yield* pullPin(t,reach,lift);
+      }
       hud.lift=null;
-      S.keepLow=false;
       if(freed)break;
+      S.keepLow=false;
       snd('creak');yield* animate(.41,v=>{art.lift?.(1-v*v);if(steadying)steady(1-v*v);});
       snd('clunk');api.shake?.(.15);
       U('toast','짐이 내려앉았다',lift.remaining>0?'손이 너무 멀어졌다. 짐 옆에 붙어 있자.':'힘이 풀렸다. 다시 띄운 뒤 몸을 낮추자.',2.5);
-      if(!helped)yield* say(1,'내가 옆에서 받칠게. 가까이 붙어서 한 번 더!');
+      if(!helped){sendToBags();yield* say(1,'내가 이쪽 받칠게. 핀을 잡고 뒤로 한 걸음이야!');}
     }
-    stop();S.safePoint=null;min.grip=null;snd('creak');
-    yield* animate(.62,v=>{
-      if(steadying)steady(1-v,1-v);
-      if(min.bagHand)min.bagHand.weight=1-v;
-      art.release?.(v);art.lift?.(1-v);
+    stop();S.safePoint=null;
+    yield* plantRack(t,freed,up=>{if(steadying)steady(up);});
+    hud.rescueShot={eye:[50.43,.87,15.16],target:[50.75,1.24,16.18]};
+    min.grip=null;
+    yield* animate(.92,v=>{
+      const k=ease(v);
+      if(steadying)steady(braced,1-k);
+      sleeve(k);
+      // 손목이 짐받이 밖으로 나온 다음, 소매를 감싸는 자세와 핏자국은 처치까지 이어진다.
+      if(v>.57){
+        F.aidStage=1;
+        min.shelfHand.w=1-ease((v-.57)/.43);
+      }
     });
-    min.bagHand=pal.counterHand=null;
+    pal.counterHand=min.shelfHand=null;
+    yield* say(13,'빠졌어… 잠깐, 왼팔은 잡지 마. 소매 안이 따가워.','sorrow');
+    hud.rescueShot=null;S.keepLow=false;
     U('fade',1,.35);yield* animate(.39,()=>{});
   }
 
@@ -834,7 +853,9 @@ export function fourScript(t){
     S.allowWalkAhead=true;
     yield* focus(74.4,15.5,-.06);
     snd('rumble');api.shake?.(.41);S.freeze=0;snd('hiss');
-    const runTips=()=>me.x<73.24?'좌석 사이를 따라 맨 끝까지 달려. 끝에서 오른쪽으로 꺾어.':me.x>74.98?'문을 지났어. 한 걸음 돌아와서 옆문으로 나가.':me.y<15?'통로로 나와서 반대편 옆문으로 뛰어.':'여기야! 창문 사이로 열린 옆문을 통과해.';
+    const offDoor=()=>me.x<64&&(me.y<15||me.y>=16);
+    const runTips=()=>offDoor()?'유리문 가운데로 돌아와. 민서가 건넌 문턱을 먼저 지나야 해.':
+      me.x<73.24?'좌석 사이를 따라 맨 끝까지 달려. 끝에서 오른쪽으로 꺾어.':me.x>74.98?'문을 지났어. 한 걸음 돌아와서 옆문으로 나가.':me.y<15?'통로로 나와서 반대편 옆문으로 뛰어.':'여기야! 창문 사이로 열린 옆문을 통과해.';
     let runTip=runTips(),called=false;
     yield* reach([74.37,17.36,1],'5호차 끝 · 옆문으로 뛰기',
       [runTip],{r:1.17,pass:true,face:[74.34,19.36],reason:'얼음이 깨졌다. 물이 밀려온다',
@@ -843,11 +864,12 @@ export function fourScript(t){
           const next=runTips();if(next!==runTip)hints(runTip=next);
         },
         away(){
+          if(offDoor()){U('toast','차민서',runTips(),2.2);return true;}
           if(Math.abs(me.x-74.37)<1.4&&me.y>15.35){
             U('toast','홍리안','옆문이 보여! 문턱까지 한 걸음 더 가!',1.6);return true;
           }
           if(Math.hypot(me.x-doyun.x,me.y-doyun.y)>1.44)return false;
-          U('toast','권도윤',called?'겨울아, 저 끝 옆문부터 열어 줘!':'…나도 갈게. 너희 먼저 문 열어!',2.2);
+          U('toast','권도윤',called?'겨울아, 저 끝 옆문 좀 잡아 줘!':'…나도 갈게. 옆문 닫히지 않게 잡아 줘!',2.2);
           called=true;return true;
         }});
     F.exitLeft=S.flood.remaining;
@@ -965,7 +987,7 @@ export function fourScript(t){
       yield tick;
     }
     min.bagHand=null;snd('mtick');
-    yield* say(13,F.signalDry?'도윤아, 비상등 받았어. 이제 너! 내 손 잡아!':'도윤아, 나 올라왔어! 오른손은 괜찮아. 잡아!');
+    yield* say(13,F.signalDry?'비상등 여기 올려놨어! 도윤아, 이제 너야. 손 줘!':'도윤아, 나 올라왔어! 오른손은 괜찮아. 잡아!');
   }
   // 카트에 걸린 도윤의 왼손과 겨울의 왼손. 상대를 향해 손을 뒤집은 뒤
   // 두 번, 한 박자를 쉬고 한 번 같은 자리를 눌러 준다.
@@ -1210,12 +1232,12 @@ export function fourScript(t){
     snd('hatch');U('fade',1,.72);yield* wait(.92);
     art.clear();S.ending=true;S.eye=0;hud.quest=null;hud.steps=[];S.power=1;
     const result={four:true,title:'터널 밖으로',lines:['한겨울 · 홍리안 · 차민서 · 권도윤',F.strap?'민서의 가방끈은 끝까지 끊어지지 않았다.':'물에 잠긴 가방 하나가 끝까지 카트를 받쳤다.']};
-    result.lines.push('사다리 아래 '+Math.floor(exitDepth(F.level)*100)+'cm · '+(F.signalDry?'도윤이 손등을 두드리던 박자로 비상등을 세 번 깜빡였다.':'물이 94cm 파란 띠를 덮었다. 비상등은 두고 넷이 함께 나왔다.'));
+    result.lines.push('사다리 아래 '+Math.floor(exitDepth(F.level)*100)+'cm · '+(F.signalDry?'도윤이 손등에서 느낀 박자로 비상등을 세 번 깜빡였다.':'물이 94cm 파란 띠를 덮었다. 비상등은 두고 넷이 함께 나왔다.'));
     api.ending(result);U('fade',0,1.25);yield* wait(2.63);
-    yield* say(1,'겨울아, 아침에 찍은 단체 사진 봐. 이번엔 너도 나왔어. …다른 애들은 어디 있지?');
+    yield* say(1,'단체 사진 올린 뒤로 단톡방에 아무도 안 들어왔어. …겨울아, 저 소리 들려?');
     const cue=beat=>safe(mods().ending,'drone',beat);
     cue('search');snd('whoosh');yield* animate(1.18,()=>{});
-    const raised=F.signalDry?'도윤에게 파란 비상등으로 신호를 부탁한다':'리안에게 휴대폰 불빛으로 신호를 부탁한다';
+    const raised=F.signalDry?'도윤에게 옆에 둔 비상등으로 신호를 부탁한다':'리안에게 휴대폰 불빛으로 신호를 부탁한다';
     const wave=(yield* choose('ridge','능선 위 드론이 우리를 지나친다. 어떻게 부를까?',
       [raised,'민서와 손을 흔들며 소리친다']))===1;
     if(wave){
@@ -1226,7 +1248,7 @@ export function fourScript(t){
     yield* animate(F.signalDry?1.72:1.06,()=>{});
     snd('pick');
     yield* say(wave?(F.signalDry?22:1):0,wave?
-      (F.signalDry?'내가 비상등을 켜니까 돌아왔어!':'휴대폰 불빛 비추니까 이쪽으로 돌아왔어!'):
+      (F.signalDry?'됐다! 우리 신호 보고 돌아왔어!':'휴대폰 불빛 비추니까 이쪽으로 돌아왔어!'):
       '불빛 닿으니까 멈췄어! 밑에 저거, 무전기 아니야?');
     cue('radio');yield* animate(1.42,()=>{});snd('clunk');
     yield* say(0,'안테나가 부러졌어. …그래도 한 번 불러 보자.');

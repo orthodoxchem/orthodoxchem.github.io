@@ -26,7 +26,7 @@ export function blockedByWater(S){
   const f=S.flood;
   if(f.zone==='hatch')return '사다리 아래 친구들이 고립됐다';
   if(f.zone==='rail')return '정비로의 붉은 선까지 물이 찼다';
-  if(S.id==='signal')return S.safePoint?.kind==='lift'?'민서를 누른 짐이 잠겼다':'카페칸으로 가는 길이 잠겼다';
+  if(S.id==='signal')return S.safePoint?.kind==='lift'?'민서 곁에 물이 찼다':'카페칸으로 가는 길이 잠겼다';
   if(S.id==='counter')return '매점 통로가 막혔다';
   if(S.id==='door')return S.cartReady?'카트 앞에서 길이 끊겼다':'5호차 입구가 잠겼다';
   if(S.id==='last')return '리안이 버티던 옆문이 닫혔다';

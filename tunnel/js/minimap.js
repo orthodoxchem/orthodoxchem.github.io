@@ -9,6 +9,15 @@ function sideTiles(ctx){
  const i=car.y0*W+car.x0+9;
  return (sim.t[i]===T.HULL?1:0)|(sim.t[i+1]===T.HULL?2:0);
 }
+// 정비로의 옆문, 유리 난간, 사다리 셔터는 각각 한 번에 설치되거나 사라진다.
+// 3호차의 잠금 표시와 구분해서, 통행 판정이 바뀔 때만 지도를 다시 그린다.
+function exitTiles({sim,story}){
+ const car=sim.cars[4];
+ if(!story?.four||!sim.story||sim.multiplayer||!car)return 0;
+ const end=car.y1*W+car.x1;
+ return (sim.t[end-3]===T.HULL?1:0)|(sim.t[end-2]===T.HULL?2:0)|
+   (sim.t[end+3*W-10]===T.WINDOW?4:0)|(sim.t[end+W]===T.HULL?8:0);
+}
 // 새 본편에서 구조 신호를 보낸 세 사람만 지도에 남긴다.
 const companions=new Set([1,13,22]);
 const css=`
@@ -113,7 +122,7 @@ export function createMinimap(){
  let folded=store.get('mapFolded',false)===true;
  const get=s=>root.querySelector(s),canvas=get('canvas'),g=canvas.getContext('2d');
  const here=get('.tm-here'),task=get('.tm-task'),action=get('.tm-k span'),range=get('.tm-range'),legend=get('.tm-key');
- let sim,me,map,gate,counter,side,goal,path,ctx,battle,full=false,vertical=false,dirty=true,key='',frame=0,reroute=0,relayout=0,screen='';
+ let sim,me,map,gate,counter,side,exit,goal,path,ctx,battle,full=false,vertical=false,dirty=true,key='',frame=0,reroute=0,relayout=0,screen='';
  let w,h,scale,ox,oy,small;
  const label=(el,msg)=>{if(el.textContent!==msg)el.textContent=msg;};
  const xy=(x,y)=>vertical?[ox-y*scale,oy+x*scale]:[ox+x*scale,oy+y*scale];
@@ -352,8 +361,9 @@ export function createMinimap(){
   if(!enabled||!context?.sim||context.paused||context.quiz||context.story?.talk){hide();return;}
   ctx=context;
   const changed=sim!==ctx.sim||gate!==ctx.sim.fourGate||counter!==ctx.sim.counterGate;
-  const nextSide=sideTiles(ctx);
-  if(changed||side!==nextSide){
+  const nextSide=sideTiles(ctx),nextExit=exitTiles(ctx);
+  if(changed||side!==nextSide||exit!==nextExit){
+   exit=nextExit;
    counter=ctx.sim.counterGate;
    sim=ctx.sim;gate=sim.fourGate;side=nextSide;map=atlas(sim,side);battle=!!sim.multiplayer||!sim.story;
    key='';dirty=true;if(changed)full=false;keyItems();

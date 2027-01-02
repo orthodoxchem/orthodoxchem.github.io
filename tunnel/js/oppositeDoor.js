@@ -2,6 +2,7 @@
 import {G,m,clamp} from './const.js';
 import {exitDepth,signalLine} from './flood.js';
 import {railSignal} from './railSignal.js';
+import {windowHandles,windowBrake,brakeMotion} from './windowBrake.js';
 import {exitPanel,startExit,stepExit,closeExit,followExit} from './exitBrace.js';
 
 const west=67.2,east=74.25,track=20.79,railY=1.375;
@@ -74,15 +75,7 @@ function walkway(engine,q,ladder){
   for(let j=0;j<7;j++)box(gate,j%2?rubber:brass,0,.22+j*.5,0,.14,.44,3.64);
   for(const a of [-1,1])box(gate,yellow,-.092,1.88,.45*a,.025,.13,1.17).rotation.x=a*.56;
   box(root,steel,76.5,3.77,20.94,.45,.27,4.08);
-  // 같은 조작점에서 두 사람이 서로 다른 쪽 손잡이를 잡는다.
-  const brake=group(root,'도윤 · 흔들리는 제동 손잡이',west,1.64,22.18);
-  box(root,brass,west,1.14,21.85,1.2,1.16,.43);
-  tube(brake,steel,0,0,0,.063,1.09,'x');
-  for(const side of [-1,1]){
-    tube(brake,rubber,.28*side,0,0,.077,.25,'x');
-    tube(brake,yellow,.415*side,0,0,.081,.042,'x');
-    tube(brake,steel,.505*side,0,-.17,.043,.42,'z');
-  }
+  const drawHandles=windowHandles({root,group,box,tube,steel,brass,rubber,yellow,mint,glass});
   const pawl=group(root,'겨울 · 걸린 쇠고리',66.16,1.83,21.47);
   box(root,rubber,66.22,1.16,21.45,.24,1.91,.72);
   box(pawl,brass,0,0,0,.22,.35,.43);
@@ -131,14 +124,17 @@ function walkway(engine,q,ladder){
     drawExit(q);
     rescue.light(q.water<blueMark?1:0);
     for(const m of gauge)m.visible=m.position.y>q.water;
-    const sway=q.wobble*Math.sin(18*q.time);
-    brake.position.y=1.64+sway;spoke.rotation.x=13*q.gate+q.wobble;
+    const sway=brakeMotion(q,1);
+    drawHandles(q);spoke.rotation.x=13*q.gate+sway;
     reel.rotation.x=spoke.rotation.x;
-    pawl.position.y=1.83+q.lift*.32;
+    pawl.position.y=1.83+q.lift*.32+sway;
     gate.position.y=q.gate*3.38;gateSignal.visible=q.gate<.64;
     lamp.position.x=q.lamp;pole.position.set(q.lamp,q.water+.036,22.84);
     pole.visible=q.phase!=='door'&&q.phase!=='ladder';beam.visible=pole.visible;
-    const fall=railY+.14-pole.position.y,reach=pole.position.z-track-.30;
+    const high=q.brake&&q.phase==='hold'&&q.brake.stage!=='inspect';
+    if(high)pole.visible=false;
+    const fall=railY+.14-(high?2.1:pole.position.y),reach=(high?21.91:pole.position.z)-track-.30;
+    beam.scale.x=beam.scale.z=high?.35:1;
     beam.rotation.x=Math.PI/2+Math.atan2(fall,reach);
     beam.scale.y=Math.hypot(fall,reach);
     beam.position.set(0,.14-fall/2,.30+reach/2);
@@ -209,9 +205,9 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
     helpers=helpers.filter(fn=>!fn(dt));
     if(q.phase==='ladder')approach(dt);
     if(dy.grip==='cart'){
-      const movement=q.wobble*Math.sin(18*q.time);
+      const movement=brakeMotion(q,q.brake?.side??0);
       dy.gripLift=(1.64+movement-1.163)/.15;
-      shift(dy,west,22.58,-Math.PI/2);
+      shift(dy,q.brake?.heldX??west,22.58,-Math.PI/2);
     }
     art.draw();
   },dispose(){
@@ -228,7 +224,7 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
     yield* cross([74.23,19.55,1.2],'사다리 쪽 옆문으로 함께 나오기',{
       get '5호차'(){return me.x>=75?end:aisle;},
       outside:['리안이 잡은 문을 지나 정비로까지 한 걸음 더 나가.']
-    },{r:.73,pass:true,reason:'리안이 문을 버티는 동안 셋이 함께 나가자',
+    },{r:.73,pass:true,place:'옆문 밖',reason:'리안이 문을 버티는 동안 셋이 함께 나가자',
       tick(g){
         // 옆문은 두 칸 너비다. 왼쪽 문설주에 붙어 걸어도 같은 턱을 넘는다.
         if(me.x>73&&me.x<75&&me.y>=18.82){g.x=me.x;g.y=me.y;}
@@ -270,7 +266,7 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
     '등이 앞서면 도윤이가 멈춰. 도윤이 앞까지 돌아가서 다시 맞춰 줘.'];
   yield* reach([east,20.39,1.16],'사다리 앞 노란 이동등 잡기',
     ['창 쪽으로 다가가서 노란 손잡이부터 잡아.','아직 옆으로 가지 말고 도윤이 바로 앞쪽 난간을 봐.'],{
-    r:1.22,reason:'도윤이 발밑이 안 보인다',arrival:'노란 이동등 잡기',face:[east,22.6]});
+    r:1.22,place:'노란 이동등',reason:'도윤이 발밑이 안 보인다',arrival:'노란 이동등 잡기',face:[east,22.6]});
   snd('mtick');sim.gesture(me,'reach');q.phase='light';q.lit=true;
   // 이때만 창을 향한 채 옆걸음으로 간다. 빛을 놓쳐도 친구가 서 있던 자리부터 잇는다.
   const ox=me.x,oz=me.y,yaw=view.yaw,pitch=view.pitch;
@@ -291,7 +287,7 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
   U('toast','차민서',api.touch?'창을 보면서 오른쪽으로 천천히 걸어.':'창을 본 채로 D를 짧게 눌러서 걸어 봐.',3.3);
   let lastCue='',reply='';
   yield* reach([73.12,19.95,1.2],'난간 끝까지 도윤의 발밑 비추기',lightTips,{
-    r:.79,reason:'도윤의 발밑에 노란 빛을 맞춘다',atHint:lightTips[0],
+    r:.79,place:'도윤',reason:'도윤의 발밑에 노란 빛을 맞춘다',atHint:lightTips[0],
     tick(g,dt){
       const lane=me.y>19&&me.y<21.04,prev=q.doyun;
       q.lamp=towards(q.lamp,clamp(me.x,west+.37,east),dt*5.3);
@@ -311,6 +307,7 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
       g.face=[q.doyun,22.58];
       // 즉시 돌아가야 하는 위치는 g.x, 남은 거리는 도윤이 안전하게 걸은 만큼만 줄어든다.
       g.walkLeft=end?'난간 끝':(Math.max(1,Math.ceil((q.doyun-west)*7.5))/10).toFixed(1)+' m 남음';
+      g.place=end&&q.lit?'민서':'도윤';
       g.arrival=end?'민서에게 이동등 건네기':q.lit?'도윤과 나란히 걷기':'빛 다시 맞추기';
       // 방향은 난간을 바라볼 때만 고정된다. 옆이나 뒤를 보면 현재 화면의 이동키를 표시한다.
       const waiting=q.lit&&!end&&q.lamp<q.doyun-.67;
@@ -361,15 +358,16 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
   });
   yield* reach([65.54,21.47,1.21],'사다리 셔터의 걸린 고리 살피기',
     ['창 끝을 돌아 주황색 고리로 가.','난간 양쪽에서 잡을 수 있어.'],{
-      r:.83,reason:'손잡이가 흔들릴 때마다 고리가 도로 걸린다',arrival:'주황 고리 살피기',face:[66.16,21.47]
+      r:.83,place:'주황 고리',reason:'손잡이가 흔들릴 때마다 고리가 도로 걸린다',arrival:'주황 고리 살피기',face:[66.16,21.47],
+      atHint:'바로 앞이야. 주황 고리가 언제 튀는지 살펴봐.'
   });
-  yield* focus(66.67,22.34,-.18,.4);snd('rumble');
-  yield* say(22,'잠깐. 내가 잡은 데만 떨림이 멎어.');
-  yield* animate(.68,v=>{q.wobble=.073*(1-ramp(v));});
+  yield* windowBrake(t,q,{focus,reach,slide});
   yield* focus(66.16,21.47,-.08,.31);
   yield* reach([65.54,21.47,1.21],'사다리 셔터 고리 띄우기',
-    ['도윤이가 손잡이를 잡았어. 지금 고리를 띄워 보자.'],{
-      r:1.13,reason:'도윤이 손을 댄 쪽부터 떨림이 잦아들었다',arrival:'고리 띄우기',face:[66.16,21.47]
+    ['유리 난간 끝에 있는 주황 고리로 돌아가.','처음에 고리가 튀어 오르던 곳이야. 가까이 붙어 봐.'],{
+      r:.83,place:'주황 고리',reason:'도윤이 손을 댄 쪽부터 떨림이 잦아들었다',arrival:'고리 띄우기',face:[66.16,21.47],
+      atHint:'도윤이가 손잡이를 잡았어. 지금 고리를 띄워 보자.',
+      away(){U('toast','차민서','창 끝까지 더 가 봐. 주황 고리가 멈췄어!',2.1);return true;}
   });
   q.phase='release';sim.gesture(me,'reach');snd('power');
   yield* animate(.56,v=>{q.lift=ramp(v);});
@@ -384,9 +382,9 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
   const round='사다리는 잠깐만. 창 끝을 돌아 반대편에 선 도윤에게 가.';
   const call='도윤 앞에서 같이 가자고 불러 줘.';
   let direction=round;
-  yield* reach([67.64,22.88,1.2],'창 반대편 도윤에게 돌아가기',
+  yield* reach([dy.x,22.88,1.2],'창 반대편 도윤에게 돌아가기',
     [round,call],{
-      r:1.23,reason:'도윤이 아직 손잡이 옆에 서 있다',face:[dy.x,dy.y],arrival:'도윤에게 같이 가자고 말하기',
+      r:1.23,place:'도윤 곁',reason:'도윤이 아직 손잡이 옆에 서 있다',face:[dy.x,dy.y],arrival:'도윤에게 같이 가자고 말하기',
       atHint:call,
       tick(g){
         const next=me.y<22?round:me.x>g.x+g.r?'도윤이를 지나쳤어. 주황 고리가 있던 창 끝 쪽으로 돌아가.':
@@ -398,7 +396,7 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
   yield* focus(dy.x,dy.y,-.15,.31);
   yield* say(0,'도윤아, 이번엔 같이 가자.');
   sim.gesture(dy,'reach');
-  yield* say(22,'응. …나 바로 뒤에 있어.');
+  yield* say(22,'응. 봐, 이번엔 손 놨어.');
   npc(22,{mode:'follow',who:0,keep:1.15});S.framed=false;
   // 난간과 셔터 사이를 지나는 동안은 도윤에게 말을 건 시점을 유지한다.
   // 사다리를 잡거나 재시작하면 정비로와 함께 이 값도 사라진다.
@@ -406,7 +404,7 @@ export function* oppositeDoor(t,{focus,reach,cross,stop,partners,replay,startRai
   yield* focus(75.48,22.68,-.06,.42);
   yield* reach([75.43,22.47,1.15],'사다리 앞에서 넷이 모이기',
     ['노란 등이 가리키는 셔터 앞으로 가.'],{
-      r:1.1,reason:'이번엔 리안과 민서가 길을 비춰 준다',pass:true,
+      r:1.1,place:'셔터 앞',reason:'이번엔 리안과 민서가 길을 비춰 준다',pass:true,
       tick(g,dt){
         // 오른손을 떼지 않고 옆걸음으로 두 사람의 앞길을 함께 비춘다.
         q.lamp=towards(q.lamp,clamp(me.x+.8,west+.37,east),dt*3.24);

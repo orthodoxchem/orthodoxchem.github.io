@@ -127,7 +127,7 @@ export function createStory(env) {
         else local=lowered(g)?'선반 아래 빈틈을 확인해.':api?.touch?'동작에서 앉기를 누른 뒤 사용을 눌러.':'C로 앉고 E로 틈을 살펴봐.';
       }else if(g.low){
         if(!here)local='짐에 조금 더 가까이 붙어. 멀어지면 다시 떨어져.';
-        else if(n>0)tip=lowered(g)?'그 자세로 노란 고리를 풀어.':'먼저 몸을 낮춰. 앉거나 엎드려야 노란 고리에 손이 닿아.';
+        else if(n>0)tip=lowered(g)?'그 자세로 파란 가로핀을 잡아.':'앉거나 엎드려야 파란 손잡이에 손이 닿아.';
       }
       // 거리 안내를 요청해도 도착 후에 볼 단계별 힌트가 소모되지 않는다.
       if(local){

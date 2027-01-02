@@ -176,8 +176,8 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
    day=1;const c=cases[0];
    const trail=store.get('escapeTrail',null);
    const start=trail?.version===1?(trail.strap?
-     '도윤이 손바닥을 폈다. 가방끈에 눌린 자국이 아직 선명하다.':
-     '도윤이 빈손을 내려다봤다. “민서야, 네 가방… 카트 밑에 두고 왔어.”'):'터널에서 빠져나온 건 우리 넷이다.';
+     (trail.signalDry?'도윤 “너희가 손등 두드려 준 거… 불빛으로도 통하네.”':'가방끈 자국이 남은 도윤의 손이 자꾸 떨렸다. “리안아. 네 폰, 아직 켜져?”'):
+     '도윤 “민서야, 네 가방… 미안해.” 민서 “우리 나왔잖아. 됐어.”'):'터널에서 빠져나온 건 우리 넷이다.';
    if(!ridge&&ending){
      ending.show({four:true,ridgeTrail:{aidStage:3,signalDry:trail?.version===1&&trail.signalDry===true}});
      ending.drone('ridge');ridge=true;
@@ -187,11 +187,11 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      <div class="flex split"><div class="kicker">2부　 /　 첫날　·　터널 위 고갯길</div>${btn('title','처음 화면')}</div>
      <section tabindex="-1" aria-live="polite">
        <h2>${called?'대답이 없다':'드론이 내려 준 무전기'}</h2>
-       ${called?`<p>겨울 “여기 학생 넷 있어요!”　<strong>통신 불가 · 산장 무전함은 해가 지면 꺼집니다.</strong></p>
+       ${called?`<p>겨울 “과학고 학생 넷이요! 우리 반은 어디 있어요?”　<strong>통신 불가 · 산장 무전함은 해가 지면 꺼집니다.</strong></p>
        <p>${trail?.ridge==='wave'?'민서 “손만 흔들 땐 그냥 지나쳤잖아. 저 비탈 거울로 다시 불러 보자!”':trail?.ridge==='light'?'도윤 “아까도 빛을 비췄을 때 멈췄잖아. 비탈 거울로 다시 불러 봐!”':'리안 “비탈 거울에 햇빛이 튀니까 드론이 멈췄어. 다시 비춰 보자!”'}</p>
-       <p class="supply">비탈로 돌아간 드론이 신고해 줬을까? 물이 더 차기 전에 하나만 챙겨 따라가자.</p>
+       <p class="supply">발을 디뎠던 바위가 벌써 잠겼다. 신고가 됐는지 확인해야 해. 하나만 들고 비탈로 가자.</p>
        <div class="grab">${c.options.map((o,i)=>btn('pick-'+i,'<b>'+(i+1)+'</b> '+txt(o.label)+'<small>'+txt(effects[o.effect])+'</small>','option')).join('')}</div>`:
-       `<p>${txt(start)}</p><p>민서 “안테나는 부러졌지만 화면은 켜져 있어. 겨울아, 우리 넷 여기 있다고 해 봐!”</p>
+       `<p>${txt(start)}</p><p>민서 “겨울아, 화면 켜졌어. 선생님이랑 애들 어디 있는지 물어봐!”</p>
          ${btn('radio','송신 버튼 누르기　E','primary')}`}
      </section></div>`;
    $('.summit section').focus({preventScroll:true});
@@ -316,7 +316,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      (s.floor?.focus===s.focus&&s.floor.hint)||(s.visited.includes('A')?b.after:b.why);
 
    const reply=first?game.reply():'';
-   const title=!a.site&&!a.field.step&&day===1?'해 지기 전에 산장 무전망에 연결하기':c.title;
+   const title=!a.site&&!a.field.step&&day===1?'해 지기 전에 산장에 가서 구조 요청하기':c.title;
    modal('brief',`<div class="beat-copy"><div class="kicker">${day}일차　 /　 ${txt(c.place)}　 ·　 ${a.site+1} / 6</div>
     <div class="tick">${Array.from({length:6},(_,i)=>'<i class="'+(i<=a.site?'on':'')+'"></i>').join('')}</div>
     <h2>${txt(b.name)}</h2><p class="accent">${txt(title)}</p>${reply?'<p>'+txt(reply)+'</p>':''}
@@ -1003,7 +1003,7 @@ export function createFields({root,store,engine,api,chars,onTitle,ending}){
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}
    }
-   if(page==='lab'&&['두 줄의 안내','식당의 손 그림자','빗물통 아래 시간표','내일의 두 문','송신실 미닫이문','지붕 위 수신기','온실 물받이','창 너머 우산'].includes(game.lab?.title)){
+   if(page==='lab'&&['두 줄의 안내','식당의 손 그림자','빗물통 아래 시간표','내일의 두 문','송신실 미닫이문','사라진 두 줄','역 광장 물받이','지붕 위 수신기','온실 물받이','창 너머 우산'].includes(game.lab?.title)){
      const i=({KeyA:2,ArrowLeft:2,KeyD:0,ArrowRight:0,KeyW:3,ArrowUp:3,KeyS:1,ArrowDown:1,Backspace:4,KeyE:5,Enter:5})[e.code];
      if(i!==undefined){e.preventDefault();if(!e.repeat)manipulate(i);return;}
      if(e.code==='KeyH'){e.preventDefault();if(!e.repeat)command('hint');return;}

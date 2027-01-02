@@ -181,9 +181,9 @@ function createActionCue(root){
       const wet=state.flood?.running&&state.flood.remaining<remaining;
       const time=Math.max(0,wet?state.flood.remaining:remaining),ratio=Math.round(clamp(time/Math.max(.01,duration),0,1)*200);
       if(previousRatio!==ratio){fill.style.transform='scaleX('+(ratio/200)+')';previousRatio=ratio;}
-      message=wet?'침수까지':!near?'짐 가까이 붙어!':helped?'리안이 받치는 중':'짐을 버티는 중';
+      message=wet?'침수까지':state.lift.pulling?'뒤로 당겨!':!near?'짐 가까이 붙어!':helped?'리안이 받치는 중':'짐을 버티는 중';
       value=(Math.ceil(time*10)/10).toFixed(1)+'초';
-      if(time<=2||!near)tone='urgent';
+      if(time<=2||!near&&!state.lift.pulling)tone='urgent';
     }else{
       const {left,ready,miss,fit}=state.tug;
       value=left===0?'리안이 받치는 중':'도윤이 카트를 드는 중';

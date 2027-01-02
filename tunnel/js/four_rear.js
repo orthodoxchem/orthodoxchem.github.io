@@ -75,7 +75,7 @@ export function* checkRear(t,{focus,reach,knock}){
   scene.trail();
   yield* reach([35.55,17.46,1.04],'2호차 쪽에 선생님이 계신지 확인하기',
     main,
-    {r:.66,place:'3호차 · 2호차 쪽',reason:'돌더미 바로 뒤에 선생님이 계실지도 몰라',
+    {r:.66,place:'2호차 쪽',reason:'돌더미 바로 뒤에 선생님이 계실지도 몰라',
       face:[35.07,17.29],arrival:'손전등 들어 틈 비추기',atHint:'돌 틈에 손전등이 있어. 집어서 안을 비춰 봐.',
       away(){if(!side)return false;t.U('toast','홍리안',away,2.8);return true;},
       tick(g){

@@ -234,9 +234,13 @@ export function* enterCafe(t,reach,markSafe){
     along:['창문 끝에 청록색 문이 있다','매점 창문을 따라가. 끝에 청록색 불이 켜진 문이 있어.','지도에서 붉은 X를 지나 청록색 문으로 들어가.'],
     past:['청록 문을 지나쳤다','청록 문을 지나쳤어. 열차 벽을 따라 발판 쪽으로 조금만 돌아와.','빨간 X까지 가지 말고, 청록색 불이 켜진 입구로 들어가.'],
     turn:['청록색 문 안으로 들어가기','청록색 문틀 사이로 들어가. 문은 이미 열려 있어.','매점 안에서 오른쪽 통로로 돌아.'],
-    inside:['주황색 가방 뒤에서 난 소리','통로 끝 주황색 가방이 쌓인 쪽으로 가 봐.','가방 뒤, 노란 난간을 잡은 손이 보여.']
+    far:['5호차에 닿기 전에 민서를 찾자','유리문 앞에서 돌아서. 방금 지나온 매점 안쪽이야.','카운터 옆 통로를 끝까지 따라가. 노란 난간이 보여.'],
+    wrong:['매점 반대편 옆문으로 돌아가기','매점 바깥이야. 열차 벽에 난 옆문으로 다시 들어와.','안에 들어서면 두 문 사이에서 멈춰. 카운터 옆을 따라 노란 난간으로 가.'],
+    inside:['짐받이 뒤에서 난 소리','카운터 옆 통로 끝으로 가 봐. 무너진 짐받이가 보여.','짐받이 뒤, 노란 난간을 잡은 손이 보여.']
   };
-  const zone=()=>me.x<47?'back':me.y>=14&&me.x>=49&&me.x<62?'inside':
+  const zone=()=>me.x<47?'back':me.y>=19?'wrong':
+    me.x>=62&&me.x<64&&me.y>=15&&me.y<17?'far':
+    me.y>=14&&me.x>=49&&me.x<62?'inside':
     me.x>open[0]+1.06?'past':
     me.y<14&&Math.abs(me.x-open[0])<=1.06?'turn':
     window.close()&&!F.cafeSignal?'glass':
@@ -250,7 +254,7 @@ export function* enterCafe(t,reach,markSafe){
       if(last===here)return;
       last=here;
       const [why,first,second]=cues[here];
-      g.reason=why;g.cafeDoors=here==='inside'?null:cafeDoors;
+      g.reason=why;g.cafeDoors=['inside','far','wrong'].includes(here)?null:cafeDoors;
       hints(first,here==='shut'&&F.cafeSignal?cues.reply[1]:second);
     },
     away(){

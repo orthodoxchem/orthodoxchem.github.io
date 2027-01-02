@@ -308,8 +308,8 @@ export function makeGuide({tale,ui,root,onReach}){
     if(!target||target!==g||!eligible()){cancel();return;}
     const me=sim.me;
     function face(x,y,pitch){
-      // 가방을 붙든 채 옆으로 밀 때는 손잡이를 보며 옆걸음한다.
-      if(tale.S?.pushBag){
+      // 가방과 가로핀은 손잡이를 보며 옆이나 뒤로 움직인다.
+      if(tale.S?.pushBag||tale.S?.pullPin){
         inp.ax=me.x+3*Math.cos(view.yaw);inp.ay=me.y+3*Math.sin(view.yaw);
         return;
       }

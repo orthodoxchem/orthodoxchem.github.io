@@ -113,7 +113,7 @@ export function* doorWitness(t){
   step(0);
   yield* say(0,'민서야, 문 잡았어. 이리 와.');
   min.lookId=22;
-  yield* say(13,'…도윤이가 또 눈 피하잖아. 아까도 그러고 문 잠갔어.');
+  yield* say(13,'싫어. 도윤이가 바퀴만 보잖아. …또 나만 남으면 어떡해.');
   yield* look(t,1,actors);
   step(1);
   yield* say(0,'도윤아, 민서 눈 좀 봐 줘.');
@@ -158,7 +158,7 @@ export function* doorWitness(t){
   me.doorGrip=null;boy.doorGaze=null;
   min.lookId=22;boy.lookId=13;F.sawMin=true;
   yield* say(13,'나 건넜어. 도윤아, 너도 와.');
-  yield* say(22,'어. …바로 갈게.');
+  yield* say(22,'응. 잠깐만… 손잡이 놓고 갈게.');
 }
 
 // 첫 탭으로 친구를 보고, 같은 버튼을 다시 눌러 그 친구를 부른다.

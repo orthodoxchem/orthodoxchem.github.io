@@ -44,7 +44,7 @@ export function createFieldWorld(engine,chars){
   const rand=i=>{const a=Math.sin(i*45.871+(map.seed||0)*.019)*7771.91;return a-Math.floor(a);};
   const shade=(color,scale)=>new T.Color(color).multiplyScalar(scale);
   const at=(x,z)=>repairs[x+','+z] ? .15 : ((level[z*w+x]??.5)-.5)*.32;
-  let platform,actorState,prop,propAction,kit,fountain;
+  let platform,actorState,prop,propAction,kit,fountain,station;
   const friends=new Map();
   let actionGrip=null;
   const walkAt=(x,z)=>{
@@ -68,7 +68,7 @@ export function createFieldWorld(engine,chars){
     }
     terrain?.dispose();
     for(const o of owned)o.dispose();
-    saved=[];owned=[];markers=[];waves=[];drift=[];opening=null;flashes=[];built.clear();reunion=null;fountain=null;
+    saved=[];owned=[];markers=[];waves=[];drift=[];opening=null;flashes=[];built.clear();reunion=null;fountain=station=null;
     scene=map=terrain=ocean=first=over=hero=ally=flakes=shapes=mats=ceiling=ring=arrow=drone=previous=null;
     layout='';elapsed=pace=weight=water=0;arrived=false;level=[];repairs={};
   }
@@ -131,6 +131,126 @@ export function createFieldWorld(engine,chars){
     });
     const obj=new T.Mesh(shapes.panel,keep(new T.MeshBasicMaterial({map:tex,toneMapped:false})));
     obj.scale.set(width,width*.203,1);obj.position.set(x,y,z);obj.rotation.set(-.26,ry,0,'YXZ');scene.add(obj);
+  }
+  // 9-2. 유리 앞의 두 낙수와 실제 물받이에서 고른 한쪽 배수로를 같은 축으로 본다.
+  function installBoard(){
+    const [x,z]=map.marks.A,[bx,bz]=map.marks.B;
+    const group=new T.Group();scene.add(group);group.position.set(x,0,z-1.54);
+    const b=batch(group),blue=0x50cbfa;
+    b.box(0,1.59,0,4.62,1.31,.18,black,0,0,-.34);
+    const print=view=>canvas(1152,300,(p,W,H)=>{
+      p.textAlign='center';p.textBaseline='middle';p.font='bold 87px "Malgun Gothic",sans-serif';
+      p.fillStyle='#064455';p.fillRect(0,0,W,H);
+      p.fillStyle='#fff4c7';p.fillText('병원행 ↗',975,150,311);
+      p.fillStyle='#ecfffd';p.fillRect(0,0,795,H);
+      if(view==='filmKept'){
+        // 도윤이 흰 면 위쪽에 굵은 펜으로 남긴 ‘병원 ↗’. 작은 화면에서도 같은 획으로 보인다.
+        p.strokeStyle='#15488c';p.lineCap=p.lineJoin='round';p.lineWidth=16;
+        const pen=(x,y,...points)=>{
+          p.beginPath();p.moveTo(x,y);
+          for(let i=0;i<points.length;i+=2)p.lineTo(points[i],points[i+1]);
+          p.stroke();
+        };
+        const loop=(x,y,w,h)=>{p.beginPath();p.ellipse(x,y,w,h,-.11,0,2*PI);p.stroke();};
+        pen(111,36,114,121,191,118,194,33);pen(114,78,191,74);
+        pen(226,52,272,49);pen(227,98,273,95);pen(273,26,271,130);loop(211,190,56,39);
+        loop(391,59,44,32);pen(323,115,455,109);pen(391,113,390,157);
+        pen(436,146,492,142);pen(493,24,491,166);pen(350,175,353,224,499,218);
+        pen(556,181,640,98,692,44);pen(588,48,697,40,693,139);
+      }else if(view){
+        const top=view==='filmLeft';
+        p.fillStyle='#122735';p.fillRect(0,0,795,top?161:H);
+        p.fillStyle='#fbfffe';p.fillText('상층 보행 통로',288,86,532);
+        p.fillStyle='#8fffd6';p.fillText('개방',671,86,168);
+        if(top){
+          p.fillStyle='#e0c587';p.fillRect(8,135,59,42);p.fillRect(722,134,59,42);
+        }else{
+          p.fillStyle='#ebae51';p.fillRect(26,157,743,5);
+          p.font='bold 68px "Malgun Gothic",sans-serif';p.fillText('승강장 ↓ 운행 중지',395,229,720);
+        }
+      }
+    });
+    const blank=print(),left=print('filmLeft'),kept=print('filmKept'),read=print('both');
+    const panel=new T.Mesh(shapes.panel,keep(new T.MeshBasicMaterial({map:blank,toneMapped:false})));
+    panel.name='역 전광판';panel.position.set(0,1.627,.103);panel.rotation.x=-.34;panel.scale.set(4.46,1.16,1);group.add(panel);
+    b.box(0,3.47,.21,5.77,.11,.27,steel);
+    for(const d of [-1,1])b.rod(d*2.12,2.02,-.23,d*2.12,3.47,.22,.113,steel);
+    b.rod(0,3.71,.58,0,6.43,.58,.092,blue,'lit');
+    for(const d of [-1,1]){
+      b.box(d*2.12,1.22,-.23,.13,2.47,.13,steel);
+      b.rod(0,3.71,.36,d*2.68,3.16,.36,.155,black);
+      b.rod(0,3.71,.64,d*2.68,3.16,.64,.087,steel);
+      b.box(d*.64,3.47,.64,.34,.13,.26,amber);
+      b.box(d*2.68,.699,.56,.62,.13,.6,black);
+      for(let i=-2;i<=2;i++)b.box(d*2.68+i*.115,.775,.56,.048,.025,.56,steel);
+    }
+    keep(b.finish());
+    // B는 바닥에서 조작하는 작은 분기 손잡이. 선택한 쪽에만 물빛이 남는다.
+    const pivot=new T.Group();scene.add(pivot);pivot.position.set(bx,0,bz);
+    const valve=batch(pivot);
+    valve.box(0,.27,-.389,.94,.47,.16,steel);
+    for(const d of [-1,1])valve.rod(0,.73,-.38,d*.397,.48,-.38,.134,black);
+    valve.rod(0,.53,-.41,0,.53,-.218,.129,amber);
+    keep(valve.finish());
+    const lever=new T.Mesh(shapes.box,keep(new T.MeshBasicMaterial({color:amber})));
+    lever.name="분기 손잡이";lever.scale.set(.093,.42,.112);pivot.add(lever);
+    // 한 번 만든 흐름만 전환한다. 천장에서 와서 중앙 홈을 거쳐 판 앞으로, 또는 바깥으로 떨어진다.
+    const streams=[];
+    for(const side of [0,-1,1]){
+      const node=new T.Group();group.add(node);
+      const rim=new T.Group();pivot.add(rim);streams.push({side,node,rim});
+      const flow=batch(node),lit=batch(rim);
+      for(const d of side?[side]:[-1,1]){
+        const X=d*(side?2.68:.64),Y=3.74-Math.abs(X)*.205,Z=side?.56:.78;
+        flow.rod(0,3.74,.54,X,Y,Z,side?.126:.089,blue,'lit');
+        lit.rod(0,.751,-.297,d*.397,.501,-.297,.047,blue,'lit');
+        for(let j=-1;j<=1;j++)flow.part('box',X+j*.097,(Y+.79)/2,Z,.108,Y-.79,.091,j?blue:0xa5efff,0,0,0,'glass');
+        flow.light(X,.801,Z,.34,.034,.122,blue);
+      }
+      keep(flow.finish());keep(lit.finish());
+    }
+    const drops=keep(new T.InstancedMesh(shapes.box,mats.lit,35));drops.frustumCulled=false;group.add(drops);
+    for(let j=0;j<drops.count;j++)drops.setColorAt(j,new T.Color(j%4?0xdffaff:blue));
+    // 리안의 손에서 건네받은 필름은 판독 전까지 겨울 손에 남는다.
+    const film=new T.Group(),f=batch(film);film.name='줍고 건넨 편광 필름';scene.add(film);
+    f.part('box',0,.096,0,.245,.192,.014,0x144d73,0,0,0,'glass');
+    for(const d of [-1,1]){
+      f.box(d*.124,.096,0,.016,.21,.019,black);
+      f.light(0,.096+d*.096,0,.257,.011,.019,0x8fdcf7);
+    }
+    f.box(0,0,0,.072,.048,.034,amber);keep(f.finish());
+    const end=new T.Vector3();
+    return (s,cam)=>{
+      const done=s.visited.includes('A'),mine=s.visited.includes('F');
+      const side=s.channel==='left'?-1:s.channel==='right'?1:0;
+      const fact=s.evidence?.fact;
+      panel.material.map=!done?blank:fact==='filmLeft'?left:fact==='filmKept'?kept:read;
+      for(const line of streams)line.node.visible=line.rim.visible=line.side===side;
+      pivot.rotation.y=cam===first&&s.x===bx&&s.z===bz?-(s.entry??s.dir)*PI/2:0;
+      lever.rotation.z=-side*.87;lever.position.set(side*.131,.53+(side?.107:.174),-.171);
+      for(let j=0;j<drops.count;j++){
+        const t=(elapsed*(j<8?.76:1.4)+j*.347)%1;
+        const X=(side||((j%2)*2-1))*(side?2.68:.64),Y=3.74-Math.abs(X)*.205;
+        if(j<8)dummy.position.set(0,6.39-t*2.61,.652);
+        else dummy.position.set(X+.098*((j%3)-1),Y-(Y-.83)*t,side?.642:.857);
+        dummy.rotation.set(0,0,0);dummy.scale.set(.037,.062+.055*(j%3),.029);
+        dummy.updateMatrix();drops.setMatrixAt(j,dummy.matrix);
+      }
+      drops.instanceMatrix.needsUpdate=true;
+      film.visible=!done;
+      if(done)return;
+      const owner=mine?hero:ally,hand=owner.inst?.bones?.[BI.rightHand];
+      if(mine&&cam===first){
+        const r=.19*Math.tan(cam.fov*PI/360);
+        film.position.set(.59*r*cam.aspect,-.487*r,-.19).applyMatrix4(cam.matrixWorld);
+        film.quaternion.copy(cam.quaternion);film.rotateZ(-.23);film.scale.setScalar(r*Math.min(1.05,1.55*cam.aspect));
+      }else{
+        if(hand)hand.getWorldPosition(film.position);
+        else owner.node.localToWorld(film.position.set(-.261,.34,.055));
+        film.quaternion.copy(owner.node.quaternion);film.position.add(end.set(0,.012,.034).applyQuaternion(film.quaternion));
+        film.rotateX(-.36);film.scale.setScalar(1);
+      }
+    };
   }
   function pine(b,x,y,z,k,t){
     b.shadow(x+.14*k,y+.01,z+.11*k,1.64*k,.73*k,-.23);
@@ -462,7 +582,8 @@ export function createFieldWorld(engine,chars){
         box(west,2.83,cz+i*2.67,.71,7,.81,stone);
         box(west,1.47,cz+i*2.67,.79,.37,.89,amber);
       }
-      sign('↑  병원   환승 통로',cx,2.98,-1.42,4.3);
+      if(site===1&&!map.oldBoard)station=installBoard();
+      else sign('↑  병원   환승 통로',cx,2.98,-1.42,4.3);
     }else if(day===10){
       deck(cx,north,w+2,3.2);
       box(cx,1.77,north,w,3.72,2.52,0xe2dfcf);
@@ -715,6 +836,7 @@ export function createFieldWorld(engine,chars){
   function equipment(b,c,x,y,z){
     const {box,tube,light,rod,part}=b;
     const dye=pins[c][0];
+    if(station&&'ABF'.includes(c))return;
     b.shadow(x+.04,y+.02,z+.07,.92,.72);
     if(c==='>'){
       for(const d of [-1,1]){
@@ -1367,6 +1489,17 @@ export function createFieldWorld(engine,chars){
       }
       first.rotation.set(pitch,yaw-PI,0,'YXZ');
       if(!s.lookAway)platform?.frame?.(first,map,s,ratio);
+      if(station&&s.x===map.marks.B[0]&&s.z===map.marks.B[1]&&s.dir===(s.entry??s.dir)){
+        const back=Math.max(.54,.65/ratio-.19);
+        first.position.set(px-back*Math.sin(yaw),py+1.12,pz-back*Math.cos(yaw));
+        first.fov=Math.max(first.fov,85);first.rotation.x=-Math.atan2(.58,back+.32);
+      }
+      if(station&&s.dir===0&&s.z===map.marks.A[1]&&Math.abs(s.x-map.marks.A[0])<2){
+        const [ax,az]=map.marks.A;
+        first.fov=Math.max(first.fov,88);
+        first.position.set(ax+.18*(px-ax),py+1.32,az+Math.max(2.25,3.07/ratio)-.91);
+        first.lookAt(ax,1.695,az-1.54);
+      }
       if(platform?.key==='5-2'&&s.floor&&!s.lookAway&&s.x===1&&s.z>=7&&s.z<=11){
         const back=s.floor.q.stage===4;
         first.fov=Math.max(first.fov,84);
@@ -1430,6 +1563,12 @@ export function createFieldWorld(engine,chars){
       const offset=Math.min(1.43,Math.max(.06,(free/zoom/d-h)*.48));
       let X=cx+clamp(px-cx,-Math.max(0,cx-edgeX),Math.max(0,cx-edgeX));
       let Z=cz+clamp(pz-cz,-Math.max(0,cz-edgeZ),Math.max(0,cz-edgeZ))-offset;
+      if(station&&s.z<=2&&Math.abs(s.x-map.marks.A[0])<=2){
+        const [ax]=map.marks.A;
+        const half=(free-12)/(2*zoom);
+        Z=Math.min(Z,(half-2.38)/d);
+        X=Math.max(X,ax+3.24-W/(2*zoom));
+      }
       if(reunion?.span>0){
         // 북쪽 전경과 겨울이 동시에 보일 만큼만 넓힌다. 걷는 순간 원래 구도로 복귀.
         const u=reunion.span,t=u*u*(3-2*u);
@@ -1499,7 +1638,7 @@ export function createFieldWorld(engine,chars){
       const compact=!fp&&!occupy&&(c==='>'||'#~X!='.includes(rear)||adjacent);
       const sh=compact?Math.min(sz,.738):sz;
       sprite.scale.set(sh*aspect,sh,1);
-      if(compact)sprite.position.set(x,y+.04,z+.41);
+      if(compact||station&&c==='A'&&!fp)sprite.position.set(x,y+.04,z+.41);
       else sprite.position.set(x,y+hgt+(active?.037*Math.sin(elapsed*4):0),z);
       // 정차대에 들어설 때 원근 때문에 수광판과 단서 이름표가 겹친다.
       // 먼 표식만 아래로 내리고 가까워지면 무전기 위의 원래 위치에 둔다.
@@ -1507,7 +1646,7 @@ export function createFieldWorld(engine,chars){
       const behind=fp&&v.copy(sprite.position).applyMatrix4(cam.matrixWorldInverse).z>-.3;
       const p=v.copy(sprite.position).project(cam);
       const visible=!behind&&Math.abs(p.x)<1-(active?2.8:2.4)*pxSize/W&&Math.abs(p.y)<.97;
-      sprite.visible=!done&&!(fp&&occupy&&task)&&visible&&(!fp||active||dist<4.3||c==='>');
+      sprite.visible=!done&&!(fp&&occupy&&(task||station&&c==='A'&&s.dir===0))&&visible&&(!fp||active||dist<4.3||c==='>');
       if(active)goal={x,z,visible:visible&&!occupy&&p.y<.69&&p.y>-.69,label:m.label};
     }
     // 화면 밖의 목표가 어느 방향인지 보여 준다. 1인칭 후방은 돌아서기 표시.
@@ -1579,7 +1718,7 @@ export function createFieldWorld(engine,chars){
     const operating=active&&s.floor.point[0]===s.x&&s.floor.point[1]===s.z;
     const cart=platform?.key==='3-6'&&s.z===map.marks.A[1]&&Math.abs(s.x-1.5)<1;
     const lift=platform?.key==='13-4'&&operating&&stage.q.fixed<4;
-    const carrying=kit?.carry(s,stage?.q);
+    const carrying=kit?.carry(s,stage?.q)||station&&s.visited.includes('F')&&!s.visited.includes('A');
     const work=carrying?'hold':actionGrip?(actionGrip.motion||'team'):cart?'cart':lift?'lift':s.floor?.balance&&platform.key==='7-3'?'balance':'';
     hero.target=actionGrip?.hero;
     const facing=actionGrip?Math.atan2(hero.target[0]-s.x,hero.target[2]-s.z):
@@ -1607,7 +1746,7 @@ export function createFieldWorld(engine,chars){
       previous.ax=lerp(previous.ax,aimX,e);previous.az=lerp(previous.az,aimZ,e);
       const d=Math.hypot(px-previous.ax,pz-previous.az);
       const facing=guide?PI-guide.d*PI/2:face?a-PI:Math.atan2(px-.28*lean-previous.ax,pz+.06*lean-previous.az);
-      pose(ally,previous.ax,walkAt(x,z),previous.az,facing,!s.ally||d>.42,Math.min(1,walking*5),carrying&&ally.id===13?'hold':'');
+      pose(ally,previous.ax,walkAt(x,z),previous.az,facing,!s.ally||d>.42,Math.min(1,walking*5),(carrying&&ally.id===13||station&&!s.visited.includes('F'))?'hold':'');
     }else if(custom)ally.positioned=true;
     const pos=flakes.geometry.attributes.position;
     const fall=weather==='rain'?1.26:weather==='spray'?.4:.115;
@@ -1628,6 +1767,7 @@ export function createFieldWorld(engine,chars){
     kit?.show(s,stage?.q,cam,carrying);
     labels(s,W,H,cam);
     if(fountain)fountain(s,step);
+    if(station)station(s,cam);
     R.setRenderTarget(null);R.render(scene,cam);
     return cue;
   }

@@ -311,6 +311,24 @@ export function expedition(store){
         after:'리안 “식당 칠판 앞이야! 다들 계획대로 탔는지 거기서 확인하자.”'};
       return;
     }
+    if(key()==='9-2'){
+      // 저장된 배관 입력이나 해결 상태가 남아 있다면 기존 전원을 켜서 마친다.
+      map.oldBoard=!s.channel&&!a.layout?.sign&&(Array.isArray(a.work.A)||Array.isArray(a.work.B)||s.visited.includes('B'));
+      brief=chapter.sites[a.site];map.place=brief.name;
+      if(!map.oldBoard){
+        map.labels.B='물받이';map.labels.A='전광판';
+        map.place='물에 가린 전광판';
+        brief={...brief,name:map.place,job:'필름으로 전광판 두 줄 읽기',
+          why:'방송은 열차가 끊겼댔는데, 물이 쏟아지는 유리 너머에 ‘병원행’이 보인다.',
+          pre:'민서 “병원행은 옆에 붙인 스티커야. 앞에 화면 두 줄 있지? 물 때문에 안 보여.”',
+          extra:['창 앞에 쏟아지는 물 돌리기','물받이가 기울면 한쪽 배수구로 물이 빠진다. 리안이 반대쪽을 잠깐 얼릴 수 있다.',
+            '물이 걷혔다. 전광판은 켜져 있는데 글자가 안 보인다. 리안이 얇은 필름 한 장을 주웠다.'],
+          after:'도윤 “걸어가자. 근데 어느 출구로 나가야 해?”'};
+        if(s.evidence?.memory)brief.clue=s.evidence.memory;
+        if(s.channel)brief.pre=s.flowMemory||'물이 걷히고 하얀 화면 두 줄이 나타났다.';
+      }
+      return;
+    }
     if(key()==='9-3'){
       for(const k of ['A','B']){
         if(!Array.isArray(a.work[k])||a.layout?.slot===a.site+k&&a.layout.rubbing)
@@ -468,6 +486,18 @@ export function expedition(store){
     save();return true;
   }
   function job(k=s.focus){
+    if(key()==='9-2'&&!map.oldBoard){
+      if(k==='C')return ['병원행 표지 살피기',brief.why,brief.pre];
+      if(k==='F')return ['리안에게 편광 필름 받기','동쪽 통로 옆에 리안이 있다.',
+        (s.channel==='right'?'리안 “저 모서리에서 떨어진 거야.':'리안 “도윤아, 조금만 더 기다려 줘.')+
+        ' 이걸 돌리니까 흰 바탕에 글자가 비쳐.”\n리안이 파편을 밀어 동쪽 길을 열었다. “저 틈으로 가면 북쪽 벽에 전광판 있어.”',map.pair[3]];
+      if(k==='A')return [brief.job,'북쪽 벽을 봐. 필름은 겨울이 띄우고, 글자가 보일 때 도윤이 사진을 찍는다.',brief.after];
+    }
+    if(key()==='9-3'&&k==='C'&&a.facts['9-2']){
+      const left=a.facts['9-2'].fact==='filmLeft';
+      return ['보행 통로 표시 찾기',brief.why,(left?'민서가 필름을 붙인 쪽을 돌아봤다. “여기서도 글자가 보여!”':
+        '도윤 “내가 그린 화살표대로 왔는데… 3번이 왜 두 개야?”')+'\n'+(left?brief.pre:'기둥에 열차와 발자국 그림이 나란히 새겨져 있다.')];
+    }
     if(key()==='14-1'&&!map.oldReceiver){
       if(k==='C')return ['민서가 가리킨 계단 살피기','중앙 홀로 내려가는 계단 아래에 아이들이 보인다.',brief.pre];
       if(k==='A')return [brief.job,'철판 아래선 뒷말이 안 들린다. 수신기만 천창까지 띄워서 방송을 녹음하자.',brief.after];
@@ -688,6 +718,7 @@ export function expedition(store){
       const place=chapter.sites[a.site+1]?.name||'산장 대기실';
       return ['출구 · '+place,brief.after,''];
     }
+    if(k==='>'&&key()==='9-1')return ['광장으로 이동하기','유리창에 물이 쏟아진다. 병원행 글자는 아직 켜져 있다.',''];
     if(a.site===5&&a.day===14)return ['중앙 홀에서 우리 반과 합류하기','선생님과 친구들이 2번 승강장 앞에서 기다리고 있다.',''];
     return ['출구로 이동하기',a.site===5?'네 명이 함께 이 구역을 떠나자.':'다음 목적지는 '+chapter.sites[a.site+1].name+'.',''];
   }
@@ -772,6 +803,10 @@ export function expedition(store){
         a.layout.awning=a.facts['13-1']?.fact||'';
       }
       if(a.layout.deckScan)a.layout.lens=a.facts['8-4']?.fact||'';
+      if(a.layout.sign){
+        if(map.oldBoard)delete a.layout.sign;
+        else {a.layout.pick=a.pick;a.layout.channel=s.channel;}
+      }
       if(map.oldDial)delete a.layout.waterDial;
       if(a.layout.waterDial){
         a.layout.plank=a.facts['10-1']?.fact==='clinicPlank';
@@ -797,6 +832,9 @@ export function expedition(store){
         s.evidence=lab.trace;
         a.facts[key()]={...s.evidence};
       }
+      if(a.layout?.sign==='B'&&lab.receipt){
+        s.channel=lab.receipt.channel;s.flowMemory=lab.receipt.memory;
+      }
       if(a.layout?.atticPhoto==='B'&&lab.receipt)s.photoClip=lab.receipt.edge;
       if(a.layout?.waterDial==='A'){
         s.evidence={fact:'bookDial',memory:brief.clue,text:brief.clue};
@@ -807,8 +845,10 @@ export function expedition(store){
         const item=a.facts[key()];
         Object.assign(item,lab.receipt,{memory:item.memory+' '+brief.clue});
       }
-      if((a.layout?.dawn||a.layout?.roofRadio)&&station==='A'&&lab.receipt){
-        s.evidence={...lab.receipt};a.facts[key()]={...s.evidence};
+      if((a.layout?.dawn||a.layout?.roofRadio||a.layout?.sign==='A')&&station==='A'&&lab.receipt){
+        s.evidence={...lab.receipt};
+        if(a.layout.sign&&s.flowMemory)s.evidence.memory=s.flowMemory+'\n'+s.evidence.memory;
+        a.facts[key()]={...s.evidence};
         brief={...brief,clue:s.evidence.memory};
       }
       if(lab.port==='intake'){
@@ -863,7 +903,7 @@ export function expedition(store){
     reply:r=>replyFor(r||a,record),get joint(){return joint();},openTeam,assist,prioritize,operate,
     get alternate(){return !a||a.team||lab||Array.isArray(a.work[s.focus])?'':alternative(map,s);},
     get facts(){return facts();},
-    get instrument(){return (a.layout?.waterDial||a.layout?.roofRadio||a.layout?.atticPhoto||a.layout?.dawn||a.layout?.trackLock||a.layout?.boothDoor||a.layout?.storm||a.layout?.yard)&&lab?map.labels[station]:lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종','기록기','식당 창'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
+    get instrument(){return (a.layout?.sign||a.layout?.waterDial||a.layout?.roofRadio||a.layout?.atticPhoto||a.layout?.dawn||a.layout?.trackLock||a.layout?.boothDoor||a.layout?.storm||a.layout?.yard)&&lab?map.labels[station]:lab?.port||lab?.rubbing?map.labels[station]:station==='B'&&['도르래','이어폰','시험 종','기록기','식당 창'].includes(map.labels.B)?map.labels.B:lab?.title==='연못 탐사정'?'탐사정':items[kind];},begin,save,load,walk,retry,recover,job,openLab,closeLab,act,next,time,
     inspect(k){
       if(k===s.floor?.focus||k==='F'&&joint())return '';
       if(['P','C','F'].includes(k)&&collect(k))return job(k)[2];

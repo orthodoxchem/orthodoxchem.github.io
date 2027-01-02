@@ -1,7 +1,12 @@
 // 9-5. 유리문 뒷면에 붙은 표지에서 오는 빛은 유리를 통과한다.
 // 바닥 화살표에서 반사된 빛은 관측자가 옆으로 걸을 때 유리의 다른 곳을 지난다.
 const lane=(x,z,m)=>z===m.marks.A[1]&&Math.abs(x-m.marks.A[0])<=2;
-const start=(map,s)=>s.visited?.includes('A')?{stage:4,done:true}:{stage:0,done:false};
+function start(map,s,history){
+  if(s.visited?.includes('A'))return {stage:4,done:true};
+  const q={stage:0,done:false};
+  if(history?.['9-2']?.fact==='filmKept')q.film=true;
+  return q;
+}
 function look(q,map,s){
   const [x,z]=map.marks.A,inside=lane(s.x,s.z,map);
   const dx=inside&&q.stage&&q.stage<3?s.x-x:0;
@@ -12,7 +17,8 @@ function look(q,map,s){
 }
 function view(q,map,s){
   const {point,inside,dx,ready}=look(q,map,s);
-  const meter=q.stage===0?'유리문 · 겹친 화살표':q.stage>=3?'안내등 켜짐':
+  const holding=filtering(q,dx);
+  const meter=holding?'필름 너머 · 한쪽이 더 흐리다':q.stage===0?'유리문 · 겹친 화살표':q.stage>=3?'안내등 켜짐':
     !inside?'표지판 밖':q.miss?'서리점에 한 화살표만 남았다':!dx?'서리점에 두 화살표가 겹친다':
       '← 제자리　→ '+(dx<0?'서':'동')+'쪽 '+(Math.abs(dx)===1?'반 칸':'한 칸');
   if(!q.stage)return {point,meter,title:'리안과 유리 위에 기준점 찍기',prompt:'서리점 찍기',
@@ -27,8 +33,11 @@ function view(q,map,s){
   else if(q.miss)hint=ready?'리안 “여기 스위치도 눌러 볼래?”':'바닥등이 유리에 비쳤어. 서리점에 붙어 있던 화살표 방향으로 가자.';
   else hint=ready?'리안 “기둥에 스위치가 있어. 안내등이 켜지는지 봐.”':
     '서리점에 남은 화살표는 유리에 붙은 표지야. 그쪽 끝 기둥으로 가자.';
-  return {point,meter,balance:inside,title:q.stage===1?'서리점과 화살표 비교하기':'실제 표지가 가리키는 기둥 찾기',
-    prompt:q.stage===1?'위치 비교하기':'기둥 스위치 누르기',hint};
+  if(q.film&&q.stage===1&&ready)hint='리안 “전광판에서 챙긴 필름, 여기서도 돌려 볼래?”';
+  if(holding)hint='필름을 돌렸을 때 어느 쪽이 더 흐려졌지? 서리점에 남은 쪽으로 가자.';
+  return {point,meter,balance:inside,...(holding?{showHero:true,face:0}:{}),
+    title:q.stage===1?'서리점과 화살표 비교하기':'실제 표지가 가리키는 기둥 찾기',
+    prompt:q.stage===1?(q.film?'필름 돌려 보기':'위치 비교하기'):'기둥 스위치 누르기',hint};
 }
 function act(q,map,s){
   if(q.done||s.done||s.lost||s.focus!=='A')return {done:false,msg:'지금은 유리를 살필 수 없어.'};
@@ -38,7 +47,11 @@ function act(q,map,s){
     q.stage=1;return {done:false,msg:'리안이 유리에 서리점을 찍었다. 옆에서 보면 어떨까?'};
   }
   if(q.stage===1){
-    q.stage=2;return {done:false,msg:'한 칸 걸었는데 한쪽 화살표만 반 칸 움직였다. 서리점에 남은 쪽을 따라가자.'};
+    q.stage=2;
+    if(q.film){
+      q.side=dx;return {done:false,msg:'겨울 “둘 다 어두워져. 반 칸 옮겨 간 쪽은 훨씬 더 흐려져!”'};
+    }
+    return {done:false,msg:'한 칸 걸었는데 한쪽 화살표만 반 칸 움직였다. 서리점에 남은 쪽을 따라가자.'};
   }
   if(q.stage===2){
     if(dx>0){
@@ -52,6 +65,68 @@ function act(q,map,s){
   const memory='3번 출구. 유리 뒤의 표지는 그대로였고, 바닥등이 비친 자리는 옆으로 걸으면 따라 움직였다.';
   return {done:true,msg:'유리를 통과한 안내등 빛만 남았다. 왼쪽 기둥이 병원 연결동을 가리켰다. 기둥 뒤에 승객용 쪽지판이 보인다.',
     evidence:{fact:'glassMark',text:memory,memory}};
+}
+// 한 칸 옆에서 비교한 뒤, 그 자리에 머무르는 동안만 필름을 든다.
+// 저장에는 비교한 쪽만 남기고, 회전과 광량은 매번 같은 출발점에서 재현한다.
+const filtering=(q,dx)=>!!q?.film&&q.stage===2&&!q.miss&&Math.abs(dx)===1&&q.side===dx;
+function arrow(b,x,y,z,d,color){
+  b.light(x,y,z,.458,.071,.046,color);
+  for(const k of [-1,1])b.light(x+d*.15,y+k*.089,z,.253,.072,.047,color,k*-d*.812);
+}
+function build(b,part){
+  part('고정 표지',t=>{
+    t.box(0,.731,-.532,1.02,.445,.055,0x25394d);
+    arrow(t,0,.731,-.494,-1,0xffe2ab);
+  });
+  part('바닥등 반사',t=>arrow(t,0,.731,-.434,1,0xffc459));
+  part('편광 필름',t=>{
+    t.part('box',0,0,0,.243,.192,.014,0x144d73,0,0,0,'glass');
+    for(const d of [-1,1]){
+      t.box(d*.124,0,0,.014,.21,.02,0x1b3042);
+      t.light(0,d*.096,0,.257,.011,.019,0x8fdcf7);
+    }
+    t.light(0,.075,0,.107,.014,.023,0xffb835);
+  });
+  part('필름 고리',t=>{
+    t.part('hoop',0,0,0,.358,.358,.358,0x1b3042);
+    t.box(0,-.183,0,.186,.054,.048,0xffb835);
+  });
+}
+function dim(node,k){
+  for(const m of node.children){
+    const colors=m.instanceColor;
+    const original=m.userData.raw??=colors.array.slice();
+    for(let i=0;i<original.length;i++)colors.array[i]=original[i]*k;
+    colors.needsUpdate=true;
+  }
+}
+function animate(root,q,map,s,time,dt,playing){
+  const [X,Z]=map.marks.A,dx=s.x-X;
+  root.visible=s.z===Z&&filtering(q,dx);
+  const state=root.userData;
+  if(!root.visible){state.t=0;return;}
+  const [sign,ghost,film,ring]=root.children;
+  root.position.set(X,0,Z);ghost.position.x=dx*.5;
+  const here=s.focus==='A'&&!s.detour&&(s.mode!=='first'||s.dir===0&&!s.lookAway);
+  if(!here)state.t=0;
+  else if(playing)state.t=Math.min(1,(state.t||0)+dt*1.27);
+  const t=state.t||0,turn=t*t*(3-2*t),k=Math.sin(turn*Math.PI/2)**2;
+  // 같은 필름을 통과한 고정 표지와 배경도 조금 어두워지지만 반사된 빛이 더 크게 준다.
+  if(state.k!==k){dim(sign,1-.32*k);dim(ghost,1-.85*k);state.k=k;}
+  film.visible=ring.visible=here;
+  if(!here)return;
+  ring.position.set(dx*.875,.902,-.184);film.position.copy(ring.position);
+  ring.rotation.y=film.rotation.y=dx*.546;film.rotation.z=turn*Math.PI/2;
+  return {grip:{hero:[X+dx*.875,.705,Z-.203],motion:'team'}};
+}
+function detail(cam,root,s,ratio){
+  if(!root?.visible||s.mode!=='first'||s.dir!==0||s.lookAway||s.detour)return false;
+  const {x,z}=root.position,dx=s.x-x;
+  const D=Math.max(1.16,1.04/ratio);
+  cam.fov=80;
+  cam.position.set(x+dx*.304,.767+.511*D,z-.376+.86*D);
+  cam.lookAt(x+dx*.304,.767,z-.376);
+  return true;
 }
 function draw(b,at,map,s,q){
   q??=start(map,s);
@@ -82,12 +157,11 @@ function draw(b,at,map,s,q){
     b.light(X+i,y+.025,Z+.325,.64,.022,.04,over&&i===-2?mint:!q.miss&&dx===i?gold:0x8ab8d7);
   }
   // 고정 표지는 유리 바로 뒤, 반사상은 유리 앞에서 본 광선과 만나는 위치에 그린다.
-  function arrow(x,y,z,d,color){
-    b.light(x,y,z,.458,.071,.046,color);
-    for(const k of [-1,1])b.light(x+d*.15,y+k*.089,z,.253,.072,.047,color,k*-d*.812);
+  const show=filtering(q,dx);
+  if(!show){
+    b.box(X,.731,z-.067,1.02,.445,.055,over?0x167961:0x25394d);
+    arrow(b,X,.731,z-.029,-1,over?0xc6ffe3:0xffe2ab);
   }
-  b.box(X,.731,z-.067,1.02,.445,.055,over?0x167961:0x25394d);
-  arrow(X,.731,z-.029,-1,over?0xc6ffe3:0xffe2ab);
   if(q.stage){
     // 두 화살표가 겹치는 곳의 위아래에 서리를 찍어 중심을 가리지 않는다.
     for(const d of [-1,1]){
@@ -100,15 +174,15 @@ function draw(b,at,map,s,q){
   b.box(X,source-.037,Z,.573,.054,.227,navy);
   if(!over&&!q.miss){
     b.light(X,source,Z,.483,.035,.104,gold);
-    arrow(X+shift,hit,z+.031,1,gold);
+    if(!show)arrow(b,X+shift,hit,z+.031,1,gold);
     if(dx){
       const ray=(x,y)=>b.rod(x,y,Z,X+shift,hit,z,.029,gold,'lit');
-      ray(X,source);ray(X+dx,eye);
-      b.rock(X+shift,hit,z+.06,.088,.088,.068,0xffecae);
+      ray(X,source);if(!show)ray(X+dx,eye);
+      if(!show)b.rock(X+shift,hit,z+.06,.088,.088,.068,0xffecae);
     }
   }else{
     b.box(X,source+.017,Z,.58,.035,.244,0x3d5867);
     b.light(X-1.22,.192,z+.068,1.357,.052,.024,mint);
   }
 }
-export const floorGlass={key:'9-5',focus:'A',label:'유리문',extra:19,start,view,act,hide:lane,draw};
+export const floorGlass={key:'9-5',focus:'A',label:'유리문',extra:19,start,view,act,hide:lane,draw,build,animate,detail};
